@@ -1081,13 +1081,43 @@ def to_xlsx(rows, products, level, month, rules, bytes_base=1000):
 
 # ── scheduler ──────────────────────────────────────────────────────────────
 
-class DailySync(threading.Thread):
-    """Background daily sync of the current and previous month so month-end rollups don't rely on S1 retention."""
+SCHEDULER_STATE = Path.home() / ".config" / "s1am" / "scheduler_state.json"
 
-    def __init__(self, run, hour=DEFAULT_SYNC_HOUR, check_every=600):
-        super().__init__(daemon=True, name="usage-daily-sync")
+
+class DailySync(threading.Thread):
+    """Background daily sync of the current and previous month so month-end rollups don't rely on S1 retention.
+
+    The day of the last run is kept in `state_file` (one key per thread name), so a restart — or the web
+    server reloading itself after a code change — does not run the day's sync a second time."""
+
+    def __init__(self, run, hour=DEFAULT_SYNC_HOUR, check_every=600, name="usage-daily-sync", state_file=None):
+        super().__init__(daemon=True, name=name)
         self.run_fn, self.hour, self.check_every = run, hour, check_every
-        self.last_day = None
+        self.state_file = Path(state_file) if state_file else SCHEDULER_STATE
+        self.last_day = self._load_last_day()
+
+    def _read_state(self):
+        try:
+            return json.loads(self.state_file.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def _load_last_day(self):
+        try:
+            return date.fromisoformat(self._read_state().get(self.name, ""))
+        except (TypeError, ValueError):
+            return None
+
+    def _save_last_day(self, day):
+        try:
+            state = self._read_state()
+            state[self.name] = day.isoformat()
+            self.state_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.state_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(state, indent=1, sort_keys=True))
+            tmp.replace(self.state_file)
+        except OSError:
+            logging.getLogger(__name__).warning("%s: could not save scheduler state to %s", self.name, self.state_file)
 
     def run(self):
         while True:
@@ -1099,6 +1129,7 @@ class DailySync(threading.Thread):
                     logging.getLogger(__name__).exception("%s: daily sync failed; will try again tomorrow", self.name)
                 finally:
                     self.last_day = now.date()
+                    self._save_last_day(self.last_day)
             time.sleep(self.check_every)
 
 

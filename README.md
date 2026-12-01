@@ -52,7 +52,17 @@ python -m s1am raw POST sites --payload '{"name":"Demo Site","accountId":"<accou
 ```bash
 ./scripts/start.sh            # opens http://127.0.0.1:5173
 python run_web.py --port 8080 --no-browser
+python run_web.py --no-reload # turn live reload off
 ```
+
+**No restarts after changes.** Edits to `index.html` show on the next browser refresh. Edits to any
+Python or JSON file under `src/s1am` make the server reload itself within about a second; the port
+stays open throughout. A reload waits until nothing is running (no usage or churn sync, no open
+request or stream such as a console check), printing what it is waiting for, and goes ahead after
+15 minutes at most. The daily syncs remember the day they last ran in
+`~/.config/s1am/scheduler_state.json`, so a reload never runs the day's sync twice. Turn reload off
+with `--no-reload`, `S1AM_WEB_RELOAD=false` or `auto_reload = false` in a `[web]` section of
+`~/.config/s1am/config`.
 
 The browser UI follows the SentinelOne "Unity" console design language: dark theme by default, a light theme from
 **⚙ My preferences** (instant apply, remembered per browser; `?theme=light` in the URL also works), a 46px top bar with the
@@ -162,6 +172,15 @@ Click a row for the full detail (candidates, raw form text, console data, histor
 editable provisioning fields (tenant name, first users, notes, enabled Y/N …). The Salesforce
 candidate tenants table also shows each tenant's SentinelOne account name and state, read from
 its console (GET only) the first time the drawer opens and kept on the candidate.
+
+**Blocked** — when something outside the tracker has to happen first (customer paperwork, a
+console account that does not exist yet, a question out to the partner …), mark the request
+*Blocked* in the provisioning details and say what is needed. It shows as a red *Blocked* badge
+with that reason in the table, in the status filter and in the summary counts, and sync,
+Salesforce matching and console checks leave the status alone until you *Unblock* it, which
+returns the row to the automatic status. Who blocked it and when is kept on the row and in its
+history. CLI: `s1am eap-block ID --reason "…"` / `s1am eap-block ID --clear`;
+API: `POST /api/eap/request/ID/block` with `{"blocked": true, "reason": "…"}` or `{"blocked": false}`.
 
 **Draft email** (drawer header, or the *Customer email* row in the provisioning details) prepares the
 note to the customer once Prompt is enabled. To = the form contact; CC = Joe Kern (`email_cc`),

@@ -520,3 +520,25 @@ def test_backup_download_and_restore_routes(api, tmp_path, monkeypatch):
     assert client.post("/api/eap/restore", data={"file": (io.BytesIO(b"not json"), "b.json")}, content_type="multipart/form-data").status_code == 400
     assert client.post("/api/eap/restore").status_code == 400
     assert st.counts()["requests"] == 1
+
+
+def test_block_and_unblock(api):
+    client, st = api
+    from s1am.eap import service
+    assert client.post("/api/eap/request/3/block", json={"blocked": True, "reason": "   "}).status_code == 400
+    row = client.post("/api/eap/request/3/block", json={"blocked": True, "reason": "waiting on  signed EAP terms"}).json["row"]
+    assert row["status"] == "blocked" and row["status_reason"] == "waiting on signed EAP terms"
+    assert row["blocked_at"] and set(row["edited_fields"]) >= {"status", "status_reason"}
+    # the automatic re-statusing done by sync / enrich / console check leaves the block alone …
+    service._restatus(st, 3)
+    assert st.get(3)["status"] == "blocked" and st.get(3)["status_reason"] == "waiting on signed EAP terms"
+    # … and so do other edits
+    client.patch("/api/eap/request/3", json={"notes": "called them"})
+    assert st.get(3)["status"] == "blocked"
+    assert any(h["kind"] == "block" and "signed EAP terms" in h["message"] for h in st.history(3))
+    row = client.post("/api/eap/request/3/block", json={"blocked": False}).json["row"]
+    assert row["status"] == "needs_review" and row["blocked_at"] is None and row["blocked_by"] is None
+    assert not {"status", "status_reason"} & set(row["edited_fields"])
+    assert "notes" in row["edited_fields"]
+    assert client.post("/api/eap/request/3/block", json={"blocked": False}).status_code == 400
+    assert client.post("/api/eap/request/999/block", json={"blocked": True, "reason": "x"}).status_code == 404

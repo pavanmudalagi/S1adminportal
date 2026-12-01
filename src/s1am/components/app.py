@@ -34,6 +34,9 @@ def _persistent_secret_key() -> bytes:
 app = Flask(__name__, template_folder="templates")
 app.secret_key = _persistent_secret_key()
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Re-read index.html when it changes, so page edits show on a browser refresh without a server restart.
+app.config["TEMPLATES_AUTO_RELOAD"] = True
+app.jinja_env.auto_reload = True
 
 _log = logging.getLogger(__name__)
 
@@ -1687,6 +1690,20 @@ def eap_request_edit(rid):
     return jsonify({"row": st.get(rid)})
 
 
+@app.route("/api/eap/request/<int:rid>/block", methods=["POST"])
+def eap_request_block(rid):
+    """Mark a request Blocked (body: blocked, reason) or clear it; the status then survives sync/enrich/check."""
+    svc, st = _eap()
+    body = request.get_json() or {}
+    try:
+        row = svc.set_blocked(st, rid, bool(body.get("blocked", True)), body.get("reason") or "")
+    except KeyError as exc:
+        return jsonify({"error": str(exc).strip("'")}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"row": row})
+
+
 @app.route("/api/eap/sync", methods=["POST"])
 def eap_sync():
     svc, st = _eap()
@@ -2654,10 +2671,122 @@ def bulk_lookup_file():
 
 # ─── Entry Point ──────────────────────────────────────────────────────────────
 
-def run(host="127.0.0.1", port=5173, debug=False, open_browser=True):
-    if open_browser:
-        import threading
-        import time
+# ── Live reload ──────────────────────────────────────────────────────────────
+# The server watches its own Python files and restarts itself when one changes (Werkzeug's reloader:
+# a small watcher process keeps the port and re-spawns the server process). index.html never needs a
+# restart (TEMPLATES_AUTO_RELOAD). A reload waits until nothing is running — no request in flight
+# (streams included: console checks, multi-console commands) and no usage or churn sync — so a code
+# edit never cuts a job in half.
+
+_inflight = {"n": 0}
+_inflight_lock = threading.Lock()
+RELOAD_MAX_WAIT = 15 * 60   # seconds; a stuck connection must not block reloading for good
+
+
+class _InflightMiddleware:
+    """Counts requests until their response body is closed (so a long SSE stream counts as in flight)."""
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        with _inflight_lock:
+            _inflight["n"] += 1
+        try:
+            body = self.wsgi_app(environ, start_response)
+        except BaseException:
+            self._done()
+            raise
+        return _ClosingIter(body, self._done)
+
+    @staticmethod
+    def _done():
+        with _inflight_lock:
+            _inflight["n"] -= 1
+
+
+class _ClosingIter:
+    def __init__(self, body, on_close):
+        self.body, self.on_close, self.closed = body, on_close, False
+
+    def __iter__(self):
+        return iter(self.body)
+
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        try:
+            if hasattr(self.body, "close"):
+                self.body.close()
+        finally:
+            self.on_close()
+
+
+app.wsgi_app = _InflightMiddleware(app.wsgi_app)
+
+
+def busy_jobs():
+    """What a reload would interrupt right now (empty list = safe to reload)."""
+    jobs = []
+    if _usage_sync_state.get("running"):
+        jobs.append("usage sync")
+    if _churn_sync_state.get("running"):
+        jobs.append("churn sync")
+    n = _inflight["n"]
+    if n:
+        jobs.append(f"{n} request{'s' if n != 1 else ''} in flight")
+    return jobs
+
+
+def _install_reload_guard(poll=1.0, max_wait=RELOAD_MAX_WAIT):
+    """Make Werkzeug's reloader wait for running work before it restarts the server process."""
+    from werkzeug import _reloader
+
+    original = _reloader.ReloaderLoop.trigger_reload
+    if getattr(original, "_s1am_guard", False):
+        return
+
+    def trigger_reload(self, filename):
+        start = last_note = time.time()
+        jobs = busy_jobs()
+        if jobs:
+            print(f"  * Change in {filename} — reloading once this finishes: {', '.join(jobs)}", flush=True)
+        while jobs and time.time() - start < max_wait:
+            time.sleep(poll)
+            jobs = busy_jobs()
+            if jobs and time.time() - last_note >= 30:
+                print(f"  * Still waiting to reload: {', '.join(jobs)}", flush=True)
+                last_note = time.time()
+        if jobs:
+            print(f"  * Reloading after {max_wait // 60} min although still busy: {', '.join(jobs)}", flush=True)
+        original(self, filename)
+
+    trigger_reload._s1am_guard = True
+    _reloader.ReloaderLoop.trigger_reload = trigger_reload
+
+
+def reload_enabled(flag=None):
+    """--no-reload wins, then S1AM_WEB_RELOAD, then [web] auto_reload in the config file; default on."""
+    if flag is not None:
+        return bool(flag)
+    env = os.environ.get("S1AM_WEB_RELOAD")
+    if env is None:
+        from s1am.api.config import Config
+        env = Config.section("web").get("auto_reload", "true")
+    return str(env).strip().lower() not in ("0", "false", "no", "off")
+
+
+def is_server_process(reload):
+    """True in the process that serves requests: always without reload; only the re-spawned child with it."""
+    return not reload or os.environ.get("WERKZEUG_RUN_MAIN") == "true"
+
+
+def run(host="127.0.0.1", port=5173, debug=False, open_browser=True, reload=None):
+    reload = reload_enabled(reload)
+    first_start = os.environ.get("WERKZEUG_RUN_MAIN") is None   # the watcher, or the only process without reload
+
+    if open_browser and first_start:
         import webbrowser
 
         def _open():
@@ -2666,15 +2795,31 @@ def run(host="127.0.0.1", port=5173, debug=False, open_browser=True):
 
         threading.Thread(target=_open, daemon=True).start()
 
-    try:
-        start_usage_scheduler()
-    except Exception as exc:  # never block the UI on the scheduler
-        _log.warning("usage scheduler not started: %s", exc)
-    try:
-        start_churn_scheduler()
-    except Exception as exc:
-        _log.warning("churn scheduler not started: %s", exc)
-    app.run(host=host, port=port, debug=debug)
+    if is_server_process(reload):
+        # Schedulers belong in the serving process only; the watcher just restarts it.
+        try:
+            start_usage_scheduler()
+        except Exception as exc:  # never block the UI on the scheduler
+            _log.warning("usage scheduler not started: %s", exc)
+        try:
+            start_churn_scheduler()
+        except Exception as exc:
+            _log.warning("churn scheduler not started: %s", exc)
+        if reload:
+            _install_reload_guard()
+
+    pkg = Path(__file__).resolve().parents[1]          # src/s1am
+    app.run(host=host, port=port, debug=debug, use_reloader=reload, reloader_type="stat",
+            exclude_patterns=_reload_excludes(pkg), extra_files=[str(f) for f in pkg.rglob("*.json")])
+
+
+def _reload_excludes(pkg):
+    """Only s1am's own files trigger a reload: skip the interpreter's and the virtualenv's packages."""
+    out = []
+    for prefix in {sys.prefix, sys.base_prefix}:
+        if not str(pkg).startswith(str(Path(prefix).resolve())):
+            out.append(os.path.join(prefix, "*"))
+    return out
 
 
 # ── Marketplace connectors (read-only) ───────────────────────────────────────
@@ -3084,8 +3229,7 @@ def start_churn_scheduler():
     if str(sect.get("daily_sync", "true")).lower() in ("0", "false", "no", "off"):
         return None
     from s1am.metering.service import DailySync
-    t = DailySync(lambda: _churn_run_sync(), hour=int(sect.get("daily_sync_hour", 5) or 5))
-    t.name = "churn-daily-sync"
+    t = DailySync(lambda: _churn_run_sync(), hour=int(sect.get("daily_sync_hour", 5) or 5), name="churn-daily-sync")
     t.start()
     return t
 

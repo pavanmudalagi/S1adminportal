@@ -6,7 +6,13 @@ Usage:
   python run_web.py                # start on http://127.0.0.1:5173
   python run_web.py --port 8080    # custom port
   python run_web.py --no-browser   # start without opening the browser
+  python run_web.py --no-reload    # do not restart itself when the code changes
+
+Code edits take effect without a restart: the server reloads itself when a Python or JSON file under
+src/s1am changes (after any running sync or request finishes), and index.html is re-read on every
+change — refresh the browser to see it.
 """
+import os
 import argparse
 import sys
 from pathlib import Path
@@ -22,6 +28,8 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=5173, help="Port (default: 5173)")
     parser.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
+    parser.add_argument("--no-reload", action="store_true",
+                        help="Do not reload when code changes (default: reload; also [web] auto_reload or S1AM_WEB_RELOAD)")
     args = parser.parse_args()
 
     try:
@@ -31,10 +39,11 @@ def main():
         print("Install web dependencies first:  pip install flask")
         sys.exit(1)
 
-    print(f"  s1am web UI  →  http://{args.host}:{args.port}")
-    print("  Press Ctrl+C to stop.\n")
+    if os.environ.get("WERKZEUG_RUN_MAIN") is None:   # once, not again on every reload
+        print(f"  s1am web UI  →  http://{args.host}:{args.port}")
+        print("  Code changes reload automatically; refresh the browser to see them. Ctrl+C to stop.\n")
 
-    run(host=args.host, port=args.port, open_browser=not args.no_browser)
+    run(host=args.host, port=args.port, open_browser=not args.no_browser, reload=False if args.no_reload else None)
 
 
 if __name__ == "__main__":

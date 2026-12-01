@@ -461,6 +461,12 @@
     .eap-summary b { color: var(--text); }
     #eap-page .card { min-width: 0; }
     .eap-table-wrap { max-height: calc(100vh - 340px); overflow: auto; width: 100%; }
+    /* Pages whose content is one wide table fill the viewport: the table scrolls both ways inside
+       the card, so its horizontal scrollbar is always on screen instead of below the fold. */
+    #eap-page, #mp-page, #usage-page { flex: 1 1 auto; min-height: 0; }
+    #eap-page > .card:not(.tbl-card), #mp-page > .card:not(.tbl-card), #usage-page > .card:not(.tbl-card) { flex-shrink: 0; }
+    .tbl-card { flex: 1 1 auto; min-height: 260px; min-width: 0; display: flex; flex-direction: column; }
+    .tbl-card > .eap-table-wrap { flex: 1 1 auto; min-height: 0; max-height: none; }
     .eap-table { font-size: 13px; }
     .eap-table th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
     .eap-table td { height: auto; padding: 8px 4px 8px 8px; }
@@ -946,7 +952,6 @@
             <a class="btn" id="eap-backup-btn" href="/api/eap/backup?save=1" download title="Download the complete tracker (every request, additional tenant, history, audit line, setting and the custom email template) as one JSON file that Restore brings back exactly; a copy is also kept in ~/.config/s1am/backups"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg> Backup</a>
             <button class="btn" id="eap-restore-btn" title="Replace the whole tracker with a backup file — you see what the file holds first, and a safety copy of the current data is written before anything changes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg> Restore…</button>
             <button class="btn" id="eap-export-btn" title="Excel export — pick the sheets and the content to include before downloading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg> Export to Excel…</button>
-            </div>
           </div>
         </div>
         <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
@@ -966,7 +971,7 @@
           <div class="ae-err" id="eap-err"></div>
         </div>
       </div>
-      <div class="card">
+      <div class="card tbl-card">
         <div class="eap-table-wrap">
           <table class="rtable eap-table" id="eap-table">
             <thead><tr>
@@ -1060,8 +1065,8 @@
           <div class="ae-err" id="mp-err"></div>
         </div>
       </div>
-      <div class="card">
-        <div class="eap-table-wrap" style="max-height: calc(100vh - 400px);">
+      <div class="card tbl-card">
+        <div class="eap-table-wrap">
           <table class="rtable eap-table mp-table" id="mp-table">
             <thead id="mp-head"></thead>
             <tbody id="mp-rows"></tbody>
@@ -1101,8 +1106,8 @@
           <div class="ae-err" id="us-err"></div>
         </div>
       </div>
-      <div class="card">
-        <div class="eap-table-wrap" style="max-height: calc(100vh - 380px);">
+      <div class="card tbl-card">
+        <div class="eap-table-wrap">
           <table class="rtable us-table" id="us-table"><thead id="us-head"></thead><tbody id="us-rows"></tbody><tfoot id="us-foot"></tfoot></table>
           <div class="aeb-status" id="us-status"></div>
         </div>
@@ -4177,6 +4182,7 @@ let eapRows = [], eapMeta = {}, eapOpenId = null, _eapInited = false, _eapLoadin
 const EAP_STATUS = {
   new:          ["New",          "badge-fetch"],
   needs_review: ["Needs review", "badge-partial"],
+  blocked:      ["Blocked",      "badge-err"],
   ready:        ["Ready",        "badge-ok"],
   submitted:    ["Submitted",    "badge-dry"],
   provisioned:  ["Provisioned",  "badge-ok"],
@@ -4911,10 +4917,18 @@ async function eapOpen(id) {
       ["Enabled", `Y/N <input type="text" id="eap-e-enabled" value="${_eapEsc(r.enabled_yn || "")}" style="width:50px"> &nbsp; Date <input type="text" id="eap-e-date" value="${_eapEsc(r.date_enabled || "")}" style="width:110px"> &nbsp; By <input type="text" id="eap-e-by" value="${_eapEsc(r.enabled_by || "")}" style="width:150px">`],
       ["First contacted", `<input type="text" id="eap-e-contacted" value="${_eapEsc(r.first_contacted || "")}" style="width:150px">`],
       ["Customer email", r.email_drafted_at ? `draft opened ${_eapEsc(r.email_drafted_at)} by ${_eapEsc(r.email_drafted_by || "")} <span class="eap-muted">(sent from your mailbox, not tracked here)</span> <button class="btn btn-sm" id="eap-e-mail" style="margin-left:6px">Draft again</button>` : `<button class="btn btn-sm" id="eap-e-mail">✉ Draft email</button> <span class="eap-sub">To the contact, CC Joe and the Salesforce account team; opens as a draft in Outlook, nothing is sent until you press Send there</span>`],
+      ["Blocked", r.status === "blocked"
+        ? `<span class="badge-err">Blocked</span> ${_eapEsc(r.status_reason || "")}<span class="eap-sub">since ${_eapEsc(r.blocked_at || "")}${r.blocked_by ? " by " + _eapEsc(r.blocked_by) : ""} · sync, Salesforce matching and console checks leave this status alone until you unblock</span>
+           <div style="margin-top:6px"><button class="btn btn-sm" id="eap-e-unblock">Unblock</button> <span class="eap-muted">back to the automatic status</span></div>`
+        : `<input type="text" id="eap-e-block-reason" placeholder="What has to happen first — e.g. waiting on customer paperwork, console account not created yet…" style="width:100%">
+           <div style="margin-top:6px"><button class="btn btn-sm" id="eap-e-block">Mark blocked</button> <span class="eap-muted">shows as Blocked in the table, the status filter and the counts until you unblock it</span></div>`],
       ["Notes", `<textarea id="eap-e-notes">${_eapEsc(r.notes || "")}</textarea>`],
     ])}<div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="btn btn-primary btn-sm" id="eap-e-save">Save</button><span class="eap-muted" id="eap-e-msg">${(r.edited_fields || []).length ? "Hand-edited (kept on sync): " + _eapEsc(r.edited_fields.join(", ")) : ""}</span></div></div>
     <div class="eap-sec"><h4>History</h4><div class="eap-hist">${hist}</div></div>`;
   document.getElementById("eap-e-save").onclick = () => eapSave(r);
+  const blockBtn = document.getElementById("eap-e-block"), unblockBtn = document.getElementById("eap-e-unblock");
+  if (blockBtn) blockBtn.onclick = () => eapSetBlocked(r, true, document.getElementById("eap-e-block-reason").value);
+  if (unblockBtn) unblockBtn.onclick = () => eapSetBlocked(r, false, "");
   document.getElementById("eap-e-mail").onclick = () => eapMailOpen(r.id);
   document.getElementById("eap-e-target").onclick = () => eapSetTarget(r.id);
   document.querySelectorAll("#eap-d-body .eap-pick").forEach(b => b.onclick = () => eapPickTenant(r.id, b.dataset.name));
@@ -5065,6 +5079,20 @@ async function eapSave(r) {
     eapRender();
     Object.assign(r, data.row);
   } catch (e) { msg.textContent = "Not saved: " + e.message; }
+}
+
+async function eapSetBlocked(r, blocked, reason) {
+  const msg = document.getElementById("eap-e-msg");
+  if (blocked && !reason.trim()) { msg.textContent = "Say what has to happen first."; document.getElementById("eap-e-block-reason").focus(); return; }
+  try {
+    const res = await fetch(`/api/eap/request/${r.id}/block`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({blocked, reason})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const i = eapRows.findIndex(x => x.id === r.id);
+    if (i >= 0) eapRows[i] = data.row;
+    eapRender();
+    eapOpen(r.id);
+  } catch (e) { msg.textContent = (blocked ? "Not blocked: " : "Not unblocked: ") + e.message; }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

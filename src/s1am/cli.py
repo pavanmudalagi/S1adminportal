@@ -504,6 +504,12 @@ def cmd_eap_backup(args):
     _print_json(service.write_backup(st, args.path))
 
 
+def cmd_eap_block(args):
+    from .eap import service
+    st = service.open_store()
+    _print_json({"row": service.set_blocked(st, args.id, not args.clear, args.reason or "")})
+
+
 def cmd_eap_restore(args):
     import json as _json
     from pathlib import Path
@@ -1234,6 +1240,11 @@ def build_parser():
     eap_restore.add_argument("path", help="Backup file written by eap-backup or the Backup button")
     eap_restore.add_argument("--yes", action="store_true", help="Apply: replace every table (a safety copy is written first)")
     eap_restore.set_defaults(func=cmd_eap_restore)
+    eap_block = sub.add_parser("eap-block", help="Mark an EAP request Blocked (something must happen first) or clear it with --clear")
+    eap_block.add_argument("id", type=int, help="Request # as shown in the tracker")
+    eap_block.add_argument("--reason", help="What has to happen before provisioning can go on (required unless --clear)")
+    eap_block.add_argument("--clear", action="store_true", help="Unblock: back to the automatic status")
+    eap_block.set_defaults(func=cmd_eap_block)
     eap_seed = sub.add_parser("eap-seed", help="One-time import of notes/enabled columns from 'EAP - Customer List.xlsx'")
     eap_seed.add_argument("path", help="Path to the Customer List workbook (Sheet1, '#' = form Id)")
     eap_seed.set_defaults(func=cmd_eap_seed)

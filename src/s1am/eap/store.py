@@ -34,7 +34,7 @@ COLUMNS = [
     ("s1_prompt_tenant", "TEXT"), ("s1_prompt_users", "TEXT"), ("s1_prompt_region", "TEXT"),
     ("s1_target_source", "TEXT"), ("s1_checked_at", "TEXT"), ("s1_error", "TEXT"),
     # workflow
-    ("status", "TEXT"), ("status_reason", "TEXT"),
+    ("status", "TEXT"), ("status_reason", "TEXT"), ("blocked_at", "TEXT"), ("blocked_by", "TEXT"),
     # user-editable
     ("notes", "TEXT"), ("first_contacted", "TEXT"), ("enabled_yn", "TEXT"), ("date_enabled", "TEXT"),
     ("enabled_by", "TEXT"), ("prompt_tenant_name", "TEXT"), ("first_users", "TEXT"),

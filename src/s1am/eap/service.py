@@ -147,6 +147,35 @@ def _restatus(st, rid):
     st.update(rid, {"status": status, "status_reason": reason})
 
 
+BLOCKED = "blocked"
+
+
+def set_blocked(st, rid, blocked, reason="", who=None):
+    """Mark a request Blocked — something outside the tracker has to happen before provisioning
+    can go on — or clear it. Blocked is a user-set status, so sync, Salesforce matching and the
+    console check leave it and its reason alone. Clearing drops that protection and recomputes
+    the automatic status. Returns the row."""
+    row = st.get(rid)
+    if row is None:
+        raise KeyError(f"No request {rid}")
+    who = who or actor()
+    if blocked:
+        reason = " ".join((reason or "").split())
+        if not reason:
+            raise ValueError("Say what has to happen before this request can go on")
+        st.update(rid, {"status": BLOCKED, "status_reason": reason}, source="user")
+        st.update(rid, {"blocked_at": _now(), "blocked_by": who})
+        st.add_history(rid, "block", f"Blocked by {who}: {reason}")
+    else:
+        if row.get("status") != BLOCKED:
+            raise ValueError("Request is not blocked")
+        edited = [f for f in (row.get("edited_fields") or []) if f not in ("status", "status_reason")]
+        st.update(rid, {"edited_fields": edited, "blocked_at": None, "blocked_by": None})
+        _restatus(st, rid)
+        st.add_history(rid, "block", f"Unblocked by {who} — was: {row.get('status_reason') or ''}")
+    return st.get(rid)
+
+
 # ── sync ────────────────────────────────────────────────────────────────────
 
 def sync(st, path=None):
