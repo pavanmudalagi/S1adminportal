@@ -1089,7 +1089,7 @@
         <div class="card-header">
           <div>
             <div class="card-title" id="us-title">Usage &amp; Billing</div>
-            <div class="card-desc" id="us-desc">Daily usage from the SDL metering datasource, rolled up to one billable number per account and site. Click a row for the daily trend and the site breakdown.</div>
+            <div class="card-desc" id="us-desc">Daily usage from the SDL metering datasource, rolled up to one billable number per account. Click a row for the daily trend; its sites are read from the console only then.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
             <span class="eap-muted" id="us-synced"></span>
@@ -5455,7 +5455,7 @@ async function mpLoadDetail(kind, console, instId, btn) {
 let usData = null, usInited = false, usBusy = false, usPoll = null;
 const usState = {month: "", console: [], products: null, rules: {}, q: "", sort: {key: "", dir: 1}, account: "", site: "", zero: false, view: "usage"};
 const US_VIEWS = {
-  usage:  {title: "Usage & Billing", desc: "Daily usage from the SDL metering datasource, rolled up to one billable number per account and site. Click a row for the daily trend and the site breakdown.", url: "/api/usage/summary?"},
+  usage:  {title: "Usage & Billing", desc: "Daily usage from the SDL metering datasource, rolled up to one billable number per account. Click a row for the daily trend; its sites are read from the console only then.", url: "/api/usage/summary?"},
   prompt: {title: "Prompt Security", desc: "Accounts with Prompt Security usage this month, with the Prompt console they are hosted in, the tenant name and the admins read from the account on its SentinelOne console. Click a row for the daily trend and the tenant details.", url: "/api/usage/prompt?"},
 };
 const _usPv = () => usState.view === "prompt";
@@ -5528,7 +5528,7 @@ function usSyncHash() {
     return;
   }
   const link = (label, level, fmt, final) => `<a href="/api/usage/export?${usQuery().toString()}&level=${level}&format=${fmt}${final ? "&final=1" : ""}" download class="${final && !allFinal ? "off" : ""}" ${final && !allFinal ? 'title="Only when every row is final (all days archived)" onclick="event.preventDefault()"' : ""}>${label}</a>`;
-  menu.innerHTML = link("CSV — accounts", "account", "csv") + link("CSV — sites", "site", "csv") + link("Excel — accounts (sheet per product)", "account", "xlsx") + link("Excel — sites (sheet per product)", "site", "xlsx")
+  menu.innerHTML = link("CSV — accounts", "account", "csv") + link("CSV — sites (reads every site from the consoles now; can take minutes)", "site", "csv") + link("Excel — accounts (sheet per product)", "account", "xlsx") + link("Excel — sites, sheet per product (reads every site now)", "site", "xlsx")
     + `<div style="border-top:1px solid var(--border);margin:4px 0"></div>` + link(`Finalize for billing — Excel, accounts${allFinal ? "" : " (month still provisional)"}`, "account", "xlsx", true);
 }
 
@@ -5744,9 +5744,9 @@ async function usOpenAccount(console, accountId, silent) {
   try {
     const res = await fetch(`/api/usage/accounts/${encodeURIComponent(console)}/${encodeURIComponent(accountId)}?${usQuery().toString()}`);
     const d = await res.json(); if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
-    const prods = usData.products.filter(p => d.sites.some(s => s.products[p.key]));
-    const sites = `<table class="rtable us-table" style="font-size:12px"><thead><tr><th>Site</th><th>Site ID</th>${prods.map(p => `<th class="num">${_usEsc(p.short)}<span class="us-rule">${US_RULE[usData.rules[p.key]]}</span></th>`).join("")}</tr></thead><tbody>${
-      d.sites.map(s => `<tr data-site="${_usEsc(s.site_id)}"><td>${_usEsc(s.site)}</td><td class="eap-muted">${_usEsc(s.site_id || "—")}</td>${prods.map(p => { const c = s.products[p.key]; return `<td class="num">${c ? _usEsc(c.display) + (c.state === "provisional" ? ' <span class="us-badge-prov" style="padding:0 4px">p</span>' : "") : '<span class="eap-muted">—</span>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+    const siteTable = list => { const prods = usData.products.filter(p => list.some(s => s.products[p.key]));
+      return `<table class="rtable us-table" style="font-size:12px"><thead><tr><th>Site</th><th>Site ID</th>${prods.map(p => `<th class="num">${_usEsc(p.short)}<span class="us-rule">${US_RULE[usData.rules[p.key]]}</span></th>`).join("")}</tr></thead><tbody>${
+      list.map(s => `<tr data-site="${_usEsc(s.site_id)}"><td>${_usEsc(s.site)}</td><td class="eap-muted">${_usEsc(s.site_id || "—")}</td>${prods.map(p => { const c = s.products[p.key]; return `<td class="num">${c ? _usEsc(c.display) + (c.state === "provisional" ? ' <span class="us-badge-prov" style="padding:0 4px">p</span>' : "") : '<span class="eap-muted">—</span>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`; };
     const row = (usData.accounts || []).find(a => a.console === console && String(a.account_id) === String(accountId));
     const t = _usPv() && row ? row.prompt : null;
     const tenantSec = !_usPv() ? "" : !t ? `<div class="eap-sec"><h4>Prompt Security tenant</h4><div class="us-tenant-missing">Not read yet — click “Refresh tenant details”.</div></div>`
@@ -5760,16 +5760,37 @@ async function usOpenAccount(console, accountId, silent) {
           <div class="k">Read</div><div class="eap-muted">${_usEsc(t.checked_at || "")}</div></div></div>`;
     usOpenDrawer(d.account || accountId, `${_usLink(console)} · account ${_usEsc(accountId)}${d.salesforce_id ? ` · Salesforce ${_usEsc(d.salesforce_id)}` : ""} · ${_usEsc(d.month)}`,
       tenantSec + `<div class="eap-sec"><h4>Billable this month</h4>${usProductCards(d)}</div>
-       <div class="eap-sec"><h4>Sites · ${d.sites.length}</h4><div style="overflow-x:auto">${sites}</div><div class="eap-muted" style="margin-top:6px">Click a site for its daily trend and breakdown. “(account level)” rows are usage the report attributes to the account itself.</div></div>`);
-    document.querySelectorAll("#us-d-body tr[data-site]").forEach(tr => { tr.onclick = () => { if (tr.dataset.site) usOpenSite(console, tr.dataset.site); }; });
+       <div class="eap-sec" id="us-sites-sec"><h4>Sites</h4><div class="eap-muted">Reading this account’s sites from ${_usEsc(console)}…</div></div>`);
+    usLoadSites(console, accountId, siteTable, false);
   } catch (e) { usOpenDrawer("Account", _usEsc(accountId), `<div class="ae-err" style="display:block">${_usEsc(e.message)}</div>`); }
 }
-async function usOpenSite(console, siteId, silent) {
+// Site usage is read from the console only here, when an account is opened — the monthly sync stores account totals.
+async function usLoadSites(console, accountId, siteTable, fresh) {
+  const want = `${console}:${accountId}`;
+  const sec = () => usState.account === want && !usState.site ? document.getElementById("us-sites-sec") : null;
+  try {
+    const res = await fetch(`/api/usage/accounts/${encodeURIComponent(console)}/${encodeURIComponent(accountId)}/sites?${usQuery().toString()}${fresh ? "&fresh=1" : ""}`);
+    const d = await res.json(); if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+    const el = sec(); if (!el) return;   // the drawer moved on while the console answered
+    el.innerHTML = `<h4>Sites · ${d.sites.length} <span class="eap-muted" style="font-weight:400;font-size:11px">· read from ${_usEsc(console)} at ${_usEsc(d.fetched_at)} · <a href="#" id="us-sites-refresh">refresh</a></span></h4>`
+      + (d.sites.length ? `<div style="overflow-x:auto">${siteTable(d.sites)}</div><div class="eap-muted" style="margin-top:6px">Click a site for its daily trend and breakdown. “(account level)” rows are usage the report attributes to the account itself.</div>`
+                        : '<div class="eap-muted">No site-level usage for this account this month.</div>');
+    el.querySelectorAll("tr[data-site]").forEach(tr => { tr.onclick = () => { if (tr.dataset.site) usOpenSite(console, tr.dataset.site, false, accountId); }; });
+  } catch (e) {
+    const el = sec(); if (!el) return;
+    el.innerHTML = `<h4>Sites</h4><div class="ae-err" style="display:block">Could not read the sites: ${_usEsc(e.message)}</div> <a href="#" id="us-sites-refresh">Try again</a>`;
+  }
+  const r = document.getElementById("us-sites-refresh");
+  if (r) r.onclick = ev => { ev.preventDefault(); sec().innerHTML = `<h4>Sites</h4><div class="eap-muted">Reading this account’s sites from ${_usEsc(console)}…</div>`; usLoadSites(console, accountId, siteTable, true); };
+}
+async function usOpenSite(console, siteId, silent, accountId) {
   const backTo = usState.account;
+  accountId = accountId || (backTo || "").split(":")[1] || "";
   usState.site = `${console}:${siteId}`;
   usOpenDrawer("Site", `${_usLink(console)} · ${_usEsc(siteId)}`, '<div class="eap-muted">Loading…</div>');
   try {
-    const res = await fetch(`/api/usage/sites/${encodeURIComponent(console)}/${encodeURIComponent(siteId)}?${usQuery().toString()}`);
+    if (!accountId) throw new Error("Open the site from its account");
+    const res = await fetch(`/api/usage/sites/${encodeURIComponent(console)}/${encodeURIComponent(siteId)}?${usQuery().toString()}&account=${encodeURIComponent(accountId)}`);
     const d = await res.json(); if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
     if (d.account_id) usState.account = `${console}:${d.account_id}`;
     usOpenDrawer(d.site || siteId, `${_usLink(console)} · site ${_usEsc(siteId)}${d.account ? ` · account ${_usEsc(d.account)}` : ""} · ${_usEsc(d.month)}`,

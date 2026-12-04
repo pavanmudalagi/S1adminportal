@@ -97,7 +97,7 @@ def reports_for(products):
 
 
 def product_rows(p, rows):
-    """The daily rows of one product out of a mixed list. For a product with ``subtract``, the same-day, same-site
+    """The daily rows of one product out of a mixed list. For a product with ``subtract``, the same-day, same-scope
     counts of the subtracted reports come off its rows (off the largest breakdown row of that site and day, never
     below zero): the metering endpoint reports count every server agent by bundle, the inventory snapshot says how
     many of them CWS protects. Days without a snapshot are left as reported."""
@@ -105,11 +105,13 @@ def product_rows(p, rows):
     subs = set(p.get("subtract") or [])
     if not subs or not own:
         return own
+    # Inventory snapshots are per site; metering rows are per account since the sync stopped fetching sites (and per
+    # site for older months and on-demand site views) — the snapshot is matched at whichever level the row is.
     off = {}
     for r in rows:
         if r["report"] in subs:
-            k = (r["account_id"], r["site_id"], r["date"])
-            off[k] = off.get(k, 0.0) + float(r["value"] or 0)
+            for k in ((r["account_id"], r["site_id"], r["date"]), (r["account_id"], "", r["date"])) if r["site_id"] else ((r["account_id"], "", r["date"]),):
+                off[k] = off.get(k, 0.0) + float(r["value"] or 0)
     if not off:
         return own
     groups = {}
@@ -177,25 +179,35 @@ def build_query(report, start=None, end=None, group_by=(), filters=None, agg="va
     return " ".join(parts)
 
 
-def usage_query(report, start, end, level="site", account_id=None, breakdown=None, daily="sum"):
+def usage_query(report, start, end, level="site", account_id=None, breakdown=None, daily="sum", account_col="organization_level_1_scope_id"):
     """Account- or site-level daily values, always split by ``state`` so provisional days are visible. ``daily`` is how
-    several rows of one scope on one day combine: ``sum`` (usage counts, bytes) or ``max`` (daily seat snapshots)."""
+    several rows of one scope on one day combine: ``sum`` (usage counts, bytes) or ``max`` (daily seat snapshots).
+
+    The account level first combines each site's rows of a day under ``daily`` and then sums the sites, so an account's
+    seats are the sum of its sites' daily maxima — the same number the site rows add up to, in a fraction of the rows.
+    ``account_id`` filters on ``account_col``: organization level 1 is the account on every report, while the identity
+    reports refuse a filter on ``account_scope_id``."""
     if daily not in DAILY_AGGS:
         raise QueryError(f"unknown daily aggregation {daily!r}")
     # Identity reports leave account_scope_id empty and put the scope in tenant_scope_id/level, so those ride along.
     dims = ["date", "account_scope_id", "tenant_scope_id", "tenant_scope_level", "organization_level_1_scope_id", "organization_level_1_scope_level"]
+    extra = ([q_ident(breakdown)] if breakdown else []) + ["state"]
+    filters = {q_ident(account_col): account_id} if account_id else None
+    if level == "account":
+        inner = build_query(report, start, end, group_by=dims + ["site_scope_id"] + extra, filters=filters, agg=f"value={daily}(value)")
+        # tenant_scope_id is the site on endpoint reports, so it is left out here: organization level 1 names the
+        # account on every report (identity rows included), which is all _scope_ids needs without the tenant columns.
+        outer = ["date", "account_scope_id", "organization_level_1_scope_id", "organization_level_1_scope_level"]
+        return inner + " | group value=sum(value) by " + ", ".join(outer + extra) + f" | limit {ROW_LIMIT}"
     if level == "site":
         dims += ["site_scope_id"]
     elif level == "org1":
         dims = ["date", "organization_level_1_scope_id", "organization_level_1_name", "organization_level_1_salesforce_id"]
     elif level == "org2":
         dims = ["date", "organization_level_2_scope_id", "organization_level_2_name", "organization_level_2_salesforce_id"]
-    elif level != "account":
+    else:
         raise QueryError(f"unknown level {level!r}")
-    if breakdown:
-        dims.append(q_ident(breakdown))
-    dims.append("state")
-    filters = {"account_scope_id": account_id} if account_id else None
+    dims += extra
     return build_query(report, start, end, group_by=dims, filters=filters, agg=f"value={daily}(value)", limit=ROW_LIMIT)
 
 
@@ -475,7 +487,13 @@ def collect_tenant_names(client, available, start, end):
 
 def get_usage(client, report, start, end, level="site", account_id=None, breakdown=None, daily="sum"):
     """Daily values for one report. Returns normalised rows: date, account_id, site_id, breakdown, value, state (+ org names)."""
-    rows = client.query(usage_query(report, start, end, level, account_id, breakdown, daily), start, _plus_day(end))
+    try:
+        rows = client.query(usage_query(report, start, end, level, account_id, breakdown, daily), start, _plus_day(end))
+    except MeteringError as exc:
+        # A report that refuses the organization-level filter column: retry on account_scope_id.
+        if not account_id or exc.status != 400 or "filter column" not in str(exc):
+            raise
+        rows = client.query(usage_query(report, start, end, level, account_id, breakdown, daily, account_col="account_scope_id"), start, _plus_day(end))
     out = []
     for r in rows:
         if level in ("org1", "org2"):
@@ -642,22 +660,24 @@ def snapshot_inventory(client, store, console, day, products, month=None):
 
 # ── sync ───────────────────────────────────────────────────────────────────
 
-def fetch_days(client, p, days):
-    """Site-level rows of one product for the given (sorted) days. PowerQuery cuts an answer at 100,000 records
+def fetch_days(client, p, days, level="account", account_id=None):
+    """Rows of one product for the given (sorted) days: account level for the monthly sync, site level only when one
+    account's sites are asked for (``account_id``) or a site-level export is. PowerQuery cuts an answer at 100,000 records
     whatever ``limit`` says, in no particular order (workstation_endpoints: ~10,000 sites × bundle rows a day on the
     big consoles), and flags it with a warning the client turns into a ``truncated`` error — then the window is
     split in halves and fetched again, down to single days."""
     try:
-        return get_usage(client, p["report"], days[0], days[-1], level="site", breakdown=p.get("breakdown"), daily=p.get("daily", "sum"))
+        return get_usage(client, p["report"], days[0], days[-1], level=level, account_id=account_id, breakdown=p.get("breakdown"), daily=p.get("daily", "sum"))
     except MeteringError as exc:
         if exc.kind != "truncated" or len(days) < 2:
             raise
     mid = len(days) // 2
-    return fetch_days(client, p, days[:mid]) + fetch_days(client, p, days[mid:])
+    return fetch_days(client, p, days[:mid], level, account_id) + fetch_days(client, p, days[mid:], level, account_id)
 
 
 def sync_console(client, store, console, month, products, today=None, force=False, progress=None, mgmt_client_for=None):
-    """Fetch the month's site-level rows for every product the console reports. Archived days are kept; live or
+    """Fetch the month's account-level rows for every product the console reports (site rows are fetched only on
+    demand: ``live_site_rows``). Archived days are kept; live or
     missing days are re-fetched. When the month is the current one, today's inventory snapshot is taken as well
     (``mgmt_client_for(console)`` gives the MGMT client). Returns a status dict; never raises."""
     today = today or date.today().isoformat()
@@ -919,14 +939,19 @@ def _breakdown(rows):
     return [{"key": k, "value": v} for k, v in sorted(by.items(), key=lambda kv: -kv[1])]
 
 
-def account_detail(store, month, products, console, account_id, rules=None, bytes_base=1000):
+def _display(p, value, rule, bytes_base):
+    return format_bytes(value, bytes_base) if p["unit"] == "bytes" else f"{value:,.2f}" if rule == "average" else f"{value:,.0f}"
+
+
+def account_detail(store, month, products, console, account_id, rules=None, bytes_base=1000, site_rows=None):
+    """The account's monthly cards from the stored (account-level) rows. ``sites`` is filled only from ``site_rows``,
+    the account's site-level rows fetched on demand (``live_site_rows``); without them it is ``None``."""
     start, end = month_bounds(month)
     rules = rules or {}
     rows = store.daily(start, end, consoles=[console], reports=reports_for(products), account_id=account_id)
     names = store.names(console)
     out = {"console": console, "account_id": account_id, "account": _name(names, console, account_id), "salesforce_id": _sf(names, console, account_id),
-           "month": month, "products": {}, "sites": []}
-    sites = {}
+           "month": month, "products": {}, "sites": None}
     for p in products:
         rs = product_rows(p, rows)
         if not rs:
@@ -934,25 +959,57 @@ def account_detail(store, month, products, console, account_id, rules=None, byte
         rule = rules.get(p["key"]) or p["rollup"]
         roll = rollup_monthly(rs, rule)
         out["products"][p["key"]] = {**roll, "series": _series(rs), "breakdown": _breakdown(rs) if p.get("breakdown") else [],
-                                     "display": format_bytes(roll["value"], bytes_base) if p["unit"] == "bytes" else f"{roll['value']:,.2f}" if rule == "average" else f"{roll['value']:,.0f}"}
+                                     "display": _display(p, roll["value"], rule, bytes_base)}
+    if site_rows is not None:
+        out["sites"] = account_sites(site_rows, names, products, console, rules, bytes_base)
+    return out
+
+
+def account_sites(rows, names, products, console, rules=None, bytes_base=1000):
+    """One entry per site with each product's monthly value, from one account's site-level rows."""
+    rules = rules or {}
+    sites = {}
+    for p in products:
+        rs = product_rows(p, rows)
         for r in rs:
             s = sites.setdefault(r["site_id"], {"site_id": r["site_id"], "site": _name(names, console, r["site_id"], "(account level)" if not r["site_id"] else None), "products": {}})
             s["products"].setdefault(p["key"], []).append(r)
+    out = []
     for s in sites.values():
         for key, rs in list(s["products"].items()):
             p = product_by_key(products, key)
             roll = rollup_monthly(rs, rules.get(key) or p["rollup"])
-            roll["display"] = format_bytes(roll["value"], bytes_base) if p["unit"] == "bytes" else f"{roll['value']:,.2f}" if roll["rule"] == "average" else f"{roll['value']:,.0f}"
+            roll["display"] = _display(p, roll["value"], roll["rule"], bytes_base)
             s["products"][key] = roll
-        out["sites"].append(s)
-    out["sites"].sort(key=lambda s: (s["site"] or "").lower())
+        out.append(s)
+    out.sort(key=lambda s: (s["site"] or "").lower())
     return out
 
 
-def site_detail(store, month, products, console, site_id, rules=None, bytes_base=1000):
+def live_site_rows(client, store, console, month, products, account_id, today=None):
+    """Site-level rows of one account for the month, read from the console now (metering products the console
+    reports) plus the stored inventory snapshots of its sites. Nothing is written to the store."""
+    today = today or date.today().isoformat()
     start, end = month_bounds(month)
+    end = min(end, today)
+    if end < start:
+        return []
+    available = {r["report"] for r in list_reports(client, store, console)}
+    days = [d for d in month_days(month) if d <= end]
+    out = []
+    for p in products:
+        if p["source"] == "metering" and p["report"] in available:
+            out += [dict(r, console=console, report=p["report"]) for r in fetch_days(client, p, days, level="site", account_id=account_id)]
+    inv = [rep for rep in reports_for(products) if rep.startswith("inventory_")]
+    if inv:
+        out += store.daily(start, end, consoles=[console], reports=inv, account_id=account_id)
+    return out
+
+
+def site_detail(store, month, products, console, site_id, rules=None, bytes_base=1000, rows=None):
+    """One site's monthly cards from ``rows`` (its account's site-level rows, fetched on demand)."""
     rules = rules or {}
-    rows = store.daily(start, end, consoles=[console], reports=reports_for(products), site_id=site_id)
+    rows = [r for r in (rows or []) if str(r["site_id"]) == str(site_id)]
     names = store.names(console)
     out = {"console": console, "site_id": site_id, "site": _name(names, console, site_id), "month": month, "products": {},
            "account_id": rows[0]["account_id"] if rows else None}
@@ -965,7 +1022,7 @@ def site_detail(store, month, products, console, site_id, rules=None, bytes_base
         rule = rules.get(p["key"]) or p["rollup"]
         roll = rollup_monthly(rs, rule)
         out["products"][p["key"]] = {**roll, "series": _series(rs), "breakdown": _breakdown(rs) if p.get("breakdown") else [],
-                                     "display": format_bytes(roll["value"], bytes_base) if p["unit"] == "bytes" else f"{roll['value']:,.2f}" if rule == "average" else f"{roll['value']:,.0f}"}
+                                     "display": _display(p, roll["value"], rule, bytes_base)}
     return out
 
 
@@ -990,8 +1047,28 @@ def health(store, consoles, products):
 
 # ── export ─────────────────────────────────────────────────────────────────
 
-def export_rows(store, month, products, level="account", consoles=None, rules=None, bytes_base=1000, hide_zero=True):
-    """Flat rows for CSV/XLSX: one per scope with a column per product plus rule/state columns."""
+def console_site_rows(client, store, console, month, products, today=None):
+    """Every site-level row of one console for the month, read now — only for a site-level export the user asked for."""
+    today = today or date.today().isoformat()
+    start, end = month_bounds(month)
+    end = min(end, today)
+    if end < start:
+        return []
+    available = {r["report"] for r in list_reports(client, store, console)}
+    days = [d for d in month_days(month) if d <= end]
+    out = []
+    for p in products:
+        if p["source"] == "metering" and p["report"] in available:
+            out += [dict(r, console=console, report=p["report"]) for r in fetch_days(client, p, days, level="site")]
+    inv = [rep for rep in reports_for(products) if rep.startswith("inventory_")]
+    if inv:
+        out += store.daily(start, end, consoles=[console], reports=inv)
+    return out
+
+
+def export_rows(store, month, products, level="account", consoles=None, rules=None, bytes_base=1000, hide_zero=True, site_rows=None):
+    """Flat rows for CSV/XLSX: one per scope with a column per product plus rule/state columns. The site level is
+    built from ``site_rows`` (``console_site_rows``), since the store holds account-level rows."""
     s = summary(store, month, products, consoles, rules, bytes_base, hide_zero)
     out = []
     if level == "account":
@@ -1004,9 +1081,8 @@ def export_rows(store, month, products, level="account", consoles=None, rules=No
                 row[p["key"] + "_state"] = c["state"] if c else ""
             out.append(row)
     else:
-        start, end = month_bounds(month)
         names = store.names()
-        rows = store.daily(start, end, consoles=consoles, reports=reports_for(products))
+        rows = site_rows if site_rows is not None else []
         by = {}
         for r in rows:
             k = (r["console"], r["account_id"], r["site_id"])

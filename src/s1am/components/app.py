@@ -3094,6 +3094,7 @@ def usage_prompt_refresh():
 
 @app.route("/api/usage/accounts/<console>/<account_id>")
 def usage_account(console, account_id):
+    """The account's monthly cards from the stored account-level rows — no call to the console."""
     try:
         svc, store, cfg, month, _, products, rules = _usage_args()
     except ValueError as exc:
@@ -3104,15 +3105,66 @@ def usage_account(console, account_id):
     return jsonify(d)
 
 
-@app.route("/api/usage/sites/<console>/<site_id>")
-def usage_site(console, site_id):
+# Site rows read on demand, kept briefly so going from an account to one of its sites and back costs no second read.
+_usage_site_cache = {}
+USAGE_SITE_TTL = 600
+
+
+def _usage_site_rows(svc, store, console, month, account_id, fresh=False):
+    """(rows, fetched_at) for one account's sites this month, read from the console when not cached."""
+    if console not in _usage_consoles():
+        raise KeyError(console)
+    key = (console, month, str(account_id))
+    hit = _usage_site_cache.get(key)
+    if hit and not fresh and time.time() - hit[0] < USAGE_SITE_TTL:
+        return hit[1], hit[2]
+    # every product, not just the visible ones: the cache serves any product filter
+    rows = svc.live_site_rows(svc.client_for_profile(console), store, console, month, svc.load_products()["products"], account_id)
+    at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    _usage_site_cache[key] = (time.time(), rows, at)
+    for k in [k for k, v in _usage_site_cache.items() if time.time() - v[0] >= USAGE_SITE_TTL]:
+        _usage_site_cache.pop(k, None)
+    return rows, at
+
+
+@app.route("/api/usage/accounts/<console>/<account_id>/sites")
+def usage_account_sites(console, account_id):
+    """Per-site usage of one account, read from the console's metering datasource only when the user opens the account."""
     try:
         svc, store, cfg, month, _, products, rules = _usage_args()
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    d = svc.site_detail(store, month, products, console, site_id, rules, cfg["bytes_base"])
+    try:
+        rows, at = _usage_site_rows(svc, store, console, month, account_id, fresh=request.args.get("fresh") == "1")
+    except KeyError:
+        return jsonify({"error": f"Unknown console {console}"}), 404
+    except svc.MeteringError as exc:
+        return jsonify({"error": str(exc), "kind": exc.kind}), 502
+    names = store.names(console)
+    return jsonify({"console": console, "account_id": account_id, "month": month, "fetched_at": at,
+                    "sites": svc.account_sites(rows, names, products, console, rules, cfg["bytes_base"])})
+
+
+@app.route("/api/usage/sites/<console>/<site_id>")
+def usage_site(console, site_id):
+    """One site's cards, from its account's site rows (read on demand, normally already cached by the account view)."""
+    try:
+        svc, store, cfg, month, _, products, rules = _usage_args()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    account_id = request.args.get("account") or ""
+    if not account_id:
+        return jsonify({"error": "account is required"}), 400
+    try:
+        rows, _ = _usage_site_rows(svc, store, console, month, account_id)
+    except KeyError:
+        return jsonify({"error": f"Unknown console {console}"}), 404
+    except svc.MeteringError as exc:
+        return jsonify({"error": str(exc), "kind": exc.kind}), 502
+    d = svc.site_detail(store, month, products, console, site_id, rules, cfg["bytes_base"], rows=rows)
     if not d["products"]:
         return jsonify({"error": f"No usage for site {site_id} on {console} in {month}"}), 404
+    d["account_id"] = d.get("account_id") or account_id
     return jsonify(d)
 
 
@@ -3127,7 +3179,18 @@ def usage_export():
     fmt = request.args.get("format", "csv")
     if level not in ("account", "site") or fmt not in ("csv", "xlsx"):
         return jsonify({"error": "level must be account|site and format csv|xlsx"}), 400
-    rows, used_rules = svc.export_rows(store, month, products, level, consoles, rules, cfg["bytes_base"], request.args.get("zero") != "1")
+    site_rows = None
+    if level == "site":
+        # The store holds account-level rows; a site-level export reads every site of the chosen consoles now.
+        site_rows = []
+        for code in consoles or _usage_consoles():
+            try:
+                site_rows += svc.console_site_rows(svc.client_for_profile(code), store, code, month, products)
+            except svc.MeteringError as exc:
+                if exc.kind in ("permission", "unsupported", "config"):
+                    continue   # a console without metering has no sites to export
+                return jsonify({"error": f"{code}: {exc}"}), 502
+    rows, used_rules = svc.export_rows(store, month, products, level, consoles, rules, cfg["bytes_base"], request.args.get("zero") != "1", site_rows=site_rows)
     if request.args.get("final") == "1" and any(r["state"] != "final" for r in rows):
         return jsonify({"error": "This month still has live (provisional) days — it cannot be exported as final yet"}), 409
     name = f"s1-usage-{month}-{level}.{fmt}"

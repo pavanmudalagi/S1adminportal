@@ -28,9 +28,15 @@ def test_usage_query_shapes():
     q = m.usage_query("server_endpoints", "2026-10-01", "2026-10-31", "account")
     assert q == ('| datasource "metering" from "server_endpoints" | filter date >= "2026-10-01" and date <= "2026-10-31" '
                  '| group value=sum(value) by date, account_scope_id, tenant_scope_id, tenant_scope_level, organization_level_1_scope_id, '
-                 'organization_level_1_scope_level, state | limit 100000')
+                 'organization_level_1_scope_level, site_scope_id, state '
+                 '| group value=sum(value) by date, account_scope_id, organization_level_1_scope_id, organization_level_1_scope_level, state | limit 100000')
+    # seats at account level: each site's daily max, then the sites summed — never the max across sites
+    q = m.usage_query("ai_security_employees_usage", "2026-10-01", "2026-10-31", "account", daily="max", account_id="A1")
+    assert 'organization_level_1_scope_id="A1"' in q and "| group value=max(value) by " in q and q.count("| group") == 2
+    assert q.split("| group")[2].startswith(" value=sum(value) by date, account_scope_id") and "site_scope_id" not in q.split("| group")[2]
     q = m.usage_query("xdr_ingested_bytes", "2026-10-01", "2026-10-31", "site", account_id='12"3', breakdown="source_name")
-    assert 'account_scope_id="12\\"3"' in q and "site_scope_id, source_name, state" in q
+    assert 'organization_level_1_scope_id="12\\"3"' in q and "site_scope_id, source_name, state" in q
+    assert 'account_scope_id="7"' in m.usage_query("xdr_ingested_bytes", "2026-10-01", "2026-10-31", "site", account_id="7", account_col="account_scope_id")
     q = m.usage_query("cns_workloads", "2026-10-01", "2026-10-31", "org1")
     assert "organization_level_1_scope_id, organization_level_1_name, organization_level_1_salesforce_id, state" in q
     with pytest.raises(m.QueryError):
@@ -135,13 +141,26 @@ class FakePQ:
             return [{"account_scope_id": "A1", "account_scope_name": "Acme Ltd", "site_scope_id": "S1", "site_scope_name": "Acme HQ", "organization_level_1_salesforce_id": "001X"}]
         rep = query.split('from "')[1].split('"')[0]
         lo = query.split('date >= "')[1][:10]; hi = query.split('date <= "')[1][:10]
+        acc = None
+        for col in ("organization_level_1_scope_id", "account_scope_id"):
+            if f'{col}="' in query:
+                acc = query.split(f'{col}="')[1].split('"')[0]
         out = []
         for r in self.rows:
-            if r["report"] == rep and lo <= r["date"] <= hi:
+            if r["report"] == rep and lo <= r["date"] <= hi and (acc is None or r["account"] == acc):
                 row = {"date": r["date"], "account_scope_id": r["account"], "site_scope_id": r["site"], "value": r["value"], "state": r["state"]}
                 if "endpoint_bundle" in query:
                     row["endpoint_bundle"] = r.get("bundle", "Complete")
                 out.append(row)
+        if "site_scope_id" not in query.rsplit("| group", 1)[-1]:     # account level: the sites summed per day
+            by = {}
+            for row in out:
+                k = (row["date"], row["account_scope_id"], row.get("endpoint_bundle"), row["state"])
+                if k in by:
+                    by[k]["value"] += row["value"]
+                else:
+                    by[k] = {kk: v for kk, v in row.items() if kk != "site_scope_id"}
+            out = list(by.values())
         if self.cap and len(out) > self.cap:
             raise m.MeteringError("PowerQuery answer truncated at 100,000 records", "truncated")
         return out
@@ -241,7 +260,9 @@ def test_summary_account_and_site_views(world):
     m.sync_console(FakePQ(["server_endpoints", "xdr_ingested_bytes"], _rows()), store, "Staging", "2026-10", products, today="2026-10-10")
     s = m.summary(store, "2026-10", products)
     a = s["accounts"][0]
-    assert a["account"] == "Acme Ltd" and a["salesforce_id"] == "001X" and a["sites"] == 2 and a["state"] == "provisional"
+    assert a["account"] == "Acme Ltd" and a["salesforce_id"] == "001X" and a["state"] == "provisional"
+    # the sync stores account totals only: no row carries a site
+    assert {r["site_id"] for r in store.daily("2026-10-01", "2026-10-31", reports=["server_endpoints", "xdr_ingested_bytes"])} == {""}
     srv = a["products"]["servers"]
     assert srv["rule"] == "peak" and srv["value"] == 25 and srv["display"] == "25" and srv["state"] == "provisional"  # day 10: 20 + 5
     ing = a["products"]["data_ingest"]
@@ -252,8 +273,15 @@ def test_summary_account_and_site_views(world):
     d = m.account_detail(store, "2026-10", products, "Staging", "A1")
     assert len(d["products"]["servers"]["series"]) == 10 and d["products"]["servers"]["series"][-1]["state"] == "live"
     assert {b["key"] for b in d["products"]["servers"]["breakdown"]} == {"Complete", "Control"}
+    assert d["sites"] is None                                   # sites are only read when asked for
+    pq = FakePQ(["server_endpoints", "xdr_ingested_bytes"], _rows())
+    live = m.live_site_rows(pq, store, "Staging", "2026-10", products, "A1", today="2026-10-10")
+    site_qs = [q for q, _, _ in pq.queries if "(value) by date" in q]
+    assert site_qs and all('organization_level_1_scope_id="A1"' in q and "site_scope_id" in q for q in site_qs)
+    d = m.account_detail(store, "2026-10", products, "Staging", "A1", site_rows=live)
     assert [x["site"] for x in d["sites"]] == ["Acme HQ", "Acme Lab"] and d["sites"][1]["products"]["servers"]["value"] == 5
-    sd = m.site_detail(store, "2026-10", products, "Staging", "S1")
+    assert d["products"]["servers"]["value"] == 25              # the stored account total matches the sites added up
+    sd = m.site_detail(store, "2026-10", products, "Staging", "S1", rows=live)
     assert sd["site"] == "Acme HQ" and sd["account"] == "Acme Ltd" and sd["products"]["data_ingest"]["display"] == "10.00 GB"
 
 
@@ -264,7 +292,9 @@ def test_exports(world):
     csv_text = m.to_csv(rows, products, "account", "2026-10", rules)
     assert csv_text.startswith("# SentinelOne usage 2026-10 — account level — rules:") and "Endpoint – Servers (agents, peak)" in csv_text
     assert "Acme Ltd" in csv_text and ",provisional," in csv_text
-    rows_s, _ = m.export_rows(store, "2026-10", products, "site")
+    assert m.export_rows(store, "2026-10", products, "site")[0] == []      # nothing stored per site
+    live = m.console_site_rows(FakePQ(["server_endpoints", "xdr_ingested_bytes"], _rows()), store, "Staging", "2026-10", products, today="2026-10-10")
+    rows_s, _ = m.export_rows(store, "2026-10", products, "site", site_rows=live)
     assert [r["site"] for r in rows_s] == ["Acme HQ", "Acme Lab"]
     import openpyxl, io
     wb = openpyxl.load_workbook(io.BytesIO(m.to_xlsx(rows_s, products, "site", "2026-10", rules)))
@@ -296,8 +326,11 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setattr(a, "_build_client_for_console", lambda code: FakeInventory(_assets()))
     clients = {"Staging": FakePQ(["server_endpoints", "xdr_ingested_bytes"], _rows()), "USEA1": FakePQ([], [], fail=("Token lacks Metering Reports – View (or is invalid)", "permission", 403))}
     monkeypatch.setattr(m, "client_for_profile", lambda code, sleep=None: clients[code])
+    a._usage_site_cache.clear()
+    globals()["a_clients"] = clients
     yield a.app.test_client(), a
     a._usage_store = None
+    a._usage_site_cache.clear()
 
 
 def test_sync_route_then_summary_health_and_drilldowns(api):
@@ -314,11 +347,23 @@ def test_sync_route_then_summary_health_and_drilldowns(api):
     assert [p["key"] for p in s2["products"]] == ["servers"] and len(s2["all_products"]) == len(s["products"]) > 1
     assert list(s2["accounts"][0]["products"]) == ["servers"] and s2["accounts"][0]["products"]["servers"]["value"] == 25 and s2["rules"]["servers"] == "month_end"
     assert client.get("/api/usage/summary?month=2026-1").status_code == 400
+    pq = a_clients["Staging"]; pq.queries.clear()
     acc = client.get("/api/usage/accounts/Staging/A1?month=2026-10").json
-    assert len(acc["sites"]) == 2 and acc["products"]["data_ingest"]["display"] == "10.00 GB"
+    assert acc["sites"] is None and acc["products"]["data_ingest"]["display"] == "10.00 GB"
+    assert pq.queries == []                                     # opening the account cards never calls the console
     assert client.get("/api/usage/accounts/Staging/ZZ?month=2026-10").status_code == 404
-    site = client.get("/api/usage/sites/Staging/S2?month=2026-10").json
+    sites = client.get("/api/usage/accounts/Staging/A1/sites?month=2026-10").json
+    assert [x["site"] for x in sites["sites"]] == ["Acme HQ", "Acme Lab"] and sites["fetched_at"]
+    n = len(pq.queries); assert n > 0 and all('organization_level_1_scope_id="A1"' in q for q, _, _ in pq.queries if "(value) by date" in q)
+    site = client.get("/api/usage/sites/Staging/S2?month=2026-10&account=A1").json
     assert site["site"] == "Acme Lab" and site["products"]["servers"]["value"] == 5
+    assert len(pq.queries) == n                                 # the site view reuses the rows the account just read
+    client.get("/api/usage/accounts/Staging/A1/sites?month=2026-10&fresh=1")
+    assert len(pq.queries) > n                                  # refresh reads again
+    assert client.get("/api/usage/sites/Staging/S2?month=2026-10").status_code == 400
+    assert client.get("/api/usage/accounts/Nowhere/A1/sites?month=2026-10").status_code == 404
+    err = client.get("/api/usage/accounts/USEA1/A1/sites?month=2026-10")
+    assert err.status_code == 502 and "Metering Reports" in err.json["error"]
     assert client.post("/api/usage/sync", json={"month": "bad"}).status_code == 400
 
 
@@ -466,11 +511,14 @@ def test_inventory_snapshot_splits_cws_from_epp_servers(world):
     # the Srv column alone still needs the snapshot rows to subtract
     only = [p for p in products if p["key"] == "servers"]
     assert m.summary(store, "2026-10", only, rules={"servers": "month_end"})["accounts"][0]["products"]["servers"]["value"] == 22
-    d = m.account_detail(store, "2026-10", products, "Staging", "A1")
+    live = m.live_site_rows(FakePQ(["server_endpoints", "xdr_ingested_bytes"], _rows()), store, "Staging", "2026-10", products, "A1", today="2026-10-10")
+    d = m.account_detail(store, "2026-10", products, "Staging", "A1", site_rows=live)
     assert d["products"]["cws_servers"]["breakdown"] == [{"key": "Virtual Machine", "value": 2}]
+    assert d["products"]["servers"]["value"] == 24             # account rows minus the account's CWS snapshot: peak day 9
     assert d["sites"][0]["products"]["servers"]["value"] == 19 and d["sites"][0]["products"]["cws_servers"]["value"] == 2   # Acme HQ, peak: day 9 (19), day 10 is 20 − 3
-    assert m.site_detail(store, "2026-10", products, "Staging", "S1", rules={"servers": "month_end"})["products"]["servers"]["value"] == 17
-    rows, _ = m.export_rows(store, "2026-10", products, "site", rules={"servers": "month_end"})
+    assert m.site_detail(store, "2026-10", products, "Staging", "S1", rules={"servers": "month_end"}, rows=live)["products"]["servers"]["value"] == 17
+    live_all = m.console_site_rows(FakePQ(["server_endpoints", "xdr_ingested_bytes"], _rows()), store, "Staging", "2026-10", products, today="2026-10-10")
+    rows, _ = m.export_rows(store, "2026-10", products, "site", rules={"servers": "month_end"}, site_rows=live_all)
     hq = next(r for r in rows if r["site_id"] == "S1")
     assert hq["servers"] == 17 and hq["cws_servers"] == 2 and hq["cws_container_hosts"] == 1
     h = m.health(store, ["Staging"], products)[0]
