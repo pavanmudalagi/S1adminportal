@@ -346,6 +346,13 @@
     }
     .rtable th.col-num { color: var(--text-muted); font-weight: 400; width: 36px; text-align: right; }
     .rtable td { padding: 0 4px 0 8px; height: 44px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+    /* Column resizing for every table (see colResize in the script). The Accounts table has its own. */
+    th > .col-rs { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 3; touch-action: none; }
+    th > .col-rs:hover, th.col-rs-active > .col-rs { background: var(--primary); opacity: .45; }
+    table.col-fixed { table-layout: fixed; }
+    table.col-fixed > thead > tr > th { box-sizing: border-box; }
+    table.col-fixed > thead > tr > th, table.col-fixed > tbody > tr > td, table.col-fixed > tfoot > tr > td { overflow: hidden; text-overflow: ellipsis; max-width: none; }
+    body.col-rs-dragging, body.col-rs-dragging * { cursor: col-resize !important; user-select: none !important; }
     .rtable td.col-num { color: var(--text-muted); font-size: 11px; text-align: right; padding-right: 8px; user-select: none; }
     .rtable tr:last-child td { border-bottom: none; }
     .rtable tr:hover td { background: var(--surface-2); }
@@ -4277,7 +4284,9 @@ function eapRenderSummary() {
   eapRows.forEach(r => { const k = r.status || "new"; counts[k] = (counts[k] || 0) + 1; });
   const parts = Object.entries(EAP_STATUS).filter(([k]) => counts[k]).map(([k, [label]]) => `<span><b>${counts[k]}</b> ${label}</span>`);
   const sf = eapMeta.sf || {};
-  const sfText = sf.connected
+  const sfText = sf.library === false
+    ? `Salesforce: <span style="color:var(--error)" title="Start the web UI with ./scripts/start.sh or .venv/bin/python run_web.py">library missing in this Python — restart with the project venv</span>`
+    : sf.connected
     ? `Salesforce: signed in${eapMeta.sf_as_of ? ` · data as of ${_eapEsc(eapMeta.sf_as_of)}` : ""}`
     : `Salesforce: <span style="color:var(--warn)">not signed in</span> <button class="btn btn-sm" id="eap-sf-login">Sign in</button>`;
   const excel = eapMeta.form_exists
@@ -4640,7 +4649,7 @@ async function eapEnrich(ids) {
     if (eapOpenId) eapOpen(eapOpenId);
   } catch (e) {
     _eapBusy(false);
-    _eapErr(e.message + (e.data && e.data.needs_login ? " — use the Salesforce “Sign in” button above." : ""));
+    _eapErr(e.message + (e.data && e.data.needs_login && !e.data.needs_install ? " — use the Salesforce “Sign in” button above." : ""));
   }
 }
 async function eapCheck(ids) {
@@ -6457,6 +6466,97 @@ async function chOpenAccount(console, accountId, silent) {
            <td>${r.destination_host ? `<span class="ch-kind ${r.destination_kind}">${_chEsc(r.destination_label)}</span><span class="eap-sub">${_chEsc(r.destination_host)}</span>` : '<span class="eap-muted">—</span>'}</td></tr>`).join("")}</tbody></table></div></div>`);
   } catch (e) { chOpenDrawer("Account", _chEsc(accountId), `<div class="ae-err" style="display:block">${_chEsc(e.message)}</div>`); }
 }
+
+/* ---- Resizable columns on every table -------------------------------------------------------------
+   Tables are rendered by many different functions, often by replacing a thead's innerHTML, so instead of
+   wiring each one a MutationObserver adds a drag handle to every header cell as it appears. Dragging freezes
+   the table's current column widths (table-layout: fixed) and changes only the dragged column, so the table
+   grows or shrinks and its wrapper scrolls rather than squeezing the other columns. Widths are remembered
+   per table and column label in localStorage; double-click a handle to give that column back its auto width.
+   The Accounts table keeps its own resizer. */
+const colResize = (() => {
+  const KEY = "s1amColWidths", SKIP = ".acct-table", MIN = 40;
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { store = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+  const headRow = t => {
+    const rows = t.tHead ? t.tHead.rows : (t.rows[0] && t.rows[0].querySelector(":scope > th") ? [t.rows[0]] : []);
+    return rows.length ? rows[rows.length - 1] : null;
+  };
+  const cells = row => [...row.cells].filter(c => c.tagName === "TH" && c.colSpan === 1);
+  const tableKey = t => t.id || `${(t.parentElement && t.parentElement.closest("[id]") || {}).id || "page"}.${[...t.classList].filter(c => c !== "col-fixed").join(".")}`;
+  const colKey = (th, i) => ((th.dataset.key || th.textContent || "").replace(/[▲▼⋮]/g, "").trim() || `#${i}`).slice(0, 80);
+  const pending = new WeakSet();
+
+  // Measure every column in auto layout, then pin each to its saved width or the measured one.
+  function freeze(t, row) {
+    t.classList.remove("col-fixed"); t.style.width = "";
+    const ths = cells(row); ths.forEach(th => { th.style.width = ""; });
+    const widths = ths.map(th => th.getBoundingClientRect().width);
+    if (!t.offsetWidth) return false;
+    const saved = store[tableKey(t)] || {};
+    let total = 0;
+    ths.forEach((th, i) => { const k = colKey(th, i), w = saved[k] ? Math.max(MIN, Math.round(saved[k])) : Math.round(widths[i]); th.style.width = w + "px"; total += w; });
+    [...row.cells].filter(c => !ths.includes(c)).forEach(c => { total += c.getBoundingClientRect().width; });
+    t.style.width = total + "px"; t.style.minWidth = "0"; t.classList.add("col-fixed");
+    return true;
+  }
+  function restore(t, row) {
+    if (!store[tableKey(t)]) {
+      if (t.classList.contains("col-fixed")) { t.classList.remove("col-fixed"); t.style.width = ""; t.style.minWidth = ""; }
+      return;
+    }
+    if (freeze(t, row) || pending.has(t)) return;
+    // Hidden right now (a page that is not open): apply once it gets a size.
+    pending.add(t);
+    const ro = new ResizeObserver(() => { if (t.offsetWidth) { ro.disconnect(); pending.delete(t); const r = headRow(t); if (r) restore(t, r); } });
+    ro.observe(t);
+  }
+  function setup(t) {
+    if (t.matches(SKIP)) return;
+    const row = headRow(t); if (!row) return;
+    let added = false;
+    cells(row).forEach(th => {
+      if (th.querySelector(":scope > .col-rs")) return;
+      if (getComputedStyle(th).position === "static") th.style.position = "relative";
+      const h = document.createElement("span"); h.className = "col-rs"; h.title = "Drag to resize · double-click to reset";
+      th.appendChild(h); added = true;
+    });
+    if (added) restore(t, row);
+  }
+  function startDrag(e, h) {
+    const th = h.parentElement, t = th.closest("table"), row = headRow(t);
+    e.preventDefault(); e.stopPropagation();
+    if (!t.classList.contains("col-fixed") && !freeze(t, row)) return;
+    const startX = e.clientX, startW = th.getBoundingClientRect().width, startT = t.getBoundingClientRect().width;
+    th.classList.add("col-rs-active"); document.body.classList.add("col-rs-dragging");
+    const move = ev => { const w = Math.max(MIN, Math.round(startW + ev.clientX - startX)); th.style.width = w + "px"; t.style.width = (startT + w - startW) + "px"; };
+    const up = () => {
+      document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
+      th.classList.remove("col-rs-active"); document.body.classList.remove("col-rs-dragging");
+      const k = tableKey(t), i = cells(row).indexOf(th);
+      (store[k] = store[k] || {})[colKey(th, i)] = Math.round(th.getBoundingClientRect().width); save();
+      // The click that ends a drag must not sort the column.
+      const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
+      document.addEventListener("click", eat, true); setTimeout(() => document.removeEventListener("click", eat, true), 0);
+    };
+    document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
+  }
+  document.addEventListener("pointerdown", e => { const h = e.target.closest && e.target.closest(".col-rs"); if (h && e.button === 0) startDrag(e, h); }, true);
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".col-rs")) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener("dblclick", e => {
+    const h = e.target.closest && e.target.closest(".col-rs"); if (!h) return;
+    e.stopPropagation(); e.preventDefault();
+    const th = h.parentElement, t = th.closest("table"), row = headRow(t), k = tableKey(t);
+    if (store[k]) { delete store[k][colKey(th, cells(row).indexOf(th))]; if (!Object.keys(store[k]).length) delete store[k]; save(); }
+    restore(t, row);
+  }, true);
+  const scan = root => { if (root.nodeType !== 1) return; if (root.tagName === "TABLE") setup(root); root.querySelectorAll && root.querySelectorAll("table").forEach(setup); const t = root.closest && root.closest("table"); if (t) setup(t); };
+  new MutationObserver(muts => { const seen = new Set(); for (const m of muts) { const t = m.target.closest ? m.target.closest("table") : null; if (t && !seen.has(t)) { seen.add(t); setup(t); } m.addedNodes.forEach(scan); } })
+    .observe(document.body, {childList: true, subtree: true});
+  scan(document.body);
+  return {reset: () => { store = {}; save(); document.querySelectorAll("table.col-fixed").forEach(t => { const r = headRow(t); if (r) restore(t, r); }); }};
+})();
 
 </script>
 {% endraw %}

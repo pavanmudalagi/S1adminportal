@@ -542,3 +542,22 @@ def test_block_and_unblock(api):
     assert "notes" in row["edited_fields"]
     assert client.post("/api/eap/request/3/block", json={"blocked": False}).status_code == 400
     assert client.post("/api/eap/request/999/block", json={"blocked": True, "reason": "x"}).status_code == 404
+
+
+def test_enrich_reports_a_missing_library_not_a_login(api, monkeypatch):
+    client, st = api
+    from s1am.eap import service
+    from s1am.salesforce.client import SalesforceNotInstalled, SalesforceConfigError
+
+    def boom(*a, **k):
+        raise SalesforceNotInstalled("simple-salesforce is not installed in the Python running s1am")
+    monkeypatch.setattr(service, "enrich_all", boom)
+    r = client.post("/api/eap/enrich", json={})
+    assert r.status_code == 503 and r.json["needs_install"] and "needs_login" not in r.json
+
+    def nologin(*a, **k):
+        raise SalesforceConfigError("Not signed in to Salesforce")
+    monkeypatch.setattr(service, "enrich_all", nologin)
+    r = client.post("/api/eap/enrich", json={})
+    assert r.status_code == 401 and r.json["needs_login"]
+    assert "library" in client.get("/api/eap/requests").json["meta"]["sf"]

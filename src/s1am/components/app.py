@@ -1521,7 +1521,7 @@ def eap_requests():
         "last_sync": st.get_meta("last_sync"), "sf_as_of": st.get_meta("sf_as_of"), "s1_as_of": st.get_meta("s1_as_of"),
         "last_sync_result": svc.last_sync_result(st),
         "form_path": str(path or ""), "form_exists": bool(path and path.exists()),
-        "sf": sf_auth.status().as_dict(), "labels": _load_labels(), "consoles": sorted(svc.profiles()),
+        "sf": {**sf_auth.status().as_dict(), "library": _sf_library()}, "labels": _load_labels(), "consoles": sorted(svc.profiles()),
         "duplicates": svc.pending_duplicates(st),
     }
     return jsonify({"rows": st.list(), "meta": meta})
@@ -1714,13 +1714,20 @@ def eap_sync():
         return jsonify({"error": str(exc)}), 400
 
 
+def _sf_library():
+    from s1am.salesforce.client import library_available
+    return library_available()
+
+
 @app.route("/api/eap/enrich", methods=["POST"])
 def eap_enrich_route():
-    from s1am.salesforce.client import SalesforceConfigError
+    from s1am.salesforce.client import SalesforceConfigError, SalesforceNotInstalled
     svc, st = _eap()
     body = request.get_json() or {}
     try:
         return jsonify(svc.enrich_all(st, ids=body.get("ids")))
+    except SalesforceNotInstalled as exc:
+        return jsonify({"error": str(exc), "needs_install": True}), 503
     except SalesforceConfigError as exc:
         return jsonify({"error": str(exc), "needs_login": True}), 401
     except Exception as exc:

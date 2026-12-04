@@ -20,6 +20,15 @@ class SalesforceConfigError(RuntimeError):
     pass
 
 
+class SalesforceNotInstalled(SalesforceConfigError):
+    """simple-salesforce is missing from the interpreter running s1am — signing in again will not help."""
+
+
+def library_available():
+    import importlib.util
+    return importlib.util.find_spec("simple_salesforce") is not None
+
+
 _client = None
 _cache = {}
 
@@ -36,7 +45,11 @@ def client():
     try:
         from simple_salesforce import Salesforce
     except ImportError as exc:
-        raise SalesforceConfigError("simple-salesforce is not installed (pip install simple-salesforce)") from exc
+        import sys
+        raise SalesforceNotInstalled(
+            f"simple-salesforce is not installed in the Python running s1am ({sys.executable}). "
+            "Start the web UI with ./scripts/start.sh or .venv/bin/python run_web.py, "
+            "or run: pip install -r requirements.txt") from exc
 
     sess = auth.session()
     if sess and sess.get("access_token") and sess.get("instance_url"):
