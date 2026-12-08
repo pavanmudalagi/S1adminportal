@@ -1801,7 +1801,7 @@ document.getElementById("ac-save-btn").addEventListener("click", async () => {
 });
 
 // ── Sidebar ────────────────────────────────────────────────────────────────
-const CATEGORY_ORDER = ["Accounts","Sites","Agents","Prompt EAP","Marketplace","Usage & Billing","Churn","Threats","Groups & Exclusions","Metering","Config","Advanced"];
+const CATEGORY_ORDER = ["Accounts","Sites","Agents","Prompt EAP","Marketplace","Usage & Billing","Churn","XDR / Data Lake","Advanced"];
 
 
 // 16px line icons (Lucide paths, 1.5px stroke) — the console uses line icons, not emoji.
@@ -1829,7 +1829,7 @@ const ICONS = {
   receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>',
 };
 function icon(name, cls) { return `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`; }
-const CAT_ICONS = {"Accounts": "building", "Sites": "pin", "Agents": "monitor", "Prompt EAP": "shield", "Threats": "bug", "Groups & Exclusions": "folder", "Metering": "chart", "Config": "settings", "Advanced": "flask", "XDR / Data Lake": "database", "Marketplace": "plug", "Usage & Billing": "receipt", "Churn": "trend"};
+const CAT_ICONS = {"Accounts": "building", "Sites": "pin", "Agents": "monitor", "Prompt EAP": "shield", "Advanced": "flask", "XDR / Data Lake": "database", "Marketplace": "plug", "Usage & Billing": "receipt", "Churn": "trend"};
 let _catOrder = [];
 
 function _groups() {
@@ -1867,8 +1867,8 @@ function renderSidebar() {
   nav.appendChild(home);
   const gap = () => { const g = document.createElement("div"); g.className = "nav-group-gap"; nav.appendChild(g); };
   gap();
-  // Spacing between groups mirrors the console sidebar: scope → operations → tooling.
-  const groupBreaks = new Set(["Threats", "Metering"]);
+  // Spacing between groups: scope and reports → tooling.
+  const groupBreaks = new Set(["XDR / Data Lake"]);
   for (const cat of _catOrder) {
     if (groupBreaks.has(cat)) gap();
     const item = document.createElement("div");
@@ -2756,7 +2756,7 @@ async function runCommand() {
   const t0 = Date.now();
 
   try {
-    let resp;
+    let resp, fields = null;
 
     if (activeCmd.file_field) {
       // File-upload path: send multipart to the dedicated endpoint
@@ -2806,7 +2806,7 @@ async function runCommand() {
 
     } else {
       // Normal JSON path
-      const fields = getFormValues();
+      fields = getFormValues();
       resp = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2820,6 +2820,8 @@ async function runCommand() {
     // A failed run is a non-2xx answer; never show it as a success even if the body forgot to say so.
     if (!resp.ok && result.success !== false) result = { ...result, success: false, error: result.error || `HTTP ${resp.status}` };
     if (!resp.ok && result.exit_code != null && result.error && !/exit code/.test(result.error)) result.error += `\n\n(exit code ${result.exit_code})`;
+    // The server's JSON comes back with sorted keys; the table shows Columns in the order typed.
+    if (fields && fields.columns) result.columnOrder = String(fields.columns).split(",").map(c => c.trim()).filter(Boolean);
     const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
     if (!_tabDeliverResult(runCat, runCmdId, result, `${elapsed}s`)) return;
   } catch (e) {
@@ -2935,25 +2937,29 @@ function switchTab(tab, result) {
       content.textContent = "(no rows)";
       return;
     }
-    content.innerHTML = renderTable(rows);
+    content.innerHTML = renderTable(rows, result.columnOrder);
     return;
   }
 }
 
 function extractRows(data) {
   if (!data) return null;
-  if (Array.isArray(data)) return data;
+  // "Fetch all pages" output is a list of pages: show their rows, not one row per page.
+  if (Array.isArray(data)) return data.length && data.every(p => p && typeof p === "object" && !Array.isArray(p) && "data" in p && "pagination" in p)
+    ? data.flatMap(p => extractRows(p) || []) : data;
   if (Array.isArray(data.data)) return data.data;
+  if (data.data && Array.isArray(data.data.sites)) return data.data.sites;   // GET /sites nests its rows
   if (Array.isArray(data.events)) return data.events;
   return null;
 }
 
-function renderTable(allRows) {
+function renderTable(allRows, order) {
   if (!allRows || allRows.length === 0) return "<div style='padding:12px;color:var(--text-muted)'>(no rows returned)</div>";
   // Rows flagged __total render as a bold footer (sums across the body rows).
   const rows = allRows.filter(r => !(r && r.__total));
   const foot = allRows.filter(r => r && r.__total);
-  const keys = Array.from(new Set(allRows.flatMap(r => Object.keys(r || {})))).filter(k => k !== "__total");
+  let keys = Array.from(new Set(allRows.flatMap(r => Object.keys(r || {})))).filter(k => k !== "__total");
+  if (order && order.length) keys = [...order.filter(k => keys.includes(k)), ...keys.filter(k => !order.includes(k))];
   const MAX_CELL = 80;
 
   const colCount = keys.length;

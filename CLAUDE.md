@@ -59,7 +59,7 @@ The web layer is a thin Flask wrapper that **invokes the CLI as a subprocess** r
 
 Key design points:
 - `POST /api/run` receives a command ID + form data, calls `build_args()` on the command registry entry to produce CLI arguments, then runs `subprocess.run(s1am ...)` with a 180-second timeout
-- The **command registry** (~40 commands) in `src/s1am/components/app.py` defines every command available in the UI: its form fields, which credentials it requires (`"mgmt"`, `"pq"`, or `"none"`), and a `build_args` lambda that maps form values to CLI flags
+- The **command registry** (23 commands) in `src/s1am/components/app.py` defines every command available in the UI: its form fields, which credentials it requires (`"mgmt"`, `"pq"`, or `"none"`), and a `build_args` lambda that maps form values to CLI flags
 - Session credentials are stored in Flask's signed cookie session; profile switching persists to the session
 - Profile display names are saved to `~/.config/s1am/web_labels.json`
 - Flask secret key is generated once and stored at `~/.config/s1am/web_secret.key` (mode 0o600)

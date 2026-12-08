@@ -36,19 +36,63 @@ def build_client(profile=None):
     )
 
 
-def cmd_list_accounts(args):
+def _split_columns(text):
+    return [c.strip() for c in (text or "").split(",") if c.strip()]
+
+
+def _pick(row, path):
+    """Value at a dotted path (e.g. licenses.bundles), or None."""
+    cur = row
+    for part in path.split("."):
+        if not isinstance(cur, dict):
+            return None
+        cur = cur.get(part)
+    return cur
+
+
+def _select_columns(data, columns):
+    """Keep only `columns` in each returned item, in that order; the response shape stays the same.
+
+    Handles a list response, a page ({"data": [...]}), the sites page ({"data": {"sites": [...]}}),
+    and --all output (a list of pages).
+    """
+    if not columns:
+        return data
+    if isinstance(data, list):
+        return [_select_columns(d, columns) if isinstance(d, dict) and "data" in d
+                else ({c: _pick(d, c) for c in columns} if isinstance(d, dict) else d)
+                for d in data]
+    if isinstance(data, dict) and "data" in data:
+        inner = data["data"]
+        if isinstance(inner, list):
+            return {**data, "data": [{c: _pick(r, c) for c in columns} if isinstance(r, dict) else r for r in inner]}
+        if isinstance(inner, dict) and isinstance(inner.get("sites"), list):
+            return {**data, "data": {**inner, "sites": [{c: _pick(r, c) for c in columns} for r in inner["sites"]]}}
+    return data
+
+
+def _list_command(args, path, search_param):
     client = build_client(profile=args.profile)
     params = _parse_params(args.param)
     if args.limit is not None:
         params["limit"] = args.limit
     if args.cursor:
         params["cursor"] = args.cursor
+    if getattr(args, "search", None):
+        params[search_param] = args.search
     if args.all:
-        pages = client.paginate("accounts", params=params)
-        _print_json(pages)
+        data = client.paginate(path, params=params)
     else:
-        data = client.request("GET", "accounts", params=params)
+        data = client.request("GET", path, params=params)
+    columns = _split_columns(getattr(args, "columns", None))
+    if columns:   # unsorted, so the table shows the columns in the order asked for
+        print(json.dumps(_select_columns(data, columns), indent=2))
+    else:
         _print_json(data)
+
+
+def cmd_list_accounts(args):
+    _list_command(args, "accounts", "name__contains")
 
 
 def cmd_get_account(args):
@@ -71,18 +115,7 @@ def cmd_account_policy(args):
 
 
 def cmd_list_sites(args):
-    client = build_client(profile=args.profile)
-    params = _parse_params(args.param)
-    if args.limit is not None:
-        params["limit"] = args.limit
-    if args.cursor:
-        params["cursor"] = args.cursor
-    if args.all:
-        pages = client.paginate("sites", params=params)
-        _print_json(pages)
-    else:
-        data = client.request("GET", "sites", params=params)
-        _print_json(data)
+    _list_command(args, "sites", "name__contains")
 
 
 _DATA_INGEST_KEYWORDS = frozenset([
@@ -136,18 +169,7 @@ def cmd_sites_with_data_ingest(args):
 
 
 def cmd_list_agents(args):
-    client = build_client(profile=args.profile)
-    params = _parse_params(args.param)
-    if args.limit is not None:
-        params["limit"] = args.limit
-    if args.cursor:
-        params["cursor"] = args.cursor
-    if args.all:
-        pages = client.paginate("agents", params=params)
-        _print_json(pages)
-    else:
-        data = client.request("GET", "agents", params=params)
-        _print_json(data)
+    _list_command(args, "agents", "computerName__contains")
 
 
 # (osTypes filter value, column label) — order defines the output columns.
@@ -992,6 +1014,16 @@ def cmd_latest_agent_versions(args):
     _print_json(results)
 
 
+def _add_list_options(p, search_help):
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--cursor", type=str, default=None)
+    p.add_argument("--param", action="append", help="Extra query params key=value")
+    p.add_argument("--all", action="store_true", help="Fetch all pages if cursor is available")
+    p.add_argument("--search", default=None, help=search_help)
+    p.add_argument("--columns", default=None, metavar="COL1,COL2",
+                   help="Keep only these fields in each row, in this order (dotted paths allowed, e.g. licenses.bundles)")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="s1am",
@@ -1002,10 +1034,7 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
 
     list_accounts = sub.add_parser("list-accounts", help="List accounts")
-    list_accounts.add_argument("--limit", type=int, default=None)
-    list_accounts.add_argument("--cursor", type=str, default=None)
-    list_accounts.add_argument("--param", action="append", help="Extra query params key=value")
-    list_accounts.add_argument("--all", action="store_true", help="Fetch all pages if cursor is available")
+    _add_list_options(list_accounts, "Only accounts whose name contains this text (API name__contains)")
     list_accounts.set_defaults(func=cmd_list_accounts)
 
     get_account = sub.add_parser("get-account", help="Get account by ID")
@@ -1099,10 +1128,7 @@ def build_parser():
     lookup_bulk.set_defaults(func=cmd_lookup_accounts_bulk)
 
     list_sites = sub.add_parser("list-sites", help="List sites")
-    list_sites.add_argument("--limit", type=int, default=None)
-    list_sites.add_argument("--cursor", type=str, default=None)
-    list_sites.add_argument("--param", action="append", help="Extra query params key=value")
-    list_sites.add_argument("--all", action="store_true", help="Fetch all pages if cursor is available")
+    _add_list_options(list_sites, "Only sites whose name contains this text (API name__contains)")
     list_sites.set_defaults(func=cmd_list_sites)
 
     sites_data_ingest = sub.add_parser(
@@ -1116,10 +1142,7 @@ def build_parser():
     sites_data_ingest.set_defaults(func=cmd_sites_with_data_ingest)
 
     list_agents = sub.add_parser("list-agents", help="List agents")
-    list_agents.add_argument("--limit", type=int, default=None)
-    list_agents.add_argument("--cursor", type=str, default=None)
-    list_agents.add_argument("--param", action="append", help="Extra query params key=value")
-    list_agents.add_argument("--all", action="store_true", help="Fetch all pages if cursor is available")
+    _add_list_options(list_agents, "Only agents whose computer name contains this text (API computerName__contains)")
     list_agents.set_defaults(func=cmd_list_agents)
 
     agent_count = sub.add_parser(
