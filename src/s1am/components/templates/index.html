@@ -150,9 +150,16 @@
     .layout { display: flex; flex: 1; overflow: hidden; }
 
     /* ── Workspace tabs: every opened page stays in a tab under the top bar ── */
-    .wstrip { height: 38px; flex-shrink: 0; display: flex; align-items: flex-end; gap: 2px; padding: 0 10px; background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-    .wstrip::-webkit-scrollbar { display: none; }
-    .wtab { height: 32px; display: flex; align-items: center; position: relative; flex: 0 1 auto; min-width: 120px; max-width: 220px; margin-bottom: -1px; color: var(--text-dim); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; user-select: none; }
+    /* Home and + stay put; the tabs between them scroll sideways, with ‹ › buttons when they overflow */
+    .wstrip { height: 38px; flex-shrink: 0; display: flex; align-items: flex-end; gap: 2px; padding: 0 10px; background: var(--bg); border-bottom: 1px solid var(--border); overflow: hidden; }
+    .wscroll { display: flex; align-items: flex-end; gap: 2px; min-width: 0; flex: 0 1 auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; height: 100%; }
+    .wscroll::-webkit-scrollbar { display: none; }
+    .hs-btn { display: none; flex-shrink: 0; align-self: center; width: 22px; height: 26px; border: 0; border-radius: 4px; background: none; color: var(--text-dim); cursor: pointer; font-size: 16px; line-height: 1; padding: 0; }
+    .hs-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+    .hs-btn:disabled { opacity: .3; cursor: default; }
+    .hs-over > .hs-btn { display: inline-flex; align-items: center; justify-content: center; }
+    .wstrip.hs-over .whint { display: none; }
+    .wtab { height: 32px; display: flex; align-items: center; position: relative; flex: 0 0 auto; min-width: 140px; max-width: 220px; margin-bottom: -1px; color: var(--text-dim); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; user-select: none; }
     .wtab:hover { background: var(--surface-2); color: var(--text); }
     .wtab.active { background: var(--surface); border-color: var(--border); color: var(--text); }
     .wtab.active::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 2px; background: var(--primary); border-radius: 6px 6px 0 0; }
@@ -205,6 +212,25 @@
     .nav-item:hover { background: var(--surface-2); color: var(--text); }
     .nav-item.active { background: var(--wash); color: var(--text); font-weight: 500; }
     .nav-foot { margin-top: auto; padding-top: 8px; }
+    /* Collapsed sidebar: icons only. Automatic below 900px unless the user widened it; the ☰ button toggles it. */
+    body.nav-mini nav { width: 52px; padding: 12px 8px; }
+    body.nav-mini .nav-item { padding: 6px; justify-content: center; }
+    body.nav-mini .nav-item > span:not(.nav-ico), body.nav-mini .nav-search span, body.nav-mini .nav-search .kbd { display: none; }
+    body.nav-mini .nav-search { justify-content: center; padding: 0; }
+    #nav-toggle { margin-left: -8px; }
+    /* Narrow windows: the top bar collapses to icons instead of overflowing. */
+    @media (max-width: 900px) {
+      header { gap: 6px; padding: 0 10px; }
+      .brand-rule, .brand-sub, .version-badge, .status-label, #settings-btn .btn-txt { display: none; }
+      .status-chip { padding: 2px 6px; }
+      #settings-btn { width: 32px; padding: 0; }
+      #profile-select { max-width: 160px; }
+    }
+    @media (max-width: 640px) {
+      .brand > span:not(.brand-mark), .profile-label { display: none; }
+      #rename-btn { display: none; }
+      #profile-select { max-width: 120px; }
+    }
 
     /* ── Main ── */
     main { flex: 1; min-width: 0; overflow-y: auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -214,8 +240,11 @@
     .page-title-row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
     .page-back { color: var(--text-dim); cursor: pointer; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius); }
     .page-back:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
-    .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--border); overflow-x: auto; padding: 0 4px; }
-    .tab { height: 32px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--text-dim); padding: 0 2px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; user-select: none; }
+    .ptabs-wrap { display: flex; align-items: flex-end; border-bottom: 1px solid var(--border); min-width: 0; }
+    .tabs { display: flex; gap: 16px; overflow-x: auto; overflow-y: hidden; padding: 0 4px; min-width: 0; flex: 1 1 auto; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { flex: 0 0 auto; height: 32px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--text-dim); padding: 0 2px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; user-select: none; }
+    .ptabs-wrap .tab { margin-bottom: 0; }
     .tab:hover { color: var(--text); }
     .tab.active { color: var(--primary); font-weight: 600; border-bottom-color: var(--primary); }
 
@@ -376,6 +405,10 @@
     /* ── Modal ── */
     .modal-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: flex; align-items: center; justify-content: center; z-index: 100; }
     .modal-backdrop.hidden { display: none; }
+    .field-err { font-size: 11.5px; color: var(--error); margin-top: 3px; min-height: 0; }
+    .field-err:empty { display: none; }
+    .field-err.warn { color: var(--warn); }
+    input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--error) !important; }
     .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); width: 480px; max-width: 95vw; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
     .modal-title { font-size: 20px; font-weight: 500; }
     .modal-desc { font-size: 13px; color: var(--text-dim); }
@@ -475,12 +508,37 @@
     .tbl-card { flex: 1 1 auto; min-height: 260px; min-width: 0; display: flex; flex-direction: column; }
     .tbl-card > .eap-table-wrap { flex: 1 1 auto; min-height: 0; max-height: none; }
     .eap-table { font-size: 13px; }
-    .eap-table th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
-    .eap-table td { height: auto; padding: 8px 4px 8px 8px; }
+    .eap-table th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; white-space: normal; line-height: 1.25; vertical-align: bottom; }
+    .eap-table td { height: auto; padding: 7px 4px 7px 6px; }
+    .eap-table td.col-num { max-width: 48px; white-space: normal; }
+    .eap-table td.col-num .badge-partial { font-size: 10px; padding: 0 4px; }
     .eap-table tbody tr { cursor: pointer; }
     .eap-table tbody tr:hover td { background: var(--surface-2); }
     .eap-table td { vertical-align: top; }
-    .eap-table td.eap-wrap { white-space: normal; max-width: 240px; font-size: 12px; }
+    .eap-table td.eap-wrap { white-space: normal; max-width: 200px; font-size: 12px; }
+    /* long values wrap inside a bounded width so the table fits about 1400px without sideways scrolling */
+    .eap-table td.eap-c-co { white-space: normal; min-width: 110px; max-width: 140px; }
+    .eap-table td.eap-c-people { white-space: normal; min-width: 130px; max-width: 170px; overflow-wrap: anywhere; }
+    .eap-table td.eap-c-sf { white-space: normal; min-width: 100px; max-width: 140px; }
+    .eap-table td.eap-c-tenant { white-space: normal; min-width: 112px; max-width: 120px; overflow-wrap: anywhere; }
+    .eap-table td.eap-c-tenant [class^="badge-"], .eap-table td.eap-c-tenant [class*=" badge-"] { white-space: nowrap; overflow-wrap: normal; }
+    .eap-table td.eap-c-console { white-space: normal; max-width: 130px; overflow-wrap: anywhere; }
+    .eap-table td.eap-c-match { white-space: normal; max-width: 100px; }
+    .eap-table td.eap-c-status { white-space: normal; max-width: 100px; overflow-wrap: anywhere; }
+    .eap-table td.eap-c-prompt { white-space: normal; min-width: 100px; max-width: 130px; overflow-wrap: anywhere; }
+    .eap-table td.eap-c-agents { white-space: normal; max-width: 80px; }
+    .eap-table td.eap-c-notes { white-space: normal; min-width: 90px; max-width: 140px; font-size: 12px; }
+    .eap-table td .eap-sub { max-width: none; }
+    .eap-table td.eap-c-people .eap-who + .eap-who { margin-top: 5px; }
+    .eap-flag { display: inline-block; font-size: 10.5px; line-height: 1.3; padding: 1px 6px; border-radius: 9px; margin: 3px 4px 0 0; border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
+    .eap-flag.dup { border-color: var(--warn); color: var(--warn); }
+    .eap-flag.mismatch { border-color: var(--warn); color: var(--warn); }
+    .eap-flag.internal { border-style: dashed; }
+    .eap-factive { font-size: 12px; color: var(--warn); white-space: nowrap; }
+    .eap-factive a { cursor: pointer; text-decoration: underline; margin-left: 4px; }
+    .eap-factive.hidden { display: none; }
+    .eap-table tr.eap-empty td { text-align: center; padding: 28px 8px; color: var(--text-muted); cursor: default; white-space: normal; }
+    .eap-table tbody tr.eap-empty:hover td { background: none; }
     .eap-muted { color: var(--text-muted); font-size: 12px; }
     .eap-sub { display: block; font-size: 11px; color: var(--text-muted); white-space: normal; max-width: 260px; }
     .eap-conf-high { color: var(--success); font-weight: 600; } .eap-conf-medium { color: var(--warn); font-weight: 600; } .eap-conf-low { color: var(--error); font-weight: 600; }
@@ -820,15 +878,17 @@
     <div class="form-grid" style="grid-template-columns: 1fr;">
       <div class="form-group">
         <label for="ac-name">Console Name <span class="req">*</span></label>
-        <input type="text" id="ac-name" placeholder="e.g. CACE1, USEA1, EUCE1">
+        <input type="text" id="ac-name" placeholder="e.g. CACE1, USEA1, EUCE1" required aria-describedby="ac-name-err">
+        <div class="field-err" id="ac-name-err"></div>
       </div>
       <div class="form-group">
         <label for="ac-url">Base URL <span class="req">*</span></label>
-        <input type="text" id="ac-url" placeholder="https://your-tenant.sentinelone.net">
+        <input type="url" id="ac-url" placeholder="https://your-tenant.sentinelone.net" required aria-describedby="ac-url-err">
+        <div class="field-err" id="ac-url-err"></div>
       </div>
       <div class="form-group">
         <label for="ac-token">MGMT API Token</label>
-        <input type="password" id="ac-token" placeholder="Optional — set later in ⚙ Settings">
+        <input type="password" id="ac-token" placeholder="Optional — add it later with the Credentials button in the top bar">
       </div>
       <div class="form-group">
         <label for="ac-prefix">Auth Prefix</label>
@@ -895,6 +955,7 @@
 
 <!-- ── App ── -->
 <header>
+  <button class="btn icon-btn" id="nav-toggle" title="Collapse or expand the sidebar" aria-label="Toggle sidebar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="brand" id="brand" title="Home">
     <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.6-7 10-4-1.4-7-5.4-7-10V6l7-3z"/></svg></span>
     <span>s1am</span>
@@ -916,7 +977,7 @@
     <span class="status-chip" title="MGMT API token for the active console"><span class="status-dot" id="mgmt-dot"></span><span class="status-label" id="mgmt-label">MGMT</span></span>
     <span class="status-chip" title="PowerQuery token for metering reports"><span class="status-dot" id="pq-dot"></span><span class="status-label" id="pq-label">Metering</span></span>
   </div>
-  <button class="btn btn-ghost" id="settings-btn" title="API credentials for the active console"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></svg> Credentials</button>
+  <button class="btn btn-ghost" id="settings-btn" title="API credentials for the active console"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></svg><span class="btn-txt">Credentials</span></button>
   <button class="btn icon-btn" id="prefs-btn" title="My preferences"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </header>
 
@@ -932,7 +993,7 @@
   <main id="main">
     <div class="page-header" id="page-header" style="display:none">
       <div class="page-title-row"><a class="page-back" id="page-back" title="Back to the command hub">←</a><h1 id="page-title"></h1></div>
-      <div class="tabs" id="page-tabs"></div>
+      <div class="ptabs-wrap" id="page-tabs-wrap"><button class="hs-btn hs-prev" title="Scroll left" aria-label="Scroll tabs left">‹</button><div class="tabs" id="page-tabs"></div><button class="hs-btn hs-next" title="Scroll right" aria-label="Scroll tabs right">›</button></div>
     </div>
     <div id="welcome" class="hub">
       <div class="page-title-row"><h1>Commands</h1></div>
@@ -972,7 +1033,9 @@
             <select id="eap-f-conf"><option value="">Match: any</option><option value="verified">Verified on console</option><option value="confirmed">Confirmed</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="none">No match</option><option value="new">New in last sync</option></select>
             <select id="eap-f-tenant"><option value="">Tenant: any</option><option value="confirmed">Confirmed</option><option value="auto">Auto-selected, unconfirmed</option><option value="manual">Manual target</option><option value="none">No tenant</option></select>
             <select id="eap-f-prompt"><option value="">Prompt: any</option><option value="1">Prompt enabled</option><option value="0">Not enabled</option><option value="unknown">Not checked</option></select>
+            <select id="eap-f-flag"><option value="">Flags: any</option><option value="dup">Possible duplicate</option><option value="mismatch">Tenant name mismatch</option><option value="internal">Internal / test</option><option value="customer">Not internal</option></select>
             <input type="text" id="eap-f-q" placeholder="Search company, contact, email, tenant, account, notes…">
+            <span class="eap-factive hidden" id="eap-factive"></span>
             <span class="eap-progress" id="eap-progress"></span>
           </div>
           <div class="ae-err" id="eap-err"></div>
@@ -982,10 +1045,10 @@
         <div class="eap-table-wrap">
           <table class="rtable eap-table" id="eap-table">
             <thead><tr>
-              <th>#</th><th>Company</th><th>Contact</th><th>Super Admin</th><th>Requested</th>
-              <th>SF Account</th><th>Country</th><th>Tenant (Contract)</th><th>Console / S1 Account</th>
-              <th>Match</th><th>Status</th><th>Prompt on console</th><th>Prompt tenant</th><th>Prompt admins</th>
-              <th>Agents</th><th>Joe</th><th>Notes</th>
+              <th>#</th><th title="Company, the SKUs requested and when">Company</th><th title="The contact from the form and the Prompt super admin; shown once when they are the same person">Contact / Super Admin</th>
+              <th title="Salesforce account, Customer ID and country">SF Account</th><th>Tenant (Contract)</th><th>Console / S1 Account</th>
+              <th>Match</th><th>Status</th><th title="Prompt on the console, its tenant name and admins">Prompt</th>
+              <th>Agents</th><th title="Notes, and Joe's status / Salesforce link">Notes</th>
             </tr></thead>
             <tbody id="eap-rows"></tbody>
           </table>
@@ -1474,6 +1537,7 @@ function updateStatus(s) {
     ? "MGMT" : "MGMT — no token";
   document.getElementById("pq-label").textContent = s.pq_configured
     ? "Metering" : "Metering — no token";
+  if (typeof _updateRunGate === "function") _updateRunGate();
 }
 
 function setDot(id, on) {
@@ -1644,9 +1708,49 @@ document.getElementById("add-console-btn").addEventListener("click", () => {
   document.getElementById("ac-token").value  = "";
   document.getElementById("ac-prefix").value = "APIToken";
   document.getElementById("ac-error").style.display = "none";
+  _acTouched.clear(); _acValidate();
   document.getElementById("add-console-modal").classList.remove("hidden");
   document.getElementById("ac-name").focus();
 });
+
+// Same rules as the server (_console_input_error). A non-sentinelone.net host is allowed, with a warning.
+const _AC_RESERVED = ["salesforce", "eap", "usage", "churn", "web", "marketplace", "default"];
+const _acTouched = new Set();
+function _acErrors() {
+  const name = document.getElementById("ac-name").value.trim(), url = document.getElementById("ac-url").value.trim();
+  let nameErr = "", urlErr = "", urlWarn = "";
+  if (!name) nameErr = "Required.";
+  else if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/.test(name)) nameErr = "Letters, digits, - _ . only, no spaces (max 40).";
+  else if (_AC_RESERVED.includes(name.toLowerCase())) nameErr = `"${name}" is a settings section, not a console name.`;
+  else if (_allProfiles.some(p => p.id.toLowerCase() === name.toLowerCase())) nameErr = `A console named ${name} already exists.`;
+  if (!url) urlErr = "Required.";
+  else {
+    let u = null; try { u = new URL(url); } catch (_) {}
+    if (!u || u.protocol !== "https:" || !u.hostname.includes(".") || u.username || u.password) urlErr = "Must be an https URL, e.g. https://your-tenant.sentinelone.net";
+    else if (!/\.sentinelone\.net$/i.test(u.hostname)) urlWarn = "Not a *.sentinelone.net address — check it is your console.";
+  }
+  return {nameErr, urlErr, urlWarn};
+}
+function _acValidate() {
+  const {nameErr, urlErr, urlWarn} = _acErrors();
+  const show = (id, msg, warn) => { const el = document.getElementById(id); el.textContent = msg; el.classList.toggle("warn", !!warn); };
+  show("ac-name-err", _acTouched.has("name") ? nameErr : "");
+  show("ac-url-err", _acTouched.has("url") ? (urlErr || urlWarn) : "", !urlErr && urlWarn);
+  document.getElementById("ac-name").setAttribute("aria-invalid", !!(nameErr && _acTouched.has("name")));
+  document.getElementById("ac-url").setAttribute("aria-invalid", !!(urlErr && _acTouched.has("url")));
+  const save = document.getElementById("ac-save-btn");
+  save.disabled = !!(nameErr || urlErr);
+  save.title = nameErr ? "Console Name: " + nameErr : urlErr ? "Base URL: " + urlErr : "";
+  return !(nameErr || urlErr);
+}
+[["ac-name", "name"], ["ac-url", "url"]].forEach(([id, key]) => {
+  const el = document.getElementById(id);
+  el.addEventListener("input", () => { if (el.value.trim()) _acTouched.add(key); _acValidate(); });
+  el.addEventListener("blur", () => { _acTouched.add(key); _acValidate(); });
+});
+["ac-name", "ac-url", "ac-token", "ac-prefix"].forEach(id => document.getElementById(id).addEventListener("keydown", e => {
+  if (e.key === "Enter" && !document.getElementById("ac-save-btn").disabled) document.getElementById("ac-save-btn").click();
+}));
 
 function closeAddConsoleModal() {
   document.getElementById("add-console-modal").classList.add("hidden");
@@ -1664,11 +1768,8 @@ document.getElementById("ac-save-btn").addEventListener("click", async () => {
   const prefix = document.getElementById("ac-prefix").value.trim();
   const errEl  = document.getElementById("ac-error");
 
-  if (!name || !url) {
-    errEl.textContent = "Console Name and Base URL are required.";
-    errEl.style.display = "";
-    return;
-  }
+  _acTouched.add("name"); _acTouched.add("url");
+  if (!_acValidate()) return;
 
   const r = await fetch("/api/console", {
     method: "POST",
@@ -1739,13 +1840,29 @@ function _groups() {
 }
 function _catIcon(cat) { return icon(CAT_ICONS[cat] || "layers"); }
 
+// Sidebar width: the user's choice (localStorage s1amNav = "mini" | "wide") wins; with none, it collapses below 900px.
+const _navMq = window.matchMedia("(max-width: 900px)");
+function _applyNav() {
+  const pref = localStorage.getItem("s1amNav");
+  const mini = pref ? pref === "mini" : _navMq.matches;
+  document.body.classList.toggle("nav-mini", mini);
+  const b = document.getElementById("nav-toggle");
+  if (b) b.title = mini ? "Expand the sidebar" : "Collapse the sidebar to icons";
+}
+_navMq.addEventListener("change", _applyNav);
+document.getElementById("nav-toggle").addEventListener("click", () => {
+  localStorage.setItem("s1amNav", document.body.classList.contains("nav-mini") ? "wide" : "mini");
+  _applyNav();
+});
+_applyNav();
+
 function renderSidebar() {
   const nav = document.getElementById("sidebar");
   const groups = _groups();
   nav.innerHTML = `<div class="nav-search" id="nav-search" title="Find a page (⌘K)">${icon("search", "ico-sm")}<span>Find a page</span><span class="kbd">⌘K</span></div>`;
   const home = document.createElement("div");
   home.className = "nav-item"; home.dataset.cat = "__home__";
-  home.innerHTML = `<span class="nav-ico">${icon("home")}</span><span>Home</span>`;
+  home.innerHTML = `<span class="nav-ico">${icon("home")}</span><span>Home</span>`; home.title = "Home";
   home.addEventListener("click", goHome);
   nav.appendChild(home);
   const gap = () => { const g = document.createElement("div"); g.className = "nav-group-gap"; nav.appendChild(g); };
@@ -1762,7 +1879,7 @@ function renderSidebar() {
   }
   const foot = document.createElement("div"); foot.className = "nav-foot";
   const prefs = document.createElement("div"); prefs.className = "nav-item"; prefs.innerHTML = `<span class="nav-ico">${icon("settings")}</span><span>Preferences</span>`;
-  prefs.addEventListener("click", openPrefs);
+  prefs.title = "Preferences"; prefs.addEventListener("click", openPrefs);
   foot.appendChild(prefs); nav.appendChild(foot);
   document.getElementById("nav-search").addEventListener("click", openPalette);
   renderHub();
@@ -1782,9 +1899,17 @@ function _setPage(cmd) {
     tabs.appendChild(tab);
   }
   document.getElementById("page-header").style.display = "";
-  const act = tabs.querySelector(".tab.active");
-  if (act) act.scrollIntoView({block: "nearest", inline: "nearest"});
+  if (!_ptabsUpdate) _ptabsUpdate = hScroller(document.getElementById("page-tabs-wrap"), tabs);
+  requestAnimationFrame(() => {
+    _ptabsUpdate();
+    const act = tabs.querySelector(".tab.active");
+    if (act) {
+      const a = act.getBoundingClientRect(), s = tabs.getBoundingClientRect();
+      if (a.left < s.left) tabs.scrollLeft -= s.left - a.left + 8; else if (a.right > s.right) tabs.scrollLeft += a.right - s.right + 8;
+    }
+  });
 }
+let _ptabsUpdate = null;
 
 function goHome() {
   _tabPark(_activeTab);
@@ -1925,14 +2050,45 @@ function _tabsRestore() {
   return null;
 }
 
-function renderWorkspaceTabs() {
+// A row that scrolls sideways (wheel or ‹ › buttons, shown only while it overflows). `wrap` holds .hs-prev and
+// .hs-next and gets .hs-over while the content is wider than `scroller`.
+function hScroller(wrap, scroller) {
+  const prev = wrap.querySelector(":scope > .hs-prev"), next = wrap.querySelector(":scope > .hs-next");
+  const update = () => {
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    wrap.classList.toggle("hs-over", max > 2);
+    prev.disabled = scroller.scrollLeft <= 1; next.disabled = scroller.scrollLeft >= max - 1;
+  };
+  const step = dir => scroller.scrollBy({left: dir * Math.max(160, scroller.clientWidth * 0.6), behavior: "smooth"});
+  prev.addEventListener("click", () => step(-1));
+  next.addEventListener("click", () => step(1));
+  scroller.addEventListener("scroll", update, {passive: true});
+  scroller.addEventListener("wheel", e => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && scroller.scrollWidth > scroller.clientWidth) { scroller.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, {passive: false});
+  new ResizeObserver(update).observe(scroller);
+  new MutationObserver(() => requestAnimationFrame(update)).observe(scroller, {childList: true, subtree: true});
+  update();
+  return update;
+}
+let _wstripParts = null;
+function _wstripInit() {
+  if (_wstripParts) return _wstripParts;
   const strip = document.getElementById("wstrip");
-  strip.innerHTML = "";
-  const home = document.createElement("div");
-  home.className = "wtab home" + (_activeTab === null ? " active" : "");
-  home.innerHTML = `<button class="wlab" title="Home (⌥0)">${icon("home")}</button>`;
-  home.querySelector("button").addEventListener("click", goHome);
-  strip.appendChild(home);
+  strip.innerHTML = `<div class="wtab home"><button class="wlab" title="Home (⌥0)">${icon("home")}</button></div>`
+    + `<button class="hs-btn hs-prev" title="Scroll tabs left" aria-label="Scroll tabs left">‹</button><div class="wscroll"></div>`
+    + `<button class="hs-btn hs-next" title="Scroll tabs right" aria-label="Scroll tabs right">›</button>`
+    + `<button class="wadd" title="New tab — find a page (⌘K)">${icon("plus")}</button><span class="whint"></span>`;
+  strip.querySelector(".home button").addEventListener("click", goHome);
+  strip.querySelector(".wadd").addEventListener("click", openPalette);
+  _wstripParts = {strip, home: strip.querySelector(".home"), scroll: strip.querySelector(".wscroll"), hint: strip.querySelector(".whint")};
+  hScroller(strip, _wstripParts.scroll);
+  return _wstripParts;
+}
+function renderWorkspaceTabs() {
+  const {home, scroll, hint} = _wstripInit();
+  home.classList.toggle("active", _activeTab === null);
+  scroll.innerHTML = "";
   const groups = _groups();
   _tabs.forEach((t, i) => {
     const cmd = COMMANDS.find(c => c.id === t.cmdId);
@@ -1947,19 +2103,15 @@ function renderWorkspaceTabs() {
     el.addEventListener("auxclick", e => { if (e.button === 1) { e.preventDefault(); closeTab(t.cat); } });
     el.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });   // no autoscroll cursor on middle-click
     el.addEventListener("contextmenu", e => { e.preventDefault(); openTabMenu(e, t.cat); });
-    strip.appendChild(el);
+    scroll.appendChild(el);
   });
-  const add = document.createElement("button");
-  add.className = "wadd"; add.title = "New tab — find a page (⌘K)"; add.innerHTML = icon("plus");
-  add.addEventListener("click", openPalette);
-  strip.appendChild(add);
-  if (_tabs.length) {
-    const hint = document.createElement("span"); hint.className = "whint";
-    hint.innerHTML = `${_tabs.length} tab${_tabs.length === 1 ? "" : "s"} · middle-click or <span class="kbd">⌥W</span> closes`;
-    strip.appendChild(hint);
+  hint.innerHTML = _tabs.length ? `${_tabs.length} tab${_tabs.length === 1 ? "" : "s"} · middle-click or <span class="kbd">⌥W</span> closes` : "";
+  const act = scroll.querySelector(".wtab.active");
+  if (act) {   // bring the active tab into view inside the strip only (never scroll the page)
+    const a = act.getBoundingClientRect(), s = scroll.getBoundingClientRect();
+    if (a.left < s.left) scroll.scrollLeft -= s.left - a.left + 8;
+    else if (a.right > s.right) scroll.scrollLeft += a.right - s.right + 8;
   }
-  const act = strip.querySelector(".wtab.active");
-  if (act) act.scrollIntoView({block: "nearest", inline: "nearest"});
   document.querySelectorAll("#sidebar .nav-item[data-cat]").forEach(el => el.classList.toggle("has-tab", _tabs.some(t => t.cat === el.dataset.cat)));
 }
 
@@ -2221,9 +2373,6 @@ function _selectCommandPage(cmd, resume) {
   document.getElementById("cmd-title").textContent = cmd.label;
   document.getElementById("cmd-desc").textContent = cmd.description;
 
-  const reqMap = { mgmt: "Requires MGMT token", pq: "Requires Metering token", both: "Requires both tokens", none: "" };
-  document.getElementById("cmd-requires").textContent = reqMap[cmd.requires] || "";
-
   renderForm(cmd);
 
   // Hide results when switching commands (a resumed tab puts its own back below)
@@ -2232,6 +2381,7 @@ function _selectCommandPage(cmd, resume) {
   document.getElementById("run-meta").textContent = "";
   document.getElementById("spinner").style.display = "none";
   document.getElementById("run-btn").disabled = false;
+  _updateRunGate();
 
   // Agent Versions: change button label, restore cached data
   if (cmd.id === "latest-agent-versions") {
@@ -2302,8 +2452,25 @@ function renderForm(cmd) {
       input = `<input type="${field.type === "number" ? "number" : "text"}" id="f_${field.id}" placeholder="${escHtml(ph)}" value="${escHtml(val)}">`;
     }
 
-    wrap.innerHTML = `<label for="f_${field.id}_zone">${field.label}${req}</label>${input}`;
+    wrap.innerHTML = `<label for="f_${field.id}_zone">${field.label}${req}</label>${input}<div class="field-err" id="f_${field.id}_err"></div>`;
     container.appendChild(wrap);
+  }
+
+  // Inline validation as the user types (Run checks again before it sends anything)
+  for (const field of (cmd.fields || [])) {
+    const el = document.getElementById("f_" + field.id);
+    if (!el || !_FIELD_CHECKS.some(c => c.applies(field))) continue;
+    el.addEventListener("input", () => _showFieldError(field, el.value.trim() ? _fieldError(field, el.value.trim()) : ""));
+    el.addEventListener("blur", () => _showFieldError(field, _fieldError(field, el.value.trim())));
+  }
+  if (cmd.id === "raw") {
+    const method = document.getElementById("f_method"), payload = document.getElementById("f_payload");
+    const sync = () => {
+      const get = method.value === "GET";
+      payload.disabled = get;
+      _showFieldError({id: "payload"}, get && payload.value.trim() ? "GET sends no payload: this text is ignored. Pick POST, PUT or PATCH to send it." : (get ? "" : _fieldError({id: "payload", type: "textarea"}, payload.value.trim())), get);
+    };
+    method.addEventListener("change", sync); sync();
   }
 
   // Wire up console-selector pickers
@@ -2343,6 +2510,43 @@ function renderForm(cmd) {
   }
 }
 
+// ── Form validation ─────────────────────────────────────────────────────────
+// Time values PowerQuery accepts: relative (30m, 36h, 7d, 2w) or absolute (2026-12-01, 2026-12-01T09:00[:00][Z], epoch ms).
+const _TIME_RE = /^(\d+\s*(s|m|h|d|w)|\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?|\d{10,13})$/i;
+const _FIELD_CHECKS = [
+  {applies: f => f.id === "limit" || f.type === "number",
+   check: v => /^[1-9]\d*$/.test(v) ? "" : "A whole number above 0."},
+  {applies: f => /(^|_)(start_time|end_time|time_range)$/.test(f.id),
+   check: v => _TIME_RE.test(v) ? "" : "Use a relative time such as 36h or 31d, or a date such as 2026-12-01."},
+  {applies: f => f.type === "textarea" && /payload/.test(f.id),
+   check: v => { try { const j = JSON.parse(v); return j !== null && typeof j === "object" ? "" : "The payload must be a JSON object or array."; }
+                 catch (e) { return "Invalid JSON: " + e.message; } }},
+];
+function _fieldError(field, value) {
+  if (!value) return field.optional || field.default || field.type === "checkbox" || field.type === "select" ? "" : "Required.";
+  for (const c of _FIELD_CHECKS) if (c.applies(field)) { const e = c.check(value); if (e) return e; }
+  return "";
+}
+function _showFieldError(field, msg, warn) {
+  const el = document.getElementById(`f_${field.id}_err`), input = document.getElementById("f_" + field.id);
+  if (el) { el.textContent = msg || ""; el.classList.toggle("warn", !!(msg && warn)); }
+  if (input) input.setAttribute("aria-invalid", msg && !warn ? "true" : "false");
+}
+// Check every text field of the active form; mark the bad ones and return how many there are.
+function _validateForm() {
+  let bad = 0, first = null;
+  for (const field of (activeCmd?.fields || [])) {
+    if (["checkbox", "select", "console-selector", "file"].includes(field.type)) continue;
+    const el = document.getElementById("f_" + field.id);
+    if (!el || el.disabled) continue;
+    const msg = _fieldError(field, el.value.trim());
+    _showFieldError(field, msg);
+    if (msg) { bad++; first = first || el; }
+  }
+  if (first) first.focus();
+  return bad;
+}
+
 function getFormValues() {
   const values = {};
   for (const field of (activeCmd?.fields || [])) {
@@ -2351,6 +2555,8 @@ function getFormValues() {
     if (!el || typeof el.value !== "string") continue;
     if (field.type === "checkbox") {
       values[field.id] = el.checked;
+    } else if (el.disabled) {
+      values[field.id] = "";            // e.g. the Raw payload while the method is GET
     } else {
       const v = el.value.trim();
       values[field.id] = v || (field.default || "");
@@ -2500,11 +2706,42 @@ async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, s
   }
 }
 
-// ── Run Command ─────────────────────────────────────────────────────────────
+// ── Run gate: what a command needs (its `requires` from /api/commands) against the active console's tokens ──
+function _gateReason(req) {
+  req = req || "none";
+  if (req === "none") return "";
+  if (!_status.base_url) return "Select a console";
+  if ((req === "mgmt" || req === "both") && !_status.mgmt_configured) return "Needs MGMT token";
+  if ((req === "pq" || req === "both") && !_status.pq_configured) return "Needs Metering token";
+  return "";
+}
+function _cmdGateReason(cmd) {
+  // multi-console commands pick their consoles in the form and use each console's saved token
+  return !cmd || cmd.console_field ? "" : _gateReason(cmd.requires);
+}
+function _updateRunGate() {
+  const btn = document.getElementById("run-btn");
+  const reason = _cmdGateReason(activeCmd);
+  if (activeCmd && !_tabRunning.has(activeCmd.category)) { btn.disabled = !!reason; btn.title = reason; }
+  const reqEl = document.getElementById("cmd-requires");
+  if (reqEl && activeCmd) {
+    const reqMap = { mgmt: "Requires MGMT token", pq: "Requires Metering token", both: "Requires both tokens", none: "" };
+    reqEl.textContent = reason ? `${reason} — use the console picker or Credentials in the top bar` : (reqMap[activeCmd.requires] || "");
+    reqEl.style.color = reason ? "var(--warn)" : "";
+  }
+  const newReason = _gateReason("mgmt");      // creating an account writes to the active console
+  ["aeb-new-btn", "acct-new"].forEach(id => { const b = document.getElementById(id); if (b) { b.disabled = !!newReason; b.title = newReason; } });
+}
+
 document.getElementById("run-btn").addEventListener("click", runCommand);
 
 async function runCommand() {
   if (!activeCmd) return;
+  if (_cmdGateReason(activeCmd) || document.getElementById("run-btn").disabled) return;   // also blocks Ctrl/⌘+Enter
+  if (_validateForm()) {                // inline errors are shown under the fields; nothing is sent
+    document.getElementById("run-meta").textContent = "Fix the highlighted fields first.";
+    return;
+  }
   const runCat = activeCmd.category, runCmdId = activeCmd.id;
   _tabRunning.add(runCat);
 
@@ -2577,14 +2814,23 @@ async function runCommand() {
       });
     }
 
-    const result = await resp.json();
+    let result;
+    try { result = await resp.json(); }
+    catch (_) { result = { success: false, error: `HTTP ${resp.status} — the server did not answer with JSON.` }; }
+    // A failed run is a non-2xx answer; never show it as a success even if the body forgot to say so.
+    if (!resp.ok && result.success !== false) result = { ...result, success: false, error: result.error || `HTTP ${resp.status}` };
+    if (!resp.ok && result.exit_code != null && result.error && !/exit code/.test(result.error)) result.error += `\n\n(exit code ${result.exit_code})`;
     const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
     if (!_tabDeliverResult(runCat, runCmdId, result, `${elapsed}s`)) return;
   } catch (e) {
     if (!_tabDeliverResult(runCat, runCmdId, { success: false, error: String(e) }, "Network error")) return;
   } finally {
     _tabRunning.delete(runCat);
-    if (_activeTab === runCat) { runBtn.disabled = false; spinner.style.display = "none"; }
+    if (_activeTab === runCat) {
+      runBtn.disabled = false; spinner.style.display = "none";
+      if (meta.textContent === "Running…") meta.textContent = "";   // an early exit (validation error) never got a result line
+      _updateRunGate();
+    }
   }
 }
 
@@ -2868,14 +3114,21 @@ async function openCredModal() {
   document.getElementById("cred-error").style.display = "none";
   document.getElementById("ci-token").value = "";
   document.getElementById("ci-pq").value = "";
-  document.getElementById("ci-token-src").textContent = "";
-  document.getElementById("ci-pq-src").textContent = "";
+  document.getElementById("ci-token-src").textContent = "Checking…";
+  document.getElementById("ci-pq-src").textContent = "Checking…";
+  // Open first, then fill in: the dialog never waits on the server (it used to, and felt slow while the server was busy).
+  document.getElementById("cred-modal").classList.remove("hidden");
+  credModalJustOpened = true;
+  setTimeout(() => credModalJustOpened = false, 100);
+  const urlEl = document.getElementById("ci-url"), prefixEl = document.getElementById("ci-prefix");
+  const urlBefore = urlEl.value, prefixBefore = prefixEl.value;
 
   try {
     const creds = await fetch("/api/credentials").then(r => r.json());
 
-    if (creds.base_url) document.getElementById("ci-url").value = creds.base_url;
-    if (creds.auth_prefix) document.getElementById("ci-prefix").value = creds.auth_prefix;
+    // Fields the user already typed into while it loaded are left alone.
+    if (creds.base_url && urlEl.value === urlBefore) urlEl.value = creds.base_url;
+    if (creds.auth_prefix && prefixEl.value === prefixBefore) prefixEl.value = creds.auth_prefix;
 
     const srcIcon = src => src === "none" ? "" : src === "config file" ? "📄 " : src === "env" ? "🌍 " : "🔑 ";
 
@@ -2893,12 +3146,10 @@ async function openCredModal() {
       document.getElementById("ci-pq-src").textContent = "Not set";
     }
   } catch (e) {
-    // non-fatal
+    // non-fatal: the dialog still saves; it just can't say where the current tokens come from
+    document.getElementById("ci-token-src").textContent = "";
+    document.getElementById("ci-pq-src").textContent = "";
   }
-
-  document.getElementById("cred-modal").classList.remove("hidden");
-  credModalJustOpened = true;
-  setTimeout(() => credModalJustOpened = false, 100);
 }
 
 function closeCredModal() {
@@ -2939,8 +3190,70 @@ document.getElementById("cred-save-btn").addEventListener("click", async () => {
 
 // ── Keyboard shortcuts ──────────────────────────────────────────────────────
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeCredModal();
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") runCommand();
+});
+
+// ── Dialogs and drawers: one behaviour for all ──────────────────────────────
+// Every modal backdrop and side drawer: Escape closes the top one (through its own close/Cancel button, so any
+// "discard changes?" check still runs), Tab stays inside it, and focus goes back to what opened it.
+const _dlgStack = [];          // [{el, opener}] in the order they opened; the last is on top
+const _DLG_SEL = ".modal-backdrop, .ae-backdrop, .eap-drawer";
+const _FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function _dlgVisible(el) { return !el.classList.contains("hidden") && el.style.display !== "none"; }
+function _dlgFocusables(el) { return [...el.querySelectorAll(_FOCUSABLE)].filter(x => x.offsetParent !== null || x === document.activeElement); }
+// The control that opened a dialog: openers often focus a field inside it in the same click, before the observer
+// below runs, and Safari does not focus a clicked button at all, so remember the last control used outside dialogs.
+let _dlgLastOutside = null;
+function _dlgNoteOutside(t) {
+  const c = t instanceof Element ? t.closest(_FOCUSABLE) : null;
+  if (c && !c.closest(_DLG_SEL)) _dlgLastOutside = c;
+}
+document.addEventListener("focusin", e => _dlgNoteOutside(e.target), true);
+document.addEventListener("pointerdown", e => _dlgNoteOutside(e.target), true);
+function _dlgOpened(el) {
+  if (_dlgStack.some(d => d.el === el)) return;
+  const ae = document.activeElement;
+  const opener = ae && ae !== document.body && !el.contains(ae) ? ae : _dlgLastOutside;
+  _dlgStack.push({el, opener});
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  // focus inside once the opener has drawn the content (some fill it after an await)
+  requestAnimationFrame(() => { if (!_dlgVisible(el) || el.contains(document.activeElement)) return;
+    const f = _dlgFocusables(el).find(x => !x.matches(".ae-close, [id$='-d-close']")) || _dlgFocusables(el)[0];
+    (f || el).focus({preventScroll: true}); });
+}
+function _dlgClosed(el) {
+  const i = _dlgStack.findIndex(d => d.el === el);
+  if (i < 0) return;
+  const [{opener}] = _dlgStack.splice(i, 1);
+  if (opener && opener.isConnected && opener.offsetParent !== null) opener.focus({preventScroll: true});
+}
+function _dlgClose(el) {
+  const btn = el.querySelector(".ae-close, [id$='-d-close'], [id$='-cancel'], [id$='-cancel-btn'], #prefs-x");
+  if (btn) btn.click(); else el.classList.add("hidden");
+}
+const _dlgObserver = new MutationObserver(muts => muts.forEach(m => (_dlgVisible(m.target) ? _dlgOpened : _dlgClosed)(m.target)));
+document.querySelectorAll(_DLG_SEL).forEach(el => {
+  _dlgObserver.observe(el, {attributes: true, attributeFilter: ["class", "style"]});
+  if (_dlgVisible(el)) _dlgOpened(el);
+});
+document.addEventListener("keydown", e => {
+  const top = _dlgStack.length ? _dlgStack[_dlgStack.length - 1].el : null;
+  if (!top) return;
+  if (e.key === "Escape") {
+    // a dropdown, the command palette or the tab menu inside/over the dialog closes first
+    const menus = document.querySelectorAll(".us-dd.open");
+    if (menus.length) { menus.forEach(x => x.classList.remove("open")); e.preventDefault(); return; }
+    if (document.querySelector(".ms.open") || !document.getElementById("palette").classList.contains("hidden")
+        || !document.getElementById("wmenu").classList.contains("hidden")) return;
+    e.preventDefault(); _dlgClose(top);
+  } else if (e.key === "Tab") {
+    const f = _dlgFocusables(top);
+    if (!f.length) { e.preventDefault(); top.focus(); return; }
+    const first = f[0], last = f[f.length - 1];
+    if (!top.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
 });
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -4220,6 +4533,8 @@ function _eapTenantBadge(r) {
   }
 }
 
+const EAP_FILTER_IDS = ["eap-f-sku", "eap-f-status", "eap-f-console", "eap-f-country", "eap-f-conf", "eap-f-prompt", "eap-f-tenant", "eap-f-flag"];
+let eapIncludeInternal = (() => { try { return localStorage.getItem("s1amEapInternal") === "1"; } catch (e) { return false; } })();
 function eapInit() {
   if (_eapInited) return;
   _eapInited = true;
@@ -4229,8 +4544,7 @@ function eapInit() {
   document.getElementById("eap-sync-btn").onclick   = eapSync;
   document.getElementById("eap-enrich-btn").onclick = () => eapEnrich();
   document.getElementById("eap-check-btn").onclick  = () => eapCheck();
-  ["eap-f-sku", "eap-f-status", "eap-f-console", "eap-f-country", "eap-f-conf", "eap-f-prompt", "eap-f-tenant"]
-    .forEach(id => msInit(id, {onChange: eapRender}));
+  EAP_FILTER_IDS.forEach(id => msInit(id, {onChange: eapRender}));
   document.getElementById("eap-f-q").oninput = eapRender;
   document.getElementById("eap-d-close").onclick  = () => { document.getElementById("eap-drawer").classList.add("hidden"); eapOpenId = null; };
   // Drag the left edge to resize the drawer; the width is remembered per browser.
@@ -4280,8 +4594,11 @@ async function eapLoad() {
 }
 
 function eapRenderSummary() {
+  // Internal/test rows (the N-able test row …) stay out of the headline counts unless the toggle includes them.
+  const internalN = eapRows.filter(r => r.internal_effective).length;
+  const counted = eapIncludeInternal ? eapRows : eapRows.filter(r => !r.internal_effective);
   const counts = {};
-  eapRows.forEach(r => { const k = r.status || "new"; counts[k] = (counts[k] || 0) + 1; });
+  counted.forEach(r => { const k = r.status || "new"; counts[k] = (counts[k] || 0) + 1; });
   const parts = Object.entries(EAP_STATUS).filter(([k]) => counts[k]).map(([k, [label]]) => `<span><b>${counts[k]}</b> ${label}</span>`);
   const sf = eapMeta.sf || {};
   const sfText = sf.library === false
@@ -4292,15 +4609,23 @@ function eapRenderSummary() {
   const excel = eapMeta.form_exists
     ? _eapEsc((eapMeta.form_path || "").split("/").pop())
     : '<span style="color:var(--error)">workbook not found — set [eap] form_path</span>';
-  const asked = eapRows.filter(r => r.wants_prompt);
+  const asked = counted.filter(r => r.wants_prompt);
   const enabled = asked.filter(r => r.enabled_yn ? r.enabled_yn.toUpperCase() === "Y" : r.s1_prompt_enabled === 1);
+  // one per set of rows (a pair sharing both the email and the Salesforce account is one possible duplicate)
+  const dupGroups = new Set((eapMeta.possible_duplicates || []).map(g => g.ids.join(","))).size;
   document.getElementById("eap-summary").innerHTML =
-    `<span><b>${eapRows.length}</b> requests</span><span><b>${asked.length}</b> asked for Prompt</span><span><b>${enabled.length}</b> enabled</span>` + parts.join("") +
+    `<span><b>${counted.length}</b> requests</span><span><b>${asked.length}</b> asked for Prompt</span><span><b>${enabled.length}</b> enabled</span>` + parts.join("") +
+    (internalN ? `<label class="checkbox-row" style="margin:0;font-size:12px" title="Rows flagged internal/test (set in the row's drawer; guessed from an internal N-able Salesforce account)"><input type="checkbox" id="eap-incl-internal" ${eapIncludeInternal ? "checked" : ""}> include ${internalN} internal/test</label>` : "") +
+    (dupGroups ? `<span><a style="cursor:pointer;color:var(--warn)" id="eap-dup-filter">${dupGroups} possible duplicate${dupGroups === 1 ? "" : "s"}</a></span>` : "") +
     `<span title="${_eapEsc(eapMeta.form_path || "")}">Excel: ${excel}${eapMeta.last_sync ? ` · synced ${_eapEsc(eapMeta.last_sync)}` : ""}</span>` +
     `<span>${sfText}</span>` +
     (eapMeta.s1_as_of ? `<span>Consoles checked ${_eapEsc(eapMeta.s1_as_of)}</span>` : "");
   const btn = document.getElementById("eap-sf-login");
   if (btn) btn.onclick = eapSfLogin;
+  const inc = document.getElementById("eap-incl-internal");
+  if (inc) inc.onchange = () => { eapIncludeInternal = inc.checked; try { localStorage.setItem("s1amEapInternal", inc.checked ? "1" : "0"); } catch (e) {} eapRenderSummary(); };
+  const dupLink = document.getElementById("eap-dup-filter");
+  if (dupLink) dupLink.onclick = () => msSetValue("eap-f-flag", ["dup"]);
 }
 
 function _eapFill(selId, values, fmt = v => v) {
@@ -4453,6 +4778,9 @@ function eapFiltered() {
       const state = r.s1_prompt_enabled === 1 ? "1" : (r.s1_prompt_enabled === 0 ? "0" : "unknown");
       if (!prompt.includes(state)) return false;
     }
+    const flags = f("eap-f-flag");
+    if (flags.length && !flags.some(k => (k === "dup" && (r.possible_duplicates || []).length) || (k === "mismatch" && r.tenant_name_mismatch)
+                                        || (k === "internal" && r.internal_effective) || (k === "customer" && !r.internal_effective))) return false;
     if (q) {
       const hay = [r.id, r.company, r.contact_name, r.contact_email, r.super_admin_name, r.super_admin_email,
                    r.sf_account_name, r.sf_tenant, r.s1_account_name, r.s1_account_id, r.s1_prompt_tenant,
@@ -4491,9 +4819,46 @@ function _eapPromptCell(r) {
 }
 const _eapAdmins = r => (r.s1_prompt_users || []).map(u => `${_eapEsc(u.name || "—")} &lt;${_eapEsc(u.email || "—")}&gt;`).join("<br>");
 
+// How many filters (and the search) are set — the toolbar says so, since they survive a page reload.
+function _eapActiveFilters() {
+  const n = EAP_FILTER_IDS.filter(id => msValue(id).length).length;
+  return n + (document.getElementById("eap-f-q").value.trim() ? 1 : 0);
+}
+function eapClearFilters() {
+  EAP_FILTER_IDS.forEach(id => msSetValue(id, [], true));
+  document.getElementById("eap-f-q").value = "";
+  eapRender();
+}
+function _eapPeopleCell(r) {
+  const ce = (r.contact_email || "").trim().toLowerCase(), ae = (r.super_admin_email || "").trim().toLowerCase();
+  const cn = (r.contact_name || "").trim(), an = (r.super_admin_name || "").trim();
+  const who = (name, email, role) => `<div class="eap-who">${_eapEsc(name || "—")}<span class="eap-sub">${_eapEsc(email || "")}${role ? ` <span class="eap-muted">· ${role}</span>` : ""}</span></div>`;
+  // Same person (same email, or no separate super admin given): one entry.
+  if ((ce && ce === ae) || (!ae && (!an || an.toLowerCase() === cn.toLowerCase())))
+    return who(cn || an, r.contact_email || r.super_admin_email, ae ? "contact &amp; super admin" : (r.super_admin_needs_review ? "⚠ no super admin email" : "contact"));
+  return who(cn, r.contact_email, "contact") + who(an, r.super_admin_email || (r.super_admin_needs_review ? "⚠ no email" : ""), "super admin");
+}
+function _eapFlags(r) {
+  const dups = r.possible_duplicates || [];
+  return (dups.length ? `<span class="eap-flag dup" title="Shares ${_eapEsc([...new Set(dups.flatMap(d => d.on))].join(" and "))} with ${dups.map(d => "#" + d.id).join(", ")} — open the row to compare or dismiss">possible duplicate of ${dups.map(d => "#" + d.id).join(", ")}</span>` : "")
+    + (r.internal_effective ? `<span class="eap-flag internal" title="${r.internal == null ? "Guessed from the Salesforce account — set it in the row's drawer" : "Set by hand"}; left out of the counts">internal/test</span>` : "");
+}
+const _eapMismatchFlag = r => r.tenant_name_mismatch
+  ? `<span class="eap-flag mismatch" title="Provisioning name “${_eapEsc(r.prompt_tenant_name || "")}” ≠ console tenant “${_eapEsc(r.s1_prompt_tenant || "")}” (nothing is changed)">tenant name mismatch</span>` : "";
+
 function eapRender() {
   const rows = eapFiltered();
   const tbody = document.getElementById("eap-rows");
+  const nf = _eapActiveFilters(), fa = document.getElementById("eap-factive");
+  fa.classList.toggle("hidden", !nf);
+  fa.innerHTML = nf ? `${nf} filter${nf === 1 ? "" : "s"} active · <a id="eap-factive-clear">Clear</a>` : "";
+  if (nf) document.getElementById("eap-factive-clear").onclick = eapClearFilters;
+  if (!rows.length && eapRows.length) {
+    tbody.innerHTML = `<tr class="eap-empty"><td colspan="11">No request matches the ${nf === 1 ? "filter" : "search and filters"} set${nf ? ` (${nf} active)` : ""}. <button class="btn btn-sm" id="eap-empty-clear">Clear filters</button></td></tr>`;
+    document.getElementById("eap-empty-clear").onclick = eapClearFilters;
+    document.getElementById("eap-status").textContent = `0 of ${eapRows.length} requests`;
+    return;
+  }
   tbody.innerHTML = rows.map(r => {
     const conf = _eapMatchCell(r);
     const consoleCell = r.s1_account_name
@@ -4506,24 +4871,26 @@ function eapRender() {
     const joe = [r.joe_status ? _eapEsc(r.joe_status) : "",
                  r.joe_ref ? `<a href="${_eapEsc(r.joe_ref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">SF link</a>` : ""]
       .filter(Boolean).join("<br>");
+    // Prompt: console state, its tenant (+ mismatch flag) and the admins as names, full list on hover
+    const admins = r.s1_prompt_users || [];
+    const adminText = admins.map(u => `${u.name || "—"} <${u.email || "—"}>`).join("\n");
+    const promptCell = _eapPromptCell(r)
+      + (r.s1_prompt_tenant ? `<span class="eap-sub">tenant ${_eapEsc(r.s1_prompt_tenant)}</span>` : "") + _eapMismatchFlag(r)
+      + (admins.length ? `<span class="eap-sub" title="${_eapEsc(adminText)}">${_eapEsc(admins.slice(0, 2).map(u => u.name || u.email || "—").join(", "))}${admins.length > 2 ? ` +${admins.length - 2}` : ""}</span>` : "");
+    const notesCell = (r.notes ? `<span title="${_eapEsc(r.notes)}">${_eapEsc(r.notes.slice(0, 80))}${r.notes.length > 80 ? "…" : ""}</span>` : "")
+      + (joe ? `<span class="eap-sub">Joe: ${joe}</span>` : "");
     return `<tr data-id="${r.id}">
       <td class="col-num">${r.origin === "manual" ? `<span class="badge-partial" title="Added by hand (not a form response) · id ${r.id}">manual</span>` : r.id}</td>
-      <td>${_eapEsc(r.company)}<span class="eap-sub">${_eapEsc(r.completion_time || "")}${r.origin === "manual" ? " · added by hand" : ""}</span></td>
-      <td>${_eapEsc(r.contact_name)}<span class="eap-sub">${_eapEsc(r.contact_email)}</span></td>
-      <td>${_eapEsc(r.super_admin_name || "")}<span class="eap-sub">${_eapEsc(r.super_admin_email || (r.super_admin_needs_review ? "⚠ no email" : ""))}</span></td>
-      <td class="eap-wrap">${(r.products || []).map(_eapEsc).join("<br>")}</td>
-      <td title="${_eapEsc(r.sf_account_id || "")}">${_eapEsc(r.sf_account_name || "")}${r.customer_id ? `<span class="eap-sub">Customer ID ${_eapEsc(r.customer_id)}</span>` : ""}</td>
-      <td>${_eapEsc(r.country || "")}</td>
-      <td>${_eapEsc(r.sf_tenant || "")}<span class="eap-sub">${_eapTenantBadge(r)}${(r.sf_tenants || []).length > 1 && !r.tenant_confirmed ? ` ${r.sf_tenants.length} candidates` : ""}</span>${(r.extra_tenants || []).map(t => `<span class="eap-sub">+ ${_eapEsc(t.tenant_name)} ${t.s1_prompt_enabled ? '<span class="badge-ok">Prompt on</span>' : `<span class="eap-muted">${_eapEsc(t.status || "")}</span>`}</span>`).join("")}</td>
-      <td>${consoleCell}</td>
-      <td>${conf}</td>
-      <td>${_eapStatusBadge(r)}</td>
-      <td>${_eapPromptCell(r)}</td>
-      <td>${_eapEsc(r.s1_prompt_tenant || "")}</td>
-      <td class="eap-wrap">${_eapAdmins(r)}</td>
-      <td>${agents}</td>
-      <td class="eap-wrap">${joe}</td>
-      <td class="eap-wrap" title="${_eapEsc(r.notes || "")}">${_eapEsc((r.notes || "").slice(0, 80))}</td>
+      <td class="eap-c-co">${_eapEsc(r.company)}<span class="eap-sub">${(r.products || []).map(_eapEsc).join(", ")}</span><span class="eap-sub">${_eapEsc(r.completion_time || "")}${r.origin === "manual" ? " · added by hand" : ""}</span>${_eapFlags(r)}</td>
+      <td class="eap-c-people">${_eapPeopleCell(r)}</td>
+      <td class="eap-c-sf" title="${_eapEsc(r.sf_account_id || "")}">${_eapEsc(r.sf_account_name || "")}${r.customer_id || r.country ? `<span class="eap-sub">${[r.customer_id ? "Customer ID " + _eapEsc(r.customer_id) : "", _eapEsc(r.country || "")].filter(Boolean).join(" · ")}</span>` : ""}</td>
+      <td class="eap-c-tenant">${_eapEsc(r.sf_tenant || "")}<span class="eap-sub">${_eapTenantBadge(r)}${(r.sf_tenants || []).length > 1 && !r.tenant_confirmed ? ` ${r.sf_tenants.length} candidates` : ""}</span>${(r.extra_tenants || []).map(t => `<span class="eap-sub">+ ${_eapEsc(t.tenant_name)} ${t.s1_prompt_enabled ? '<span class="badge-ok">Prompt on</span>' : `<span class="eap-muted">${_eapEsc(t.status || "")}</span>`}</span>`).join("")}</td>
+      <td class="eap-c-console">${consoleCell}</td>
+      <td class="eap-c-match">${conf}</td>
+      <td class="eap-c-status">${_eapStatusBadge(r)}</td>
+      <td class="eap-c-prompt">${promptCell}</td>
+      <td class="eap-c-agents">${agents}</td>
+      <td class="eap-c-notes">${notesCell}</td>
     </tr>`;
   }).join("");
   document.getElementById("eap-status").textContent = eapRows.length
@@ -4572,8 +4939,14 @@ function eapShowSyncNotice(r, justRan) {
   const mergedPart = merged.length ? `, <b>${merged.length} manual ${merged.length === 1 ? "entry" : "entries"} merged</b> into matching form responses (${merged.map(m => link(m.form_id)).join(", ")})` : "";
   const dupN = Array.isArray(r.duplicates) ? r.duplicates.length : (r.duplicates || 0);
   const dupPart = dupN ? ` <span class="badge-partial">${dupN} possible duplicate${dupN === 1 ? "" : "s"} to review</span>` : "";
-  box.innerHTML = `<span>${justRan ? "Sync done" : "Last sync"}${r.at ? ` ${_eapEsc(r.at)}` : ""} — ${r.rows} rows in the workbook: ${newPart}${updPart}${mergedPart}, ${r.unchanged} unchanged.${dupPart}</span>` +
+  // rows sharing a contact email or Salesforce account (any two rows, form responses too) — flagged only
+  const possN = Array.isArray(r.possible_duplicates) ? new Set(r.possible_duplicates.map(g => g.ids.join(","))).size : (r.possible_duplicates || 0);
+  const possPart = possN ? ` <span class="badge-partial">${possN} possible duplicate${possN === 1 ? "" : "s"}: requests sharing a contact email or Salesforce account</span>` : "";
+  const filledN = (r.enabled_filled || []).length;
+  const filledPart = filledN ? ` Enabled (Y/N) and Date Enabled filled from console checks on ${filledN} row${filledN === 1 ? "" : "s"}.` : "";
+  box.innerHTML = `<span>${justRan ? "Sync done" : "Last sync"}${r.at ? ` ${_eapEsc(r.at)}` : ""} — ${r.rows} rows in the workbook: ${newPart}${updPart}${mergedPart}, ${r.unchanged} unchanged.${dupPart}${possPart}${filledPart}</span>` +
     (dupN ? `<a onclick="eapDupOpen()">review duplicates</a>` : "") +
+    (possN ? `<a onclick="msSetValue('eap-f-flag', ['dup'])">show them</a>` : "") +
     (r.new.length ? `<a onclick="msSetValue('eap-f-conf', ['new'])">show only the new ones</a>` : "") +
     `<a class="x" onclick="document.getElementById('eap-notice').classList.add('hidden')">✕</a>`;
   box.classList.remove("hidden");
@@ -4814,7 +5187,24 @@ async function eapOpen(id) {
   if (!res.ok) { _eapErr(data.error); return; }
   const r = data.row, d = r.details || {};
   document.getElementById("eap-d-title").textContent = `#${r.id} — ${r.company || ""}`;
-  document.getElementById("eap-d-sub").innerHTML = _eapStatusBadge(r) + (r.sf_tenant ? `<div style="margin-top:4px">${_eapEsc(r.sf_tenant)} ${_eapTenantBadge(r)}</div>` : "");
+  document.getElementById("eap-d-sub").innerHTML = _eapStatusBadge(r) + (r.sf_tenant ? `<div style="margin-top:4px">${_eapEsc(r.sf_tenant)} ${_eapTenantBadge(r)}</div>` : "")
+    + `<div style="margin-top:4px">${_eapFlags(r)}${_eapMismatchFlag(r)}</div>`;
+  // Flags: possible duplicates (compare / dismiss, never merged here) and internal/test.
+  const dupList = r.possible_duplicates || [];
+  const sigs = [...new Set(dupList.flatMap(d => d.signatures || []))];
+  const flagsSec = `<div class="eap-sec"><h4>Flags</h4>${_eapKV([
+    ["Possible duplicate", dupList.length
+      ? dupList.map(d => `<a style="cursor:pointer" class="eap-dup-open" data-id="${d.id}">#${d.id}</a> <span class="eap-muted">same ${_eapEsc(d.on.join(" and "))}</span>`).join("<br>")
+        + `<div style="margin-top:6px"><button class="btn btn-sm" id="eap-dup-dismiss">Not a duplicate</button> <span class="eap-muted">clears the flag for this group; nothing is merged or deleted</span></div>`
+      : '<span class="eap-muted">none — no other request shares this contact email or Salesforce account</span>'],
+    ["Internal / test", `<select id="eap-e-internal">
+        <option value="" ${r.internal == null ? "selected" : ""}>Automatic (${r.internal_guess ? "looks internal" : "customer"})</option>
+        <option value="1" ${r.internal === 1 ? "selected" : ""}>Internal / test — leave out of the counts</option>
+        <option value="0" ${r.internal === 0 ? "selected" : ""}>Customer — count it</option></select>`],
+    ["Tenant name", r.tenant_name_mismatch
+      ? `${_eapMismatchFlag(r)} provisioning name <b>${_eapEsc(r.prompt_tenant_name)}</b>, console tenant <b>${_eapEsc(r.s1_prompt_tenant)}</b> <span class="eap-muted">(stored values left as they are)</span>`
+      : undefined],
+  ])}</div>`;
   const extras = r.extra_tenants || [];
   const isExtra = name => extras.some(t => t.tenant_name === name);
   const candActions = c => {
@@ -4858,7 +5248,7 @@ async function eapOpen(id) {
   const hist = (data.history || []).map(h => `<div><span class="eap-muted">${_eapEsc(h.ts)} · ${_eapEsc(h.kind)}</span> — ${_eapEsc(h.message)}</div>`).join("")
     || '<span class="eap-muted">No history yet.</span>';
   const asOf = (label, ts) => ts ? ` <span style="text-transform:none;letter-spacing:0">· ${label} ${_eapEsc(ts)}</span>` : "";
-  document.getElementById("eap-d-body").innerHTML = `
+  document.getElementById("eap-d-body").innerHTML = flagsSec + `
     <div class="eap-sec"><h4>${r.origin === "manual" ? "Request details · added by hand" : "Form response"}</h4>${_eapKV([
       [r.origin === "manual" ? "Added" : "Submitted", _eapEsc(r.completion_time) + (r.origin === "manual" && r.responder_email ? ` <span class="eap-muted">by ${_eapEsc(r.responder_email)}</span>` : "")],
       ["Contact", `${_eapEsc(r.contact_name)} &lt;${_eapEsc(r.contact_email)}&gt;`],
@@ -4921,7 +5311,7 @@ async function eapOpen(id) {
         <span class="eap-sub">${r.chosen_console ? "Overrides the Salesforce tenant. Clear both fields to go back to automatic." : "Use when the console account cannot be found from the form or Salesforce."}</span>`],
     ])}</div>
     <div class="eap-sec"><h4>Provisioning details (editable)</h4>${_eapKV([
-      ["Prompt tenant name", `<input type="text" id="eap-e-tenant" value="${_eapEsc(r.prompt_tenant_name || "")}" style="width:100%">`],
+      ["Prompt tenant name", `<input type="text" id="eap-e-tenant" value="${_eapEsc(r.prompt_tenant_name || "")}" style="width:100%">${r.tenant_name_mismatch ? `<span class="eap-sub">${_eapMismatchFlag(r)} the console has <b>${_eapEsc(r.s1_prompt_tenant)}</b></span>` : ""}`],
       ["First users", `<textarea id="eap-e-users" placeholder="Name <email>, one per line">${_eapEsc((r.first_users || []).map(u => `${u.name || ""} <${u.email || ""}>`).join("\n"))}</textarea>`],
       ["Enabled", `Y/N <input type="text" id="eap-e-enabled" value="${_eapEsc(r.enabled_yn || "")}" style="width:50px"> &nbsp; Date <input type="text" id="eap-e-date" value="${_eapEsc(r.date_enabled || "")}" style="width:110px"> &nbsp; By <input type="text" id="eap-e-by" value="${_eapEsc(r.enabled_by || "")}" style="width:150px">`],
       ["First contacted", `<input type="text" id="eap-e-contacted" value="${_eapEsc(r.first_contacted || "")}" style="width:150px">`],
@@ -4935,6 +5325,21 @@ async function eapOpen(id) {
     ])}<div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="btn btn-primary btn-sm" id="eap-e-save">Save</button><span class="eap-muted" id="eap-e-msg">${(r.edited_fields || []).length ? "Hand-edited (kept on sync): " + _eapEsc(r.edited_fields.join(", ")) : ""}</span></div></div>
     <div class="eap-sec"><h4>History</h4><div class="eap-hist">${hist}</div></div>`;
   document.getElementById("eap-e-save").onclick = () => eapSave(r);
+  document.querySelectorAll("#eap-d-body .eap-dup-open").forEach(a => a.onclick = () => eapOpen(parseInt(a.dataset.id, 10)));
+  const dupDismiss = document.getElementById("eap-dup-dismiss");
+  if (dupDismiss) dupDismiss.onclick = async () => {
+    if (!confirm(`Mark #${r.id} and ${dupList.map(d => "#" + d.id).join(", ")} as not duplicates? Nothing is merged or deleted; the flag comes back if another request joins the group.`)) return;
+    try { for (const s of sigs) await _eapPost("/api/eap/possible-duplicates/dismiss", {signature: s}); await eapLoad(); eapOpen(r.id); }
+    catch (e) { _eapErr(e.message); }
+  };
+  document.getElementById("eap-e-internal").onchange = async e => {
+    const v = e.target.value;
+    try {
+      const res = await fetch(`/api/eap/request/${r.id}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({internal: v === "" ? null : parseInt(v, 10)})});
+      const d = await res.json(); if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+      await eapLoad(); eapOpen(r.id);
+    } catch (err) { _eapErr(err.message); }
+  };
   const blockBtn = document.getElementById("eap-e-block"), unblockBtn = document.getElementById("eap-e-unblock");
   if (blockBtn) blockBtn.onclick = () => eapSetBlocked(r, true, document.getElementById("eap-e-block-reason").value);
   if (unblockBtn) unblockBtn.onclick = () => eapSetBlocked(r, false, "");
@@ -5532,6 +5937,30 @@ function usSyncHash() {
     + `<div style="border-top:1px solid var(--border);margin:4px 0"></div>` + link(`Finalize for billing — Excel, accounts${allFinal ? "" : " (month still provisional)"}`, "account", "xlsx", true);
 }
 
+// GET JSON with a deadline. Throws an Error with a readable message on a timeout, a non-JSON reply or a non-2xx status.
+async function fetchJsonDeadline(url, ms = 90000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  let res;
+  try { res = await fetch(url, {signal: ctl.signal}); }
+  catch (e) { throw new Error(e.name === "AbortError" ? `no answer from the server after ${Math.round(ms / 1000)} s` : `server not reachable (${e.message})`); }
+  finally { clearTimeout(timer); }
+  let data;
+  try { data = await res.json(); } catch (_) { throw new Error(`HTTP ${res.status} — the server did not answer with JSON`); }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+// A page load failed: show why with a Retry button in place of "Loading…".
+function showLoadError(statusId, errId, msg, retry) {
+  document.getElementById(errId).textContent = "";
+  const st = document.getElementById(statusId);
+  st.innerHTML = "";
+  st.append("Could not load — " + msg + " ");
+  const b = document.createElement("button");
+  b.className = "btn btn-sm"; b.textContent = "Retry"; b.onclick = retry;
+  st.append(b);
+}
+
 let usReload = false;   // a load asked for while one is in flight (e.g. switching to the Prompt view) runs right after it
 async function usLoad() {
   if (usBusy) { usReload = true; return; }
@@ -5539,9 +5968,7 @@ async function usLoad() {
   if (!usData) document.getElementById("us-status").textContent = "Loading…";
   try {
     const view = usState.view;
-    const res = await fetch((US_VIEWS[view] || US_VIEWS.usage).url + usQuery().toString());
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const data = await fetchJsonDeadline((US_VIEWS[view] || US_VIEWS.usage).url + usQuery().toString());
     if (view !== usState.view) { usReload = true; return; }   // the user switched views meanwhile; fetch the right one below
     usData = data;
     usFillControls();
@@ -5550,7 +5977,7 @@ async function usLoad() {
     if (_usPv() && data.tenants_missing > 0 && data.accounts.length) usPromptRefresh(false);   // first open: fill the tenant columns by itself
     if (usState.account) usOpenAccount(...usState.account.split(":"), true);
     else if (usState.site) usOpenSite(...usState.site.split(":"), true);
-  } catch (e) { document.getElementById("us-err").textContent = e.message; document.getElementById("us-status").textContent = "Could not load — " + e.message; }
+  } catch (e) { showLoadError("us-status", "us-err", e.message, () => usLoad()); }
   finally { usBusy = false; if (usReload) { usReload = false; usLoad(); } }
 }
 function usFillControls() {
@@ -6064,6 +6491,7 @@ function acctPager(page, pages) {
 function acctRenderActions() {
   const n = acctState.sel.size, btn = document.getElementById("acct-actions-btn");
   btn.disabled = !n; btn.textContent = n ? `Actions (${n}) ▾` : "Actions ▾";
+  btn.title = n ? "" : (acctData ? "Select one or more accounts first" : "Select a console");
   const menu = document.getElementById("acct-actions-menu");
   menu.innerHTML = `<a data-act="export">Export selected (CSV)</a><a data-act="copy">Copy account IDs</a>${n === 1 ? `<a data-act="edit">Open in Account Editor</a>` : ""}<a data-act="clear">Clear selection</a>`;
   menu.querySelectorAll("a").forEach(a => a.onclick = async () => {
@@ -6181,16 +6609,14 @@ async function chLoad() {
   chBusy = true; document.getElementById("ch-err").textContent = "";
   if (!chData) document.getElementById("ch-status").textContent = "Loading…";
   try {
-    const res = await fetch("/api/churn/summary?" + chQuery().toString());
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const data = await fetchJsonDeadline("/api/churn/summary?" + chQuery().toString());
     chData = data; chDevices = null;
     chFillControls();
     chRender();
     if (chState.view === "devices") chLoadDevices();
     if (data.sync && data.sync.running) chStartPoll();
     if (chState.account) chOpenAccount(...chState.account.split(":"), true);
-  } catch (e) { document.getElementById("ch-err").textContent = e.message; document.getElementById("ch-status").textContent = "Could not load — " + e.message; }
+  } catch (e) { showLoadError("ch-status", "ch-err", e.message, () => chLoad()); }
   finally { chBusy = false; }
 }
 function chFillControls() {

@@ -10,7 +10,11 @@ A small Python CLI and client wrapper to automate SentinelOne account management
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install -e .        # optional: puts `s1am` and `python -m s1am` on the venv from any directory
 ```
+
+The web UI does not need the `pip install -e .` step: it runs the CLI with `src/` on `PYTHONPATH`.
+Without it, run the CLI from the repo as `PYTHONPATH=src python -m s1am …`.
 
 2. Export your SentinelOne API settings (see `.env.example`):
 

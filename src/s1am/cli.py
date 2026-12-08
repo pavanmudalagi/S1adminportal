@@ -265,7 +265,7 @@ def _version_key(v):
 
 def _profiles_for(args):
     if getattr(args, "all_profiles", False):
-        return Config.list_profiles() or [None]
+        return Config.list_consoles() or [None]
     if getattr(args, "profiles", None):
         return [p.strip() for p in args.profiles.split(",")]
     return [args.profile]
@@ -849,7 +849,7 @@ def cmd_list_console_modules(args):
     from .api.config import Config
 
     if args.all:
-        profiles = Config.list_profiles() or [None]
+        profiles = Config.list_consoles() or [None]
     elif args.profiles:
         profiles = [p.strip() for p in args.profiles.split(",")]
     else:
@@ -902,6 +902,11 @@ def cmd_raw(args):
     client = build_client(profile=args.profile)
     params = _parse_params(args.param)
     payload = SentinelOneClient.load_json_payload(args.payload)
+    if getattr(args, "dry_run", False):
+        # the request as it would go out, without the token; nothing is sent
+        print("[dry-run] nothing sent", file=sys.stderr)
+        _print_json({"method": args.method.upper(), "url": client._build_url(args.path), "params": params or {}, "payload": payload})
+        return
     data = client.request(args.method, args.path, params=params, payload=payload)
     _print_json(data)
 
@@ -925,7 +930,7 @@ def _parse_version(v):
 def cmd_latest_agent_versions(args):
     if getattr(args, "all_profiles", False):
         from .api.config import Config
-        profiles = Config.list_profiles() or [None]
+        profiles = Config.list_consoles() or [None]
     elif getattr(args, "profiles", None):
         profiles = [p.strip() for p in args.profiles.split(",")]
     else:
@@ -1254,6 +1259,7 @@ def build_parser():
     raw.add_argument("path", help="Relative path, e.g. sites or accounts/123")
     raw.add_argument("--param", action="append", help="Query param key=value")
     raw.add_argument("--payload", help="JSON payload string")
+    raw.add_argument("--dry-run", action="store_true", help="Show the request that would be sent; send nothing")
     raw.set_defaults(func=cmd_raw)
 
     return parser

@@ -40,6 +40,40 @@ app.jinja_env.auto_reload = True
 
 _log = logging.getLogger(__name__)
 
+
+# Error text from a traceback or the CLI names files by absolute path (/Users/<name>/Codes/...). The page shows
+# them relative: repo paths from the repo root, other home paths from ~.
+_PATH_PREFIXES = sorted({str(BASE_DIR) + os.sep, str(Path.home())}, key=len, reverse=True)
+_ERROR_KEYS = ("error", "stderr", "message", "detail", "salesforce_error")
+
+
+def _scrub_paths(text):
+    if not isinstance(text, str):
+        return text
+    for prefix in _PATH_PREFIXES:
+        text = text.replace(prefix, "" if prefix.endswith(os.sep) else "~")
+    return text
+
+
+@app.after_request
+def _scrub_error_paths(resp):
+    """Shorten local paths in the error fields of JSON responses (not in data rows)."""
+    if resp.mimetype != "application/json" or resp.direct_passthrough or resp.is_streamed:
+        return resp
+    raw = resp.get_data()
+    if not any(p.encode() in raw for p in _PATH_PREFIXES):
+        return resp
+    try:
+        body = resp.get_json(silent=True)
+    except Exception:
+        return resp
+    if not isinstance(body, dict) or not any(isinstance(body.get(k), str) for k in _ERROR_KEYS):
+        return resp
+    changed = {k: _scrub_paths(body[k]) for k in _ERROR_KEYS if isinstance(body.get(k), str)}
+    if any(changed[k] != body[k] for k in changed):
+        resp.set_data(json.dumps({**body, **changed}))
+    return resp
+
 from s1am import __version__ as _VERSION
 from s1am import account_fields, licenses
 
@@ -978,6 +1012,10 @@ def _session_env():
     """Build subprocess env: OS env overridden by resolved creds (session > env > config file)."""
     base_url, api_token, pq_token, auth_prefix = _resolved_creds()
     env = dict(os.environ)
+    # The CLI runs as `python -m s1am`: give it the directory this package was imported from, so it works whether or
+    # not s1am is pip-installed into the venv (run_web.py only puts src/ on its own sys.path, not the child's).
+    pkg_root = str(Path(__file__).resolve().parent.parent.parent)
+    env["PYTHONPATH"] = os.pathsep.join([pkg_root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and p != pkg_root])
     if base_url:    env["S1_BASE_URL"]             = base_url
     if api_token:   env["S1_API_TOKEN"]             = api_token
     if pq_token:    env["S1_POWERQUERY_TOKEN"]      = pq_token
@@ -1006,7 +1044,7 @@ def _any_profile_has_token() -> bool:
     """Return True if any saved profile config file contains an api_token."""
     try:
         from s1am.api.config import Config
-        for profile_id in (Config.list_profiles() or []):
+        for profile_id in (Config.list_consoles() or []):
             cfg = _load_config_silent(profile=profile_id)
             if cfg and cfg.api_token:
                 return True
@@ -1051,7 +1089,7 @@ def get_profiles():
     """List all profiles from ~/.config/s1am/config, enriched with display names."""
     try:
         from s1am.api.config import Config
-        profile_ids = Config.list_profiles()
+        profile_ids = Config.list_consoles()   # consoles only: [salesforce], [eap] … are not consoles
     except Exception:
         profile_ids = []
     labels = _load_labels()
@@ -1105,6 +1143,22 @@ def set_profile():
     })
 
 
+_SETTINGS_SECTIONS ={"salesforce", "eap", "usage", "churn", "web", "marketplace", "default"}
+
+
+def _console_input_error(name, base_url):
+    """Why a new console's name or base URL is not acceptable, or None (the page checks the same rules)."""
+    from urllib.parse import urlparse
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}", name):
+        return "Console Name: letters, digits, '-', '_' or '.', up to 40 characters, no spaces."
+    if name.lower() in _SETTINGS_SECTIONS:
+        return f"'{name}' is a settings section of the config file, not a console name."
+    u = urlparse(base_url)
+    if u.scheme != "https" or not u.hostname or "." not in u.hostname or u.username or u.password:
+        return "Base URL must be an https URL such as https://your-tenant.sentinelone.net"
+    return None
+
+
 @app.route("/api/console", methods=["POST"])
 def add_console():
     """Create a new console/profile. POST {"name":"CACE1","base_url":"https://...","api_token":"...","auth_prefix":"APIToken"}"""
@@ -1116,6 +1170,9 @@ def add_console():
 
     if not name or not base_url:
         return jsonify({"success": False, "error": "Name and Base URL are required."}), 400
+    err = _console_input_error(name, base_url)
+    if err:
+        return jsonify({"success": False, "error": err}), 400
 
     try:
         from s1am.api.config import Config
@@ -1524,7 +1581,39 @@ def eap_requests():
         "sf": {**sf_auth.status().as_dict(), "library": _sf_library()}, "labels": _load_labels(), "consoles": sorted(svc.profiles()),
         "duplicates": svc.pending_duplicates(st),
     }
-    return jsonify({"rows": st.list(), "meta": meta})
+    rows = st.list()
+    meta["possible_duplicates"] = _eap_flag_rows(svc, st, rows, rows)
+    return jsonify({"rows": rows, "meta": meta})
+
+
+def _eap_flag_rows(svc, st, rows, all_rows=None):
+    """Add the flags the table and drawer show (nothing here is stored): possible duplicates (rows sharing a contact
+    email or Salesforce account), internal/test, and a Prompt tenant name that differs from the console's."""
+    possible = svc.possible_duplicates(st, all_rows)
+    dup_of = {}
+    for g in possible:
+        for rid in g["ids"]:
+            for other in g["ids"]:
+                if other != rid:
+                    dup_of.setdefault(rid, {}).setdefault(other, []).append({"on": g["on"], "signature": g["signature"]})
+    for r in rows:
+        r["possible_duplicates"] = [{"id": o, "on": [m["on"] for m in ms], "signatures": [m["signature"] for m in ms]}
+                                    for o, ms in sorted((dup_of.get(r["id"]) or {}).items())]
+        r["internal_effective"] = svc.is_internal(r)
+        r["internal_guess"] = svc.internal_guess(r)
+        a, b = (r.get("prompt_tenant_name") or "").strip(), (r.get("s1_prompt_tenant") or "").strip()
+        r["tenant_name_mismatch"] = bool(a and b and a.lower() != b.lower())
+    return possible
+
+
+@app.route("/api/eap/possible-duplicates/dismiss", methods=["POST"])
+def eap_possible_duplicate_dismiss():
+    """'Not a duplicate' for one group of rows sharing a contact email / Salesforce account. Nothing is merged."""
+    svc, st = _eap()
+    sig = ((request.get_json() or {}).get("signature") or "").strip()
+    if not any(g["signature"] == sig for g in svc.possible_duplicates(st)):
+        return jsonify({"error": "No such possible-duplicate group (already dismissed, or the rows changed)"}), 404
+    return jsonify({"dismissed": svc.dismiss_possible_duplicate(st, sig)})
 
 
 @app.route("/api/eap/requests", methods=["POST"])
@@ -1637,10 +1726,11 @@ def eap_duplicates_resolve():
 
 @app.route("/api/eap/request/<int:rid>", methods=["GET"])
 def eap_request(rid):
-    _, st = _eap()
+    svc, st = _eap()
     row = st.get(rid)
     if not row:
         return jsonify({"error": f"No request {rid}"}), 404
+    _eap_flag_rows(svc, st, [row])
     return jsonify({"row": row, "history": st.history(rid)})
 
 
@@ -1884,7 +1974,7 @@ def eap_export_options():
 @app.route("/api/eap/summary")
 def eap_summary():
     svc, st = _eap()
-    return jsonify(svc.summary(st.list()))
+    return jsonify(svc.summary(st.list(), include_internal=request.args.get("internal") == "1"))
 
 
 @app.route("/api/eap/seed", methods=["POST"])
@@ -1951,6 +2041,31 @@ def clear_credentials():
     return jsonify({"success": True})
 
 
+_TIME_RE = re.compile(r"^(\d+\s*[smhdw]|\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?|\d{10,13})$", re.I)
+
+
+def _field_errors(cmd_def, fields):
+    """The page's form checks, again on the server: limits, time ranges, JSON payloads (same rules as index.html)."""
+    out = []
+    for f in cmd_def.get("fields") or []:
+        v = str(fields.get(f["id"]) or "").strip()
+        if not v:
+            continue
+        if (f["id"] == "limit" or f.get("type") == "number") and not re.fullmatch(r"[1-9]\d*", v):
+            out.append(f"{f['label']}: a whole number above 0.")
+        elif re.search(r"(^|_)(start_time|end_time|time_range)$", f["id"]) and not _TIME_RE.match(v):
+            out.append(f"{f['label']}: use a relative time such as 36h or 31d, or a date such as 2026-12-01.")
+        elif f.get("type") == "textarea" and "payload" in f["id"]:
+            try:
+                if not isinstance(json.loads(v), (dict, list)):
+                    out.append(f"{f['label']}: must be a JSON object or array.")
+            except ValueError as exc:
+                out.append(f"{f['label']}: invalid JSON ({exc}).")
+    if cmd_def.get("id") == "raw" and (fields.get("method") or "GET").upper() == "GET" and str(fields.get("payload") or "").strip():
+        out.append("JSON Payload: a GET request sends no payload. Clear it or pick POST, PUT or PATCH.")
+    return out
+
+
 @app.route("/api/run", methods=["POST"])
 def run_command():
     data = request.get_json() or {}
@@ -1960,6 +2075,10 @@ def run_command():
     cmd_def = _COMMAND_MAP.get(command_id)
     if not cmd_def:
         return jsonify({"success": False, "error": f"Unknown command: {command_id}"}), 400
+
+    bad = _field_errors(cmd_def, fields)
+    if bad:
+        return jsonify({"success": False, "error": "\n".join(bad), "fields": bad}), 400
 
     try:
         cli_args = cmd_def["build_args"](fields)
@@ -1997,9 +2116,9 @@ def run_command():
             cwd=str(BASE_DIR),
         )
     except subprocess.TimeoutExpired:
-        return jsonify({"success": False, "error": "Command timed out (180 s).", "cli": cli_display})
+        return jsonify({"success": False, "exit_code": None, "error": "Command timed out (180 s).", "cli": cli_display}), 504
     except Exception as exc:
-        return jsonify({"success": False, "error": str(exc), "cli": cli_display})
+        return jsonify({"success": False, "exit_code": None, "error": str(exc), "cli": cli_display}), 500
 
     stdout = proc.stdout.strip()
     stderr = proc.stderr.strip()
@@ -2007,9 +2126,10 @@ def run_command():
     if proc.returncode != 0:
         return jsonify({
             "success": False,
-            "error": stderr or stdout or "Command failed with no output.",
+            "exit_code": proc.returncode,
+            "error": stderr or stdout or f"Command failed (exit code {proc.returncode}) with no output.",
             "cli": cli_display,
-        })
+        }), 502
 
     parsed = None
     if stdout:
@@ -2020,6 +2140,7 @@ def run_command():
 
     return jsonify({
         "success":        True,
+        "exit_code":      0,
         "data":           parsed,
         "raw":            stdout,
         "stderr":         stderr,
@@ -2032,7 +2153,7 @@ def _resolve_profiles(profiles_req):
     """Expand '__all__' to every saved profile; return list of profile name strings."""
     if profiles_req == "__all__" or profiles_req == ["__all__"]:
         from s1am.api.config import Config
-        return Config.list_profiles() or [None]
+        return Config.list_consoles() or [None]
     return profiles_req or []
 
 
@@ -3035,6 +3156,41 @@ def start_usage_scheduler():
     return t
 
 
+SUMMARY_DEADLINE = 45          # seconds a summary request waits before answering "still working, retry"
+_summary_pool = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="summary")
+_summary_jobs = {}             # key -> (future, started): a computation outlives its request so a Retry picks it up
+_summary_jobs_lock = threading.Lock()
+
+
+def _summary_with_deadline(key, fn, what):
+    """Run ``fn`` (no request context) in a worker; answer within SUMMARY_DEADLINE either way.
+    Returns (payload, None) or (None, (json_body, status))."""
+    with _summary_jobs_lock:
+        for k, (f, t) in list(_summary_jobs.items()):        # forget results nobody came back for
+            if f.done() and time.time() - t > 600:
+                _summary_jobs.pop(k, None)
+        job = _summary_jobs.get(key)
+        if job is None or (job[0].done() and job[0].exception() is not None):
+            job = (_summary_pool.submit(fn), time.time())
+            _summary_jobs[key] = job
+    fut, started = job
+    try:
+        result = fut.result(timeout=SUMMARY_DEADLINE)
+    except concurrent.futures.TimeoutError:
+        waited = int(time.time() - started)
+        return None, ({"error": f"The {what} is still being computed from the local store ({waited} s so far). "
+                                "It keeps running on the server: Retry in a minute to pick up the result.",
+                       "pending": True, "retry": True}, 503)
+    except Exception as exc:
+        with _summary_jobs_lock:
+            _summary_jobs.pop(key, None)
+        _log.exception("%s failed", what)
+        return None, ({"error": f"The {what} could not be built: {exc}", "retry": True}, 500)
+    with _summary_jobs_lock:
+        _summary_jobs.pop(key, None)
+    return result, None
+
+
 @app.route("/api/usage/summary")
 def usage_summary():
     """Account-level billable totals across consoles for a month, plus the console health strip."""
@@ -3043,7 +3199,11 @@ def usage_summary():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     hide_zero = request.args.get("zero") != "1"
-    s = svc.summary(store, month, products, consoles, rules, cfg["bytes_base"], hide_zero)
+    s, err = _summary_with_deadline(("usage", request.query_string),
+                                    lambda: svc.summary(store, month, products, consoles, rules, cfg["bytes_base"], hide_zero),
+                                    "usage summary")
+    if err:
+        return jsonify(err[0]), err[1]
     fields = ("key", "report", "label", "short", "unit", "rollup", "alt_rollups", "breakdown", "note", "source", "group", "subtract")
     return jsonify({**s, "view": "usage", "products": [{k: p[k] for k in fields} for p in products],
                     "all_products": [{k: p[k] for k in fields} for p in cfg["products"]],   # the toggle row needs every product, not just the selected ones
@@ -3312,7 +3472,11 @@ def churn_summary():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     all_consoles = _churn_consoles()
-    s = svc.summary(store, start, end, gran, consoles, indicators, dest_kind, cfg)
+    s, err = _summary_with_deadline(("churn", request.query_string),
+                                    lambda: svc.summary(store, start, end, gran, consoles, indicators, dest_kind, cfg),
+                                    "churn summary")
+    if err:
+        return jsonify(err[0]), err[1]
     return jsonify({**s, "health": svc.health(store, all_consoles), "consoles": all_consoles, "labels": _load_labels(),
                     "all_indicators": [{k: i[k] for k in ("type", "key", "label", "short", "kind", "enabled", "note")} for i in cfg["indicators"]],
                     "last_sync": store.get_meta("last_sync"), "sync": _churn_sync_state})

@@ -383,6 +383,10 @@ class Store:
 
     def daily(self, start, end, consoles=None, reports=None, account_id=None, site_id=None):
         sql, args = "SELECT * FROM daily WHERE date>=? AND date<=?", [start, end]
+        if not consoles and reports:
+            # Name the consoles anyway: with console and report IN-lists SQLite walks the (console, report, date) index;
+            # a date-only filter scans the whole table (seconds to minutes on a multi-GB store).
+            consoles = self.consoles()
         if consoles:
             sql += f" AND console IN ({','.join('?' * len(consoles))})"; args += list(consoles)
         if reports:
@@ -392,6 +396,25 @@ class Store:
         if site_id:
             sql += " AND site_id=?"; args.append(str(site_id))
         return self._q(sql, args)
+
+    def daily_accounts(self, start, end, consoles=None, reports=None):
+        """daily() summed over sites in SQL: one row per (console, report, date, account, breakdown, state), site_id ''.
+        Months synced before the sync stopped storing sites hold millions of site rows; summing them here instead of
+        in Python takes a month's summary from ~35 s to a few."""
+        if not reports:
+            return []
+        consoles = consoles or self.consoles()
+        sql = ("SELECT console, report, date, account_id, '' AS site_id, breakdown, SUM(value) AS value, state, MAX(fetched_at) AS fetched_at "
+               "FROM daily WHERE date>=? AND date<=?")
+        args = [start, end]
+        if consoles:
+            sql += f" AND console IN ({','.join('?' * len(consoles))})"; args += list(consoles)
+        sql += f" AND report IN ({','.join('?' * len(reports))})"; args += list(reports)
+        return self._q(sql + " GROUP BY console, report, date, account_id, breakdown, state", args)
+
+    def consoles(self):
+        """Every console the store has synced or listed reports for (cheap: small tables, not the daily rows)."""
+        return [r["console"] for r in self._q("SELECT console FROM console_status UNION SELECT console FROM reports_cache")]
 
     # status / log / meta
     def set_status(self, console, ok, kind=None, message=None, reports=None):
@@ -780,7 +803,12 @@ def summary(store, month, products, consoles=None, rules=None, bytes_base=1000, 
     ``hide_zero`` drops accounts whose every product rolls up to 0 (hundreds of empty test tenants on Staging)."""
     start, end = month_bounds(month)
     rules = rules or {}
-    rows = store.daily(start, end, consoles=consoles, reports=reports_for(products))
+    # Only a product with ``subtract`` needs its rows per site (the inventory snapshot comes off per site and day);
+    # every other report is summed over sites in SQL.
+    wanted = set(reports_for(products))
+    per_site = {r for p in products if p.get("subtract") for r in [p["report"], *p["subtract"]]} & wanted
+    rows = (store.daily(start, end, consoles=consoles, reports=sorted(per_site)) if per_site else []) \
+        + store.daily_accounts(start, end, consoles=consoles, reports=sorted(wanted - per_site))
     names = store.names()
     acc = {}
     for r in rows:

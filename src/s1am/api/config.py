@@ -67,6 +67,12 @@ class Config:
         return list(parser.sections())
 
     @classmethod
+    def list_consoles(cls):
+        """Profiles that are SentinelOne consoles: sections with an s1_base_url. The other sections
+        ([salesforce], [eap], [usage], [churn], [web] …) hold settings for other features."""
+        return [p for p in (cls.list_profiles() or []) if str((cls.section(p) or {}).get("s1_base_url") or "").strip()]
+
+    @classmethod
     def save_profile(cls, name, base_url="", api_token="", pq_token="", auth_prefix=""):
         cfg_path = Path(str(_CONFIG_FILE))
         parser = configparser.ConfigParser()

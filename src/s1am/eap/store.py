@@ -44,6 +44,7 @@ COLUMNS = [
     ("email_drafted_at", "TEXT"), ("email_drafted_by", "TEXT"),  # customer email opened from the tracker
     ("origin", "TEXT"),  # "form" (default, from the workbook) or "manual" (added in the UI / CLI)
     ("merged_into", "INTEGER"),  # manual row folded into this form row (hidden from listings)
+    ("internal", "INTEGER"),     # 1 internal/test row (left out of the counts), 0 a real customer; NULL = not set (guessed)
 ]
 MANUAL_ID_BASE = 100000  # manual requests live far above the Forms response ids, so a sync can never collide
 JSON_COLUMNS = {"products", "details", "sf_tenants", "s1_skus", "s1_prompt_bundles", "s1_prompt_users",
@@ -66,7 +67,7 @@ TENANT_USER_FIELDS = {"prompt_tenant_name", "first_users", "status"}
 FORM_FIELDS = [c for c, _ in COLUMNS[:COLUMNS.index(("no_s1_claimed", "INTEGER")) + 1]]
 USER_FIELDS = {"notes", "first_contacted", "enabled_yn", "date_enabled", "enabled_by", "prompt_tenant_name",
                "first_users", "chosen_console", "chosen_account_id", "bundle_counts", "sf_tenant", "status",
-               "tenant_confirmed"}
+               "tenant_confirmed", "internal"}
 
 
 BACKUP_TABLES = ("requests", "request_tenants", "history", "audit", "meta")   # everything the tracker keeps
@@ -223,10 +224,28 @@ class Store:
 
     # ── history / audit / meta ──────────────────────────────────────────
 
-    def add_history(self, request_id, kind, message, data=None):
+    def add_history(self, request_id, kind, message, data=None, only_if_changed=False, subject=None):
+        """Append one history line. only_if_changed: skip it when the last line of the same kind — and, with
+        ``subject`` (a predicate on the message), the last one about the same thing — says exactly the same.
+        Returns True if a line was written."""
         with self._conn() as c:
+            if only_if_changed:
+                for (prev,) in c.execute("SELECT message FROM history WHERE request_id = ? AND kind = ? ORDER BY id DESC LIMIT 500",
+                                         (request_id, kind)):
+                    if subject is None or subject(prev or ""):
+                        if prev == message:
+                            return False
+                        break
             c.execute("INSERT INTO history (request_id, ts, kind, message, data) VALUES (?, ?, ?, ?, ?)",
                       (request_id, _now(), kind, message, json.dumps(data) if data is not None else None))
+        return True
+
+    def first_history(self, request_id, kind, prefix):
+        """Timestamp of the oldest history line of ``kind`` whose message starts with ``prefix`` (None if there is none)."""
+        with self._conn() as c:
+            row = c.execute("SELECT ts FROM history WHERE request_id = ? AND kind = ? AND substr(message, 1, ?) = ? ORDER BY id LIMIT 1",
+                            (request_id, kind, len(prefix), prefix)).fetchone()
+        return row["ts"] if row else None
 
     def history(self, request_id):
         with self._conn() as c:

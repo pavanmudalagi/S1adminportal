@@ -196,6 +196,8 @@ EVENT_COLUMNS = ("console", "id", "activity_type", "indicator", "kind", "created
                  "site_id", "site_name", "group_id", "group_name", "agent_id", "device_key", "device_uuid",
                  "computer_name", "os_type", "machine_type", "username", "destination_url", "destination_host",
                  "primary_description", "fetched_at")
+# what summary() reads from each event
+SUMMARY_COLUMNS = ("console", "indicator", "kind", "created_at", "account_id", "account_name", "device_key", "destination_host")
 
 
 def parse_event(raw, console, by_type):
@@ -311,8 +313,10 @@ class Store:
         r = self._q("SELECT MAX(created_at) AS m FROM events WHERE console=?", (console,))
         return r[0]["m"] if r and r[0]["m"] else None
 
-    def events(self, start=None, end=None, consoles=None, indicators=None, kinds=None, account=None, dest_kind=None):
-        sql, args = "SELECT * FROM events WHERE 1=1", []
+    def events(self, start=None, end=None, consoles=None, indicators=None, kinds=None, account=None, dest_kind=None, columns=None):
+        """``columns`` narrows the SELECT (a year of events is ~2M rows: every column of each costs gigabytes)."""
+        cols = ", ".join(c for c in columns if c in EVENT_COLUMNS) if columns else "*"
+        sql, args = f"SELECT {cols} FROM events WHERE 1=1", []
         if start:
             sql += " AND created_at >= ?"; args.append(start)
         if end:
@@ -622,7 +626,7 @@ def summary(store, start_month, end_month, granularity="month", consoles=None, i
     keys = [i["key"] for i in inds]
     start, end = month_range(start_month, end_month)
     store.ensure_groups(cfg)
-    rows = store.events(start, end, consoles, keys, dest_kind=dest_kind)
+    rows = store.events(start, end, consoles, keys, dest_kind=dest_kind, columns=SUMMARY_COLUMNS)
     dests = store.effective_destinations()
     groups = store.groups()
     accounts_meta = store.accounts()
@@ -636,7 +640,8 @@ def summary(store, start_month, end_month, granularity="month", consoles=None, i
     trend = {p: {"period": p, "devices": 0, "events": 0, "accounts": 0, "by_indicator": {k: 0 for k in keys}, "by_destination": {}, "by_vendor": {}} for p in periods}
     buckets = {}
     for r in rows:
-        buckets.setdefault(period_key(r["created_at"], granularity), []).append(r)
+        r["_period"] = period_key(r["created_at"], granularity)
+        buckets.setdefault(r["_period"], []).append(r)
     for p, prs in buckets.items():
         if p not in trend:
             continue
@@ -678,10 +683,11 @@ def summary(store, start_month, end_month, granularity="month", consoles=None, i
             g["hosts"].sort(key=lambda x: -x["devices"])
             vendor_chips.append({**g, "devices": len(g["devices"]), "host": g["hosts"][0]["host"]})
         vendor_chips.sort(key=lambda g: -g["devices"])
-        series = {p: 0 for p in periods}
-        for p, prs in buckets.items():
-            if p in series:
-                series[p] = _count_devices([r for r in prs if r["console"] == console and r["account_id"] == aid])
+        # this account's devices per period, from its own rows (not a rescan of every period's rows per account)
+        per_period = {}
+        for r in ars:
+            per_period.setdefault(r["_period"], set()).add(r["device_key"])
+        series = {p: len(per_period.get(p, ())) for p in periods}
         accounts.append({
             "console": console, "account_id": aid, "account": meta.get("name") or ars[-1]["account_name"], "state": meta.get("state") or "",
             "salesforce_id": sfid, "sf_account": (sf.get(sfid) or {}).get("name") or "", "customer_id": (sf.get(sfid) or {}).get("customer_id") or "",

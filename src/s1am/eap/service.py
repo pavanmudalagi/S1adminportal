@@ -219,12 +219,16 @@ def sync(st, path=None):
             result["merged"].append({"manual_id": d["manual_id"], "form_id": d["form_id"], "company": d["company"]})
         else:
             result["duplicates"].append(d)
+    # Any two rows sharing a contact email or Salesforce account (form vs form too) — flagged, never merged.
+    result["possible_duplicates"] = possible_duplicates(st)
+    result["enabled_filled"] = sorted(backfill_enabled(st))
     st.set_meta("last_sync", _now())
     st.set_meta("form_path", str(path))
     # Remembered so the UI can say "N new in the last sync" after a reload too.
     st.set_meta("last_sync_result", json.dumps({"at": _now(), "new": result["new"], "updated": result["updated"],
                                                 "unchanged": result["unchanged"], "rows": result["rows"],
-                                                "merged": result["merged"], "duplicates": len(result["duplicates"])}))
+                                                "merged": result["merged"], "duplicates": len(result["duplicates"]),
+                                                "possible_duplicates": len({tuple(g["ids"]) for g in result["possible_duplicates"]})}))
     return result
 
 
@@ -425,7 +429,8 @@ def enrich_all(st, ids=None):
     for rid, fields in results.items():
         st.update(rid, fields)
         _restatus(st, rid)
-        st.add_history(rid, "enrich", fields.get("match_note") or "no Salesforce match")
+        # a line only when the match result differs from the last enrichment (re-runs used to add one every time)
+        st.add_history(rid, "enrich", fields.get("match_note") or "no Salesforce match", only_if_changed=True)
     st.set_meta("sf_as_of", now)
     return {"enriched": len(results), "matched": sum(1 for f in results.values() if f.get("sf_account_id")),
             "as_of": now}
@@ -449,7 +454,8 @@ def check_all(st, client_for, ids=None, progress=None):
                        f"(tenant {fields.get('s1_prompt_tenant') or '?'})")
         else:
             message = f"No Prompt on {fields['s1_console']} account {fields['s1_account_name']}"
-        st.add_history(r["id"], "s1-check", message)
+        st.add_history(r["id"], "s1-check", message, only_if_changed=True, subject=_is_primary_check)
+        fill_enabled_from_checks(st, r["id"])
         for t in st.tenants(r["id"]):
             check_tenant(st, t["id"], client_for)
         row = st.get(r["id"])
@@ -458,6 +464,102 @@ def check_all(st, client_for, ids=None, progress=None):
             progress(row)
     st.set_meta("s1_as_of", _now())
     return out
+
+
+# Console-check history: the request's own account writes one of these; an additional tenant writes "<name>: …".
+PRIMARY_CHECK_PREFIXES = ("Prompt is enabled", "No Prompt on", "Console check:")
+ENABLED_CHECK_PREFIX = "Prompt is enabled"
+
+
+def _is_primary_check(message):
+    return message.startswith(PRIMARY_CHECK_PREFIXES)
+
+
+def fill_enabled_from_checks(st, rid):
+    """Prompt verified on the console but Enabled (Y/N) / Date Enabled still empty: fill them in — Y, and the
+    date of the oldest console check that saw Prompt enabled. Fields edited by hand are never touched (the store
+    skips them for any non-user write), and a value already there stays. Returns the fields written."""
+    r = st.get(rid)
+    if not r or r.get("s1_prompt_enabled") != 1:
+        return {}
+    edited = set(r.get("edited_fields") or [])
+    fields = {}
+    if not (r.get("enabled_yn") or "").strip() and "enabled_yn" not in edited:
+        fields["enabled_yn"] = "Y"
+    if not (r.get("date_enabled") or "").strip() and "date_enabled" not in edited:
+        first = st.first_history(rid, "s1-check", ENABLED_CHECK_PREFIX)
+        fields["date_enabled"] = (first or r.get("s1_checked_at") or _now())[:10]
+    if fields and st.update(rid, fields):
+        st.add_history(rid, "auto", "Filled from the console checks: " + ", ".join(f"{k} = {v}" for k, v in fields.items()))
+        return fields
+    return {}
+
+
+def backfill_enabled(st):
+    """fill_enabled_from_checks for every row (local only: reads the stored check results and history)."""
+    return {r["id"]: f for r in st.list() if (f := fill_enabled_from_checks(st, r["id"]))}
+
+
+# ── possible duplicates: any two rows sharing a contact email or a Salesforce account ─────────────────────
+# Wider than pending_duplicates() (manual vs form). Only flagged, never merged: the user decides per case.
+_POSSIBLE_DISMISSED_KEY = "eap_possible_dup_dismissed"
+
+
+def _possible_dismissed(st):
+    try:
+        return set(json.loads(st.get_meta(_POSSIBLE_DISMISSED_KEY) or "[]"))
+    except ValueError:
+        return set()
+
+
+def possible_duplicates(st, rows=None):
+    """[{on, value, ids, signature}] — one group per shared contact email / Salesforce account with 2+ live rows.
+    A dismissed group comes back if another row joins it (the signature includes the ids)."""
+    rows = st.list() if rows is None else rows
+    groups = {}
+    for r in rows:
+        if r.get("merged_into"):
+            continue
+        email = (r.get("contact_email") or "").strip().lower()
+        if email:
+            groups.setdefault(("contact email", email), []).append(r["id"])
+        sf = (r.get("sf_account_id") or "").strip()
+        if sf:
+            groups.setdefault(("Salesforce account", sf), []).append(r["id"])
+    dismissed = _possible_dismissed(st)
+    out = []
+    for (on, value), ids in sorted(groups.items()):
+        if len(ids) < 2:
+            continue
+        sig = f"{on}|{value}|{','.join(str(i) for i in sorted(ids))}"
+        if sig not in dismissed:
+            out.append({"on": on, "value": value, "ids": sorted(ids), "signature": sig})
+    return out
+
+
+def dismiss_possible_duplicate(st, signature, who=None):
+    keys = _possible_dismissed(st)
+    keys.add(signature)
+    st.set_meta(_POSSIBLE_DISMISSED_KEY, json.dumps(sorted(keys)))
+    ids = [int(x) for x in signature.rsplit("|", 1)[-1].split(",") if x.isdigit()]
+    for rid in ids:
+        others = ", ".join(f"#{i}" for i in ids if i != rid)
+        st.add_history(rid, "duplicate", f"Marked as not a duplicate of {others} ({signature.split('|', 1)[0]}) by {who or actor()}")
+    return ids
+
+
+# ── internal / test rows ────────────────────────────────────────────────────
+_INTERNAL_HINT = re.compile(r"internal\s+n-?able|n-?able\s+(employee|test|internal)|\bn-?able test\b", re.I)
+
+
+def internal_guess(r):
+    """True when the row looks internal: Salesforce calls the account an internal N-able one, or the company is a test."""
+    return bool(_INTERNAL_HINT.search(r.get("sf_account_name") or "") or _INTERNAL_HINT.search(r.get("company") or ""))
+
+
+def is_internal(r):
+    """The user's choice when set (1/0), otherwise the guess."""
+    return bool(r["internal"]) if r.get("internal") is not None else internal_guess(r)
 
 
 # ── export ──────────────────────────────────────────────────────────────────
@@ -608,8 +710,12 @@ def export_rows(rows):
     return out
 
 
-def summary(rows):
-    """Headline numbers for sharing: how many asked, how many are enabled, and where the rest stand."""
+def summary(rows, include_internal=False):
+    """Headline numbers for sharing: how many asked, how many are enabled, and where the rest stand.
+    Internal/test rows (is_internal) are left out unless include_internal."""
+    internal = sum(1 for r in rows if is_internal(r))
+    if not include_internal:
+        rows = [r for r in rows if not is_internal(r)]
     asked = [r for r in rows if r.get("wants_prompt")]
     enabled = [r for r in asked if _enabled_yn(r) == "Y"]
     by_status, by_console = {}, {}
@@ -625,7 +731,8 @@ def summary(rows):
             "pending": len(asked) - len(enabled) - by_status.get("not_eligible", 0),
             "not_eligible": by_status.get("not_eligible", 0), "by_status": by_status, "enabled_by_console": by_console,
             "tenants": len(asked) + len(extra),
-            "tenants_enabled": len(enabled) + sum(1 for t in extra if t.get("s1_prompt_enabled"))}
+            "tenants_enabled": len(enabled) + sum(1 for t in extra if t.get("s1_prompt_enabled")),
+            "internal_rows": internal, "internal_included": bool(include_internal)}
 
 
 def export_workbook(st, path, level="full", groups=None, sheets=None):
@@ -666,6 +773,8 @@ def export_workbook(st, path, level="full", groups=None, sheets=None):
     ws.append(["Data as of", f"workbook synced {st.get_meta('last_sync') or '—'}; Salesforce {st.get_meta('sf_as_of') or '—'}; "
                              f"consoles {st.get_meta('s1_as_of') or '—'}"])
     ws.append(["Export content", ("All details" if not left_out else "Left out: " + ", ".join(left_out))])
+    if s["internal_rows"]:
+        ws.append(["Counts above", f"leave out {s['internal_rows']} internal/test row{'s' if s['internal_rows'] != 1 else ''}"])
     ws["A1"].font = Font(bold=True, size=13)
     ws.column_dimensions["A"].width = 34
     ws.column_dimensions["B"].width = 60
@@ -857,7 +966,8 @@ def check_tenant(st, tid, client_for):
     st.update_tenant(tid, fields)
     status, reason = tenant_status(st.get_tenant(tid))
     st.update_tenant(tid, {"status": status, "status_reason": reason})
-    st.add_history(t["request_id"], "s1-check", f"{t['tenant_name']}: {reason}")
+    prefix = f"{t['tenant_name']}: "
+    st.add_history(t["request_id"], "s1-check", prefix + reason, only_if_changed=True, subject=lambda m: m.startswith(prefix))
     return st.get_tenant(tid)
 
 
