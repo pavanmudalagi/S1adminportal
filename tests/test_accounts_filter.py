@@ -94,6 +94,15 @@ def test_state_active_or_expired():
     assert errors and "deleted" in errors[0]
 
 
+def test_account_type_trial_or_paid():
+    assert names({"account_types": ["Trial"]}) == ["Echo"]
+    assert names({"account_types": "paid"}) == ["Acme", "Bravo", "Charlie", "Delta", "Foxtrot"]      # case-insensitive
+    assert names({"account_types": ["Trial", "Paid"]}) == ["Acme", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
+    assert names({"account_types": ["Paid"], "states": ["expired"]}) == ["Foxtrot"]
+    _, errors = af.normalize_filters({"account_types": ["free"]})
+    assert errors and "free" in errors[0]
+
+
 # ── AND combinations ─────────────────────────────────────────────────────────
 
 def test_filters_combine_with_and():

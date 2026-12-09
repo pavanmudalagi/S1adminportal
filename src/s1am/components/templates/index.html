@@ -1262,7 +1262,7 @@
         </div>
         <div class="card-body af-form">
           <div class="af-row"><span class="af-lbl">Consoles</span><select id="af-consoles"><option value="">Choose consoles</option></select></div>
-          <div class="af-row"><span class="af-lbl">Account state</span><div class="af-set"><select id="af-states"><option value="">Any state</option></select></div></div>
+          <div class="af-row"><span class="af-lbl">Account</span><div class="af-set"><select id="af-states"><option value="">Any state</option></select><select id="af-types"><option value="">Any account type</option></select></div></div>
           <div class="af-row"><span class="af-lbl">Account settings</span><div class="af-set" id="af-settings"></div></div>
           <div class="af-row"><span class="af-lbl">Licensing</span><div class="af-set">
             <span class="af-pair"><select id="af-skus"><option value="">Any SKU</option></select><select id="af-skus-mode" title="How the chosen SKUs combine"><option value="any">has ANY</option><option value="all">has ALL</option></select></span>
@@ -6370,6 +6370,7 @@ async function afLoadOptions() {
     box.innerHTML = o.settings.map(s => `<select id="af-s-${s.group}"><option value="">${escHtml(s.label)}</option></select>`).join("");
     o.settings.forEach(s => msInit("af-s-" + s.group, {options: s.values.map(v => ({value: v, label: v})).concat([notSet]), placeholder: s.label, noun: s.label, onChange: afFormChanged}));
     msInit("af-states", {options: o.states, placeholder: "Any state", noun: "State", onChange: afFormChanged});
+    msInit("af-types", {options: o.accountTypes, placeholder: "Any account type", noun: "Account type", onChange: afFormChanged});
     msInit("af-skus", {options: skus, placeholder: "Any SKU", noun: "SKU", onChange: afFormChanged});
     msInit("af-addons", {options: addons, placeholder: "Any add-on", noun: "Add-ons", onChange: afFormChanged});
     msInit("af-without", {options: addons, placeholder: "Does NOT have add-on", noun: "Without", onChange: afFormChanged});
@@ -6379,7 +6380,7 @@ async function afLoadOptions() {
   {   // msInit reads its options from the <select> it replaces, so they are set here, now and after each run
     msSetOptions("af-consoles", consoles);
     o.settings.forEach(s => msSetOptions("af-s-" + s.group, s.values.map(v => ({value: v, label: v})).concat([notSet])));
-    msSetOptions("af-states", o.states);
+    msSetOptions("af-states", o.states); msSetOptions("af-types", o.accountTypes);
     msSetOptions("af-skus", skus); msSetOptions("af-addons", addons); msSetOptions("af-without", addons);
   }
   afFormChanged();
@@ -6390,9 +6391,9 @@ function afFilters() {
   for (const s of afOpts.settings) { const v = msValue("af-s-" + s.group); if (v.length) settings[s.group] = v; }
   return {settings, skus: msValue("af-skus"), skus_mode: $af("af-skus-mode").value,
           addons: msValue("af-addons"), addons_mode: $af("af-addons-mode").value, without_addons: msValue("af-without"),
-          states: msValue("af-states")};
+          states: msValue("af-states"), account_types: msValue("af-types")};
 }
-const afActiveCount = f => Object.keys(f.settings).length + (f.skus.length ? 1 : 0) + (f.addons.length ? 1 : 0) + (f.without_addons.length ? 1 : 0) + (f.states.length ? 1 : 0);
+const afActiveCount = f => Object.keys(f.settings).length + (f.skus.length ? 1 : 0) + (f.addons.length ? 1 : 0) + (f.without_addons.length ? 1 : 0) + (f.states.length ? 1 : 0) + (f.account_types.length ? 1 : 0);
 function afFormChanged() {
   if (!afOpts) return;
   const f = afFilters(), n = afActiveCount(f), consoles = msValue("af-consoles");
@@ -6406,7 +6407,7 @@ function afFormChanged() {
 }
 function afClearFilters() {
   afOpts.settings.forEach(s => msSetValue("af-s-" + s.group, [], true));
-  ["af-states", "af-skus", "af-addons", "af-without"].forEach(id => msSetValue(id, [], true));
+  ["af-states", "af-types", "af-skus", "af-addons", "af-without"].forEach(id => msSetValue(id, [], true));
   $af("af-skus-mode").value = "any"; $af("af-addons-mode").value = "any";
   afFormChanged();
 }
@@ -6572,6 +6573,7 @@ function afCliLine(ran) {
     account_level_ranger: "--consolidation", dv_retention: "--dv-retention", malicious_data_retention: "--malicious-retention"};
   const parts = ["s1am accounts-filter", "--consoles " + (ran.all ? "all" : q(ran.consoles.join(",")))];
   if ((f.states || []).length) parts.push("--states " + q(f.states.join(",")));
+  if ((f.account_types || []).length) parts.push("--account-types " + q(f.account_types.join(",")));
   for (const [g, vals] of Object.entries(f.settings)) parts.push(`${opt[g]} ${q(vals.map(v => v === afOpts.notSet ? "Not set" : v).join(","))}`);
   if (f.skus.length) parts.push("--skus " + q(f.skus.join(",")) + (f.skus_mode === "all" ? " --skus-mode all" : ""));
   if (f.addons.length) parts.push("--addons " + q(f.addons.join(",")) + (f.addons_mode === "all" ? " --addons-mode all" : ""));

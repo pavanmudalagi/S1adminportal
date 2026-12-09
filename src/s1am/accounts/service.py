@@ -31,6 +31,7 @@ SETTINGS = [
 ]
 SETTING_GROUPS = [g for g, _, _ in SETTINGS]
 MODES = ("any", "all")
+ACCOUNT_TYPES = ("Trial", "Paid")
 STATES = ("active", "expired")    # GET /accounts returns these two; deleted accounts are not returned
 
 # The console shows settings in a different order per account; the Accounts table always uses this one.
@@ -120,7 +121,8 @@ def normalize_filters(raw):
     """Check and normalise a filter dict. Returns (filters, errors).
 
     raw = {"settings": {groupName: [values] | "a,b"}, "skus": [...], "skus_mode": "any"|"all",
-           "addons": [...], "addons_mode": "any"|"all", "without_addons": [...], "states": ["active"|"expired"]}
+           "addons": [...], "addons_mode": "any"|"all", "without_addons": [...], "states": ["active"|"expired"],
+           "account_types": ["Trial"|"Paid"]}
     A setting value may be "Not set" (or NOT_SET) for accounts without that setting.
     """
     raw = raw or {}
@@ -145,6 +147,13 @@ def normalize_filters(raw):
             errors.append(f"Unknown state: {v} (use active or expired)")
         elif v not in out["states"]:
             out["states"].append(v)
+    out["account_types"] = []
+    for v in _csv(raw.get("account_types")):
+        t = next((x for x in ACCOUNT_TYPES if x.lower() == v.strip().lower()), None)
+        if t is None:
+            errors.append(f"Unknown account type: {v.strip()} (use Trial or Paid)")
+        elif t not in out["account_types"]:
+            out["account_types"].append(t)
     for key in ("skus_mode", "addons_mode"):
         mode = (raw.get(key) or "any").strip().lower()
         if mode not in MODES:
@@ -159,6 +168,8 @@ def normalize_filters(raw):
 def matches(row, f):
     """True when the row passes every filter (filters combine with AND)."""
     if f.get("states") and (row.get("state") or "").lower() not in f["states"]:
+        return False
+    if f.get("account_types") and (row.get("accountType") or "").lower() not in {t.lower() for t in f["account_types"]}:
         return False
     for group, allowed in f["settings"].items():
         value = row["settings"].get(group)
@@ -294,6 +305,7 @@ def options(observed_rows=()):
         "addons": [{"name": k, "displayName": v} for k, v in addons.items()],
         "settings": [{"group": g, "label": label, "values": values[g], "multi": g == "dv_retention"} for g, label, _ in SETTINGS],
         "states": [{"value": "active", "label": "Active"}, {"value": "expired", "label": "Expired (inactive)"}],
+        "accountTypes": [{"value": t, "label": t} for t in ACCOUNT_TYPES],
         "notSet": NOT_SET,
     }
 

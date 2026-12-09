@@ -319,7 +319,7 @@
   {
    "id": "1000000000000000005",
    "name": "Echo Example",
-   "accountType": "Paid",
+   "accountType": "Trial",
    "usageType": "customer",
    "billingMode": "subscription",
    "state": "active",
