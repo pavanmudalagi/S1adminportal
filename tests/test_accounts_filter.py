@@ -83,6 +83,17 @@ def test_addons_all_any_and_not():
     assert names({"addons": ["Binary Vault - Benign Files"]}) == ["Delta"]                 # filter-only add-on
 
 
+def test_state_active_or_expired():
+    assert names({"states": ["active"]}) == ["Acme", "Bravo", "Charlie", "Delta", "Echo"]
+    assert names({"states": "expired"}) == ["Foxtrot"]
+    assert names({"states": ["Inactive"]}) == ["Foxtrot"]                                   # inactive = expired
+    assert names({"states": ["active", "expired"]}) == ["Acme", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
+    assert names({"states": ["expired"], "skus": ["complete"]}) == ["Foxtrot"]
+    assert names({"states": ["active"], "settings": {"dv_retention": ["90 Days"]}}) == ["Charlie"]
+    _, errors = af.normalize_filters({"states": ["deleted"]})
+    assert errors and "deleted" in errors[0]
+
+
 # ── AND combinations ─────────────────────────────────────────────────────────
 
 def test_filters_combine_with_and():

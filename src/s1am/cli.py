@@ -1038,6 +1038,7 @@ def cmd_accounts_filter(args):
     filters, errors = af.normalize_filters({
         "settings": settings, "skus": args.skus, "skus_mode": args.skus_mode,
         "addons": args.addons, "addons_mode": args.addons_mode, "without_addons": args.without_addons,
+        "states": args.states,
     })
     if errors:
         raise ValueError("; ".join(errors))
@@ -1180,6 +1181,7 @@ def build_parser():
     accounts_filter.add_argument("--addons-mode", dest="addons_mode", choices=["any", "all"], default="any",
                                  help="Account has ANY (default) or ALL of --addons")
     accounts_filter.add_argument("--without-addons", dest="without_addons", help="Add-ons the account must NOT have")
+    accounts_filter.add_argument("--states", help="Account state: active, expired (inactive), or both: active,expired")
     accounts_filter.add_argument("--workers", type=int, default=4, help="Consoles fetched at the same time (default 4)")
     accounts_filter.set_defaults(func=cmd_accounts_filter)
 

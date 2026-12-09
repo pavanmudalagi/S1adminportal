@@ -31,6 +31,7 @@ SETTINGS = [
 ]
 SETTING_GROUPS = [g for g, _, _ in SETTINGS]
 MODES = ("any", "all")
+STATES = ("active", "expired")    # GET /accounts returns these two; deleted accounts are not returned
 
 # The console shows settings in a different order per account; the Accounts table always uses this one.
 _SETTING_ORDER = ["Deep Visibility Data Retention", "Malicious Data Retention", "Network Discovery Consolidation Level",
@@ -119,7 +120,7 @@ def normalize_filters(raw):
     """Check and normalise a filter dict. Returns (filters, errors).
 
     raw = {"settings": {groupName: [values] | "a,b"}, "skus": [...], "skus_mode": "any"|"all",
-           "addons": [...], "addons_mode": "any"|"all", "without_addons": [...]}
+           "addons": [...], "addons_mode": "any"|"all", "without_addons": [...], "states": ["active"|"expired"]}
     A setting value may be "Not set" (or NOT_SET) for accounts without that setting.
     """
     raw = raw or {}
@@ -136,6 +137,14 @@ def normalize_filters(raw):
            "skus": [_resolve(v, sku_catalog()) for v in _csv(raw.get("skus"))],
            "addons": [_resolve(v, addon_catalog()) for v in _csv(raw.get("addons"))],
            "without_addons": [_resolve(v, addon_catalog()) for v in _csv(raw.get("without_addons"))]}
+    out["states"] = []
+    for v in _csv(raw.get("states")):
+        v = v.strip().lower()
+        v = {"inactive": "expired"}.get(v, v)
+        if v not in STATES:
+            errors.append(f"Unknown state: {v} (use active or expired)")
+        elif v not in out["states"]:
+            out["states"].append(v)
     for key in ("skus_mode", "addons_mode"):
         mode = (raw.get(key) or "any").strip().lower()
         if mode not in MODES:
@@ -149,6 +158,8 @@ def normalize_filters(raw):
 
 def matches(row, f):
     """True when the row passes every filter (filters combine with AND)."""
+    if f.get("states") and (row.get("state") or "").lower() not in f["states"]:
+        return False
     for group, allowed in f["settings"].items():
         value = row["settings"].get(group)
         if value is None:
@@ -282,6 +293,7 @@ def options(observed_rows=()):
         "skus": [{"name": k, "displayName": v} for k, v in skus.items()],
         "addons": [{"name": k, "displayName": v} for k, v in addons.items()],
         "settings": [{"group": g, "label": label, "values": values[g], "multi": g == "dv_retention"} for g, label, _ in SETTINGS],
+        "states": [{"value": "active", "label": "Active"}, {"value": "expired", "label": "Expired (inactive)"}],
         "notSet": NOT_SET,
     }
 
