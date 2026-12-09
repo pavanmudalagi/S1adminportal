@@ -1024,6 +1024,50 @@ def _add_list_options(p, search_help):
                    help="Keep only these fields in each row, in this order (dotted paths allowed, e.g. licenses.bundles)")
 
 
+def cmd_accounts_filter(args):
+    """Accounts on one, several or all consoles that match setting / SKU / add-on filters. Read-only."""
+    from .accounts import service as af
+
+    if args.consoles.strip().lower() == "all":
+        consoles = Config.list_consoles()
+    else:
+        consoles = [c.strip() for c in args.consoles.split(",") if c.strip()]
+    if not consoles:
+        raise ValueError("No consoles given (use --consoles all or --consoles USEA1,USEA2)")
+    settings = {group: getattr(args, opt) for opt, group in _AF_SETTING_OPTS if getattr(args, opt)}
+    filters, errors = af.normalize_filters({
+        "settings": settings, "skus": args.skus, "skus_mode": args.skus_mode,
+        "addons": args.addons, "addons_mode": args.addons_mode, "without_addons": args.without_addons,
+    })
+    if errors:
+        raise ValueError("; ".join(errors))
+    # Clients are made here, one after another, so a missing token never prompts from a worker thread.
+    clients = {}
+    for console in consoles:
+        try:
+            clients[console] = build_client(profile=console)
+        except Exception as exc:
+            clients[console] = exc
+
+    def client_for(console):
+        c = clients[console]
+        if isinstance(c, Exception):
+            raise c
+        return c
+
+    _print_json(af.run(consoles, filters, client_for, workers=args.workers))
+
+
+# --option → settings groupName for accounts-filter
+_AF_SETTING_OPTS = [
+    ("remote_shell", "remote_shell_availability"),
+    ("marketplace_access", "marketplace_access_status"),
+    ("consolidation", "account_level_ranger"),
+    ("dv_retention", "dv_retention"),
+    ("malicious_retention", "malicious_data_retention"),
+]
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="s1am",
@@ -1116,6 +1160,28 @@ def build_parser():
         help="Comma-separated profile names, e.g. acme,contoso",
     )
     list_console_mods.set_defaults(func=cmd_list_console_modules)
+
+    accounts_filter = sub.add_parser(
+        "accounts-filter",
+        help="Accounts on one, several or all consoles matching account settings, SKUs and add-ons (read-only)",
+        description=("Filters combine with AND. Values are comma-separated; a setting value of 'Not set' matches "
+                     "accounts without that setting. SKU and add-on names are internal names or display names."),
+    )
+    accounts_filter.add_argument("--consoles", required=True, help="'all', or comma-separated console names")
+    accounts_filter.add_argument("--remote-shell", dest="remote_shell", help="e.g. Enabled or Disabled")
+    accounts_filter.add_argument("--marketplace-access", dest="marketplace_access", help="e.g. Available")
+    accounts_filter.add_argument("--consolidation", help="Network Discovery Consolidation Level: Account or Site")
+    accounts_filter.add_argument("--dv-retention", dest="dv_retention", help="Deep Visibility Data Retention, e.g. '14 Days,30 Days'")
+    accounts_filter.add_argument("--malicious-retention", dest="malicious_retention", help="Malicious Data Retention, e.g. '365 Days'")
+    accounts_filter.add_argument("--skus", help="SKUs, e.g. complete,control")
+    accounts_filter.add_argument("--skus-mode", dest="skus_mode", choices=["any", "all"], default="any",
+                                 help="Account has ANY (default) or ALL of --skus")
+    accounts_filter.add_argument("--addons", help="Add-ons the account must have, e.g. purple_ai,vigilance")
+    accounts_filter.add_argument("--addons-mode", dest="addons_mode", choices=["any", "all"], default="any",
+                                 help="Account has ANY (default) or ALL of --addons")
+    accounts_filter.add_argument("--without-addons", dest="without_addons", help="Add-ons the account must NOT have")
+    accounts_filter.add_argument("--workers", type=int, default=4, help="Consoles fetched at the same time (default 4)")
+    accounts_filter.set_defaults(func=cmd_accounts_filter)
 
     lookup_bulk = sub.add_parser(
         "lookup-accounts-bulk",

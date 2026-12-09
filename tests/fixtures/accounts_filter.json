@@ -1,0 +1,488 @@
+{
+ "_note": "GET /accounts account objects in the shape the Staging console returns (2026-12-09); names, ids and counts replaced.",
+ "accounts": [
+  {
+   "id": "1000000000000000001",
+   "name": "Acme Example",
+   "accountType": "Paid",
+   "usageType": "customer",
+   "billingMode": "subscription",
+   "state": "active",
+   "activeAgents": 3,
+   "numberOfSites": 1,
+   "createdAt": "2026-01-01T00:00:00.000000Z",
+   "expiration": null,
+   "unlimitedExpiration": true,
+   "externalId": "",
+   "salesforceId": "",
+   "isDefault": false,
+   "skus": [],
+   "licenses": {
+    "bundles": [
+     {
+      "displayName": "Endpoint Security - Complete",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "complete",
+      "surfaces": [
+       {
+        "count": 100,
+        "name": "Total Agents"
+       }
+      ],
+      "totalSurfaces": 100
+     },
+     {
+      "displayName": "Endpoint Security - Control",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "control",
+      "surfaces": [
+       {
+        "count": -1,
+        "name": "Total Agents"
+       }
+      ],
+      "totalSurfaces": -1
+     }
+    ],
+    "modules": [
+     {
+      "displayName": "Purple AI Foundations",
+      "majorVersion": 1,
+      "name": "purple_ai"
+     },
+     {
+      "displayName": "Unprotected Endpoints Discovery",
+      "majorVersion": 1,
+      "name": "rogues"
+     },
+     {
+      "displayName": "Network Discovery",
+      "majorVersion": 1,
+      "name": "ranger"
+     }
+    ],
+    "settings": [
+     {
+      "displayName": "Enabled",
+      "groupName": "remote_shell_availability",
+      "setting": "Enabled",
+      "settingGroup": "remote_shell_availability",
+      "settingGroupDisplayName": "Remote Shell"
+     },
+     {
+      "displayName": "Available",
+      "groupName": "marketplace_access_status",
+      "setting": "Available",
+      "settingGroup": "marketplace_access_status",
+      "settingGroupDisplayName": "Marketplace Access"
+     },
+     {
+      "displayName": "365 Days",
+      "groupName": "malicious_data_retention",
+      "setting": "365 Days",
+      "settingGroup": "malicious_data_retention",
+      "settingGroupDisplayName": "Malicious Data Retention"
+     },
+     {
+      "displayName": "Site",
+      "groupName": "account_level_ranger",
+      "setting": "Site",
+      "settingGroup": "account_level_ranger",
+      "settingGroupDisplayName": "Network Discovery Consolidation Level"
+     },
+     {
+      "displayName": "14 Days",
+      "groupName": "dv_retention",
+      "setting": "14 Days",
+      "settingGroup": "dv_retention",
+      "settingGroupDisplayName": "Deep Visibility Data Retention"
+     }
+    ]
+   }
+  },
+  {
+   "id": "1000000000000000002",
+   "name": "Bravo Example",
+   "accountType": "Paid",
+   "usageType": "customer",
+   "billingMode": "subscription",
+   "state": "active",
+   "activeAgents": 6,
+   "numberOfSites": 1,
+   "createdAt": "2026-01-02T00:00:00.000000Z",
+   "expiration": null,
+   "unlimitedExpiration": true,
+   "externalId": "",
+   "salesforceId": "",
+   "isDefault": false,
+   "skus": [],
+   "licenses": {
+    "bundles": [
+     {
+      "displayName": "Endpoint Security - Control",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "control",
+      "surfaces": [
+       {
+        "count": -1,
+        "name": "Total Agents"
+       }
+      ],
+      "totalSurfaces": -1
+     }
+    ],
+    "modules": [
+     {
+      "displayName": "Remote Script Orchestration",
+      "majorVersion": 1,
+      "name": "rso"
+     }
+    ],
+    "settings": [
+     {
+      "displayName": "Disabled",
+      "groupName": "remote_shell_availability",
+      "setting": "Disabled",
+      "settingGroup": "remote_shell_availability",
+      "settingGroupDisplayName": "Remote Shell"
+     },
+     {
+      "displayName": "Available",
+      "groupName": "marketplace_access_status",
+      "setting": "Available",
+      "settingGroup": "marketplace_access_status",
+      "settingGroupDisplayName": "Marketplace Access"
+     },
+     {
+      "displayName": "365 Days",
+      "groupName": "malicious_data_retention",
+      "setting": "365 Days",
+      "settingGroup": "malicious_data_retention",
+      "settingGroupDisplayName": "Malicious Data Retention"
+     },
+     {
+      "displayName": "Account",
+      "groupName": "account_level_ranger",
+      "setting": "Account",
+      "settingGroup": "account_level_ranger",
+      "settingGroupDisplayName": "Network Discovery Consolidation Level"
+     }
+    ]
+   }
+  },
+  {
+   "id": "1000000000000000003",
+   "name": "Charlie Example",
+   "accountType": "Paid",
+   "usageType": "mssp",
+   "billingMode": "subscription",
+   "state": "active",
+   "activeAgents": 9,
+   "numberOfSites": 1,
+   "createdAt": "2026-01-03T00:00:00.000000Z",
+   "expiration": null,
+   "unlimitedExpiration": true,
+   "externalId": "",
+   "salesforceId": "",
+   "isDefault": false,
+   "skus": [],
+   "licenses": {
+    "bundles": [
+     {
+      "displayName": "Endpoint Security - Complete",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "complete",
+      "surfaces": [
+       {
+        "count": 100,
+        "name": "Total Agents"
+       }
+      ],
+      "totalSurfaces": 100
+     }
+    ],
+    "modules": [
+     {
+      "displayName": "Purple AI Foundations",
+      "majorVersion": 1,
+      "name": "purple_ai"
+     },
+     {
+      "displayName": "Wayfinder Threat Hunting",
+      "majorVersion": 1,
+      "name": "wayfinder_threat_hunting"
+     },
+     {
+      "displayName": "Wayfinder MDR Essentials",
+      "majorVersion": 1,
+      "name": "wayfinder_mdr_essentials"
+     },
+     {
+      "displayName": "Vigilance MDR",
+      "majorVersion": 1,
+      "name": "vigilance"
+     }
+    ],
+    "settings": [
+     {
+      "displayName": "Enabled",
+      "groupName": "remote_shell_availability",
+      "setting": "Enabled",
+      "settingGroup": "remote_shell_availability",
+      "settingGroupDisplayName": "Remote Shell"
+     },
+     {
+      "displayName": "Available",
+      "groupName": "marketplace_access_status",
+      "setting": "Available",
+      "settingGroup": "marketplace_access_status",
+      "settingGroupDisplayName": "Marketplace Access"
+     },
+     {
+      "displayName": "365 Days",
+      "groupName": "malicious_data_retention",
+      "setting": "365 Days",
+      "settingGroup": "malicious_data_retention",
+      "settingGroupDisplayName": "Malicious Data Retention"
+     },
+     {
+      "displayName": "Site",
+      "groupName": "account_level_ranger",
+      "setting": "Site",
+      "settingGroup": "account_level_ranger",
+      "settingGroupDisplayName": "Network Discovery Consolidation Level"
+     },
+     {
+      "displayName": "90 Days",
+      "groupName": "dv_retention",
+      "setting": "90 Days",
+      "settingGroup": "dv_retention",
+      "settingGroupDisplayName": "Deep Visibility Data Retention"
+     }
+    ]
+   }
+  },
+  {
+   "id": "1000000000000000004",
+   "name": "Delta Example",
+   "accountType": "Paid",
+   "usageType": "customer",
+   "billingMode": "subscription",
+   "state": "active",
+   "activeAgents": 12,
+   "numberOfSites": 1,
+   "createdAt": "2026-01-04T00:00:00.000000Z",
+   "expiration": null,
+   "unlimitedExpiration": true,
+   "externalId": "",
+   "salesforceId": "",
+   "isDefault": false,
+   "skus": [],
+   "licenses": {
+    "bundles": [
+     {
+      "displayName": "Endpoint Security - Core",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "core",
+      "surfaces": [
+       {
+        "count": 5,
+        "name": "Total Agents"
+       }
+      ],
+      "totalSurfaces": 5
+     }
+    ],
+    "modules": [
+     {
+      "displayName": "Binary Vault - Benign Files",
+      "majorVersion": 1,
+      "name": "binary_vault_benign"
+     }
+    ],
+    "settings": [
+     {
+      "displayName": "365 Days",
+      "groupName": "malicious_data_retention",
+      "setting": "365 Days",
+      "settingGroup": "malicious_data_retention",
+      "settingGroupDisplayName": "Malicious Data Retention"
+     }
+    ]
+   }
+  },
+  {
+   "id": "1000000000000000005",
+   "name": "Echo Example",
+   "accountType": "Paid",
+   "usageType": "customer",
+   "billingMode": "subscription",
+   "state": "active",
+   "activeAgents": 15,
+   "numberOfSites": 1,
+   "createdAt": "2026-01-05T00:00:00.000000Z",
+   "expiration": null,
+   "unlimitedExpiration": true,
+   "externalId": "",
+   "salesforceId": "",
+   "isDefault": false,
+   "skus": [],
+   "licenses": {
+    "bundles": [
+     {
+      "displayName": "Endpoint Security - Complete",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "complete",
+      "surfaces": [
+       {
+        "count": 100,
+        "name": "Total Agents"
+       }
+      ],
+      "totalSurfaces": 100
+     },
+     {
+      "displayName": "Identity Security",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "unified_identity",
+      "surfaces": [
+       {
+        "count": 50,
+        "name": "Total Users"
+       }
+      ],
+      "totalSurfaces": 50
+     }
+    ],
+    "modules": [
+     {
+      "displayName": "Network Discovery",
+      "majorVersion": 1,
+      "name": "ranger"
+     },
+     {
+      "displayName": "Remote Script Orchestration",
+      "majorVersion": 1,
+      "name": "rso"
+     }
+    ],
+    "settings": [
+     {
+      "displayName": "Enabled",
+      "groupName": "remote_shell_availability",
+      "setting": "Enabled",
+      "settingGroup": "remote_shell_availability",
+      "settingGroupDisplayName": "Remote Shell"
+     },
+     {
+      "displayName": "Available",
+      "groupName": "marketplace_access_status",
+      "setting": "Available",
+      "settingGroup": "marketplace_access_status",
+      "settingGroupDisplayName": "Marketplace Access"
+     },
+     {
+      "displayName": "365 Days",
+      "groupName": "malicious_data_retention",
+      "setting": "365 Days",
+      "settingGroup": "malicious_data_retention",
+      "settingGroupDisplayName": "Malicious Data Retention"
+     },
+     {
+      "displayName": "Site",
+      "groupName": "account_level_ranger",
+      "setting": "Site",
+      "settingGroup": "account_level_ranger",
+      "settingGroupDisplayName": "Network Discovery Consolidation Level"
+     },
+     {
+      "displayName": "30 Days",
+      "groupName": "dv_retention",
+      "setting": "30 Days",
+      "settingGroup": "dv_retention",
+      "settingGroupDisplayName": "Deep Visibility Data Retention"
+     },
+     {
+      "displayName": "Full",
+      "groupName": "ranger_ad_mode",
+      "setting": "Full",
+      "settingGroup": "ranger_ad_mode",
+      "settingGroupDisplayName": "Identity Security Posture Mode"
+     }
+    ]
+   }
+  },
+  {
+   "id": "1000000000000000006",
+   "name": "Foxtrot Example",
+   "accountType": "Paid",
+   "usageType": "customer",
+   "billingMode": "subscription",
+   "state": "expired",
+   "activeAgents": 18,
+   "numberOfSites": 1,
+   "createdAt": "2026-01-06T00:00:00.000000Z",
+   "expiration": null,
+   "unlimitedExpiration": true,
+   "externalId": "",
+   "salesforceId": "",
+   "isDefault": false,
+   "skus": [],
+   "licenses": {
+    "bundles": [
+     {
+      "displayName": "Endpoint Security - Complete",
+      "majorVersion": 1,
+      "minorVersion": 0,
+      "name": "complete",
+      "surfaces": [
+       {
+        "count": 100,
+        "name": "Total Agents"
+       }
+      ],
+      "totalSurfaces": 100
+     }
+    ],
+    "modules": [],
+    "settings": [
+     {
+      "displayName": "Enabled",
+      "groupName": "remote_shell_availability",
+      "setting": "Enabled",
+      "settingGroup": "remote_shell_availability",
+      "settingGroupDisplayName": "Remote Shell"
+     },
+     {
+      "displayName": "Available",
+      "groupName": "marketplace_access_status",
+      "setting": "Available",
+      "settingGroup": "marketplace_access_status",
+      "settingGroupDisplayName": "Marketplace Access"
+     },
+     {
+      "displayName": "365 Days",
+      "groupName": "malicious_data_retention",
+      "setting": "365 Days",
+      "settingGroup": "malicious_data_retention",
+      "settingGroupDisplayName": "Malicious Data Retention"
+     },
+     {
+      "displayName": "14 Days",
+      "groupName": "dv_retention",
+      "setting": "14 Days",
+      "settingGroup": "dv_retention",
+      "settingGroupDisplayName": "Deep Visibility Data Retention"
+     }
+    ]
+   }
+  }
+ ]
+}

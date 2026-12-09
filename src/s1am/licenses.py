@@ -120,6 +120,17 @@ ADDONS = [
     {"name": "wayfinder_threat_hunting",         "displayName": "Wayfinder Threat Hunting"},
 ]
 
+# Offered by the Account Settings Filter only (read-only search), never by the editor. Names were confirmed on live
+# accounts (scan of all 13 consoles, 2026-12-09). Add an entry here only after seeing it on a real account; anything
+# else found on a console still shows up in the filter under the name the API gives it.
+FILTER_ONLY_SKUS = [
+    {"name": "core",      "displayName": "Endpoint Security - Core"},
+    {"name": "ranger_ad", "displayName": "Identity Security Posture Management (ISPM)"},
+]
+FILTER_ONLY_ADDONS = [
+    {"name": "binary_vault_benign", "displayName": "Binary Vault - Benign Files"},
+]
+
 # Only Deep Visibility Data Retention is editable; all other settings are sent back unchanged.
 # It comes with Endpoint Security - Complete only, and defaults to 14 Days when Complete is added.
 DV_RETENTION_GROUP = "dv_retention"

@@ -1,9 +1,24 @@
 import json
+import time
 from urllib.parse import urljoin
 
 import requests
 
 from .exceptions import SentinelOneError
+
+
+# HTTP 429 (rate limited): try again, honouring Retry-After, at most RETRY_429_TRIES attempts in all and never
+# waiting longer than RETRY_429_MAX_WAIT seconds at a time. Every other status fails at once, as before.
+RETRY_429_TRIES = 3
+RETRY_429_MAX_WAIT = 30
+
+
+def _retry_after(response, attempt):
+    try:
+        wait = float(response.headers.get("Retry-After") or 0)
+    except (TypeError, ValueError):
+        wait = 0
+    return min(RETRY_429_MAX_WAIT, wait if wait > 0 else 2 ** attempt)
 
 
 class SentinelOneClient:
@@ -42,18 +57,22 @@ class SentinelOneClient:
     def request(self, method, path, params=None, payload=None):
         url = self._build_url(path)
         has_json = payload is not None
-        try:
-            response = requests.request(
-                method=method,
-                url=url,
-                headers=self._headers(has_json=has_json),
-                params=params,
-                json=payload,
-                timeout=self.timeout,
-                verify=self.verify,
-            )
-        except requests.RequestException as exc:
-            raise SentinelOneError(str(exc)) from exc
+        for attempt in range(1, RETRY_429_TRIES + 1):
+            try:
+                response = requests.request(
+                    method=method,
+                    url=url,
+                    headers=self._headers(has_json=has_json),
+                    params=params,
+                    json=payload,
+                    timeout=self.timeout,
+                    verify=self.verify,
+                )
+            except requests.RequestException as exc:
+                raise SentinelOneError(str(exc)) from exc
+            if response.status_code != 429 or attempt == RETRY_429_TRIES:
+                break
+            time.sleep(_retry_after(response, attempt))
 
         if not response.ok:
             message = f"HTTP {response.status_code} for {method} {url}"

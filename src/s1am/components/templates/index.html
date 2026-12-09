@@ -634,6 +634,28 @@
     .acct-pg { min-width: 28px; height: 26px; padding: 0 6px; border: 0; background: transparent; color: var(--text-dim); font-size: 12.5px; cursor: pointer; border-radius: var(--radius); font-family: inherit; }
     .acct-pg:hover:not(:disabled) { background: var(--surface-2); color: var(--text); } .acct-pg:disabled { opacity: .35; cursor: default; }
     .acct-pg.cur { color: var(--primary); font-weight: 700; text-decoration: underline; } .acct-dots { color: var(--text-muted); padding: 0 4px; }
+    /* ── Account Settings Filter ── */
+    #af-page { flex: 1 1 auto; min-height: 0; }
+    #af-page > .card:not(.tbl-card) { flex-shrink: 0; }
+    .af-form { display: flex; flex-direction: column; gap: 10px; }
+    .af-row { display: flex; align-items: flex-start; gap: 12px; }
+    .af-lbl { flex: 0 0 130px; font-size: 12px; font-weight: 600; color: var(--text-dim); line-height: 30px; }
+    .af-set { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+    .af-pair { display: inline-flex; gap: 0; }
+    .af-pair .ms-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .af-pair select { height: 30px; width: auto; border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; font-size: 12.5px; }
+    .af-form .ms-btn { height: 30px; font-size: 12.5px; }
+    .af-run { align-items: center; }
+    .af-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .af-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 12px; font-size: 12px; color: var(--text-dim); background: var(--surface); cursor: pointer; user-select: none; }
+    .af-chip b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .af-chip.wait::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); animation: wpulse 1.2s infinite; }
+    .af-chip.err { border-color: var(--error); color: var(--error); }
+    .af-chip.on { border-color: var(--primary); background: var(--primary-a); color: var(--text); }
+    .af-chip.zero { opacity: .6; }
+    .af-json { margin: 0; max-height: calc(100vh - 330px); min-height: 240px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 12px; line-height: 1.45; white-space: pre; }
+    .af-n { display: inline-block; min-width: 16px; padding: 0 5px; margin-right: 6px; border-radius: 8px; background: var(--surface-3); color: var(--text-dim); font-size: 10.5px; line-height: 16px; text-align: center; }
+    @media (max-width: 760px) { .af-row { flex-direction: column; gap: 4px; } .af-lbl { flex: none; line-height: 1.4; } }
     .acct-colmenu { position: fixed; z-index: 170; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.25); padding: 4px; display: flex; flex-direction: column; min-width: 150px; }
     .acct-colmenu button { border: 0; background: transparent; color: var(--text); text-align: left; padding: 6px 10px; font-size: 12.5px; cursor: pointer; border-radius: var(--radius); font-family: inherit; } .acct-colmenu button:hover { background: var(--surface-2); }
     .acct-kv { display: grid; grid-template-columns: 180px 1fr; gap: 4px 12px; font-size: 13px; } .acct-kv dt { color: var(--text-muted); } .acct-kv dd { margin: 0; }
@@ -1231,6 +1253,45 @@
           <div style="display:flex;gap:8px;flex-shrink:0;"><button class="btn btn-sm btn-primary" id="acct-d-edit">✎ Edit in Account Editor</button><button class="btn btn-sm" id="acct-d-close">✕</button></div>
         </div>
         <div class="eap-drawer-body" id="acct-d-body"></div>
+      </div>
+    </div>
+    <div id="af-page" style="display:none; flex-direction:column; gap:12px;">
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">Account Settings Filter</div><div class="card-desc">Every account on the chosen consoles that matches all the filters below. Within one filter the values are alternatives. Read-only: only reads accounts.</div></div>
+        </div>
+        <div class="card-body af-form">
+          <div class="af-row"><span class="af-lbl">Consoles</span><select id="af-consoles"><option value="">Choose consoles</option></select></div>
+          <div class="af-row"><span class="af-lbl">Account settings</span><div class="af-set" id="af-settings"></div></div>
+          <div class="af-row"><span class="af-lbl">Licensing</span><div class="af-set">
+            <span class="af-pair"><select id="af-skus"><option value="">Any SKU</option></select><select id="af-skus-mode" title="How the chosen SKUs combine"><option value="any">has ANY</option><option value="all">has ALL</option></select></span>
+            <span class="af-pair"><select id="af-addons"><option value="">Any add-on</option></select><select id="af-addons-mode" title="How the chosen add-ons combine"><option value="any">has ANY</option><option value="all">has ALL</option></select></span>
+            <select id="af-without"><option value="">Does NOT have add-on</option></select>
+          </div></div>
+          <div class="af-row af-run"><span class="af-lbl"></span>
+            <button class="btn btn-primary" id="af-run">Find accounts</button>
+            <a class="acct-clear" id="af-clear" style="display:none">Clear filters</a>
+            <span class="eap-muted" id="af-factive"></span>
+            <span id="af-err" style="color:var(--error);font-size:12px"></span>
+          </div>
+        </div>
+      </div>
+      <div class="card tbl-card" id="af-results" style="display:none">
+        <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="af-chips" id="af-chips"></div>
+          <div class="acct-actions">
+            <span class="acct-count" id="af-count"></span>
+            <span style="flex:1"></span>
+            <div class="result-tabs af-views" id="af-views"><button class="result-tab active" data-view="table">Table</button><button class="result-tab" data-view="json">JSON</button><button class="result-tab" data-view="raw">Raw</button></div>
+            <label class="eap-muted" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">Rows per page <select id="af-pp" style="height:28px;width:auto;font-size:12px"><option>50</option><option>100</option><option>500</option></select></label>
+            <button class="btn btn-sm" id="af-export" title="Export the shown rows as CSV">Export CSV</button>
+            <button class="btn btn-sm" id="af-export-xlsx" title="Export the shown rows as Excel">Export Excel</button>
+            <div class="us-dd" id="af-cols"><button class="btn icon-btn btn-sm" id="af-cols-btn" title="Choose columns"><svg class="ico" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16M15 4v16"/></svg></button><div class="us-dd-menu acct-checklist" id="af-cols-menu"></div></div>
+          </div>
+          <div class="acct-wrap" id="af-wrap"><table class="acct-table" id="af-table"><thead id="af-head"></thead><tbody id="af-rows"></tbody></table></div>
+          <pre class="af-json" id="af-json" style="display:none"></pre>
+          <div class="acct-pager" id="af-pager"></div>
+        </div>
       </div>
     </div>
     <div id="churn-page" style="display:none; flex-direction:column; gap:12px;">
@@ -1918,7 +1979,7 @@ function goHome() {
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active", el.dataset.cat === "__home__"));
   document.getElementById("page-header").style.display = "none";
-  ["command-area", "ae-browser", "eap-page", "mp-page", "usage-page", "churn-page"].forEach(id => document.getElementById(id).style.display = "none");
+  ["command-area", "ae-browser", "eap-page", "mp-page", "usage-page", "churn-page", "acct-page", "af-page"].forEach(id => document.getElementById(id).style.display = "none");
   document.getElementById("eap-drawer").classList.add("hidden");
   document.getElementById("us-drawer").classList.add("hidden");
   document.getElementById("ch-drawer").classList.add("hidden");
@@ -2035,7 +2096,7 @@ const _tabSnap = {};     // generic command page snapshots, keyed by category
 const _tabScroll = {};   // scroll positions, keyed by category
 const _tabStale = new Set();   // tabs whose data belongs to a previous console
 const _tabRunning = new Set(); // categories with a generic command run in flight
-const _PAGE_IDS = {usage: "usage-page", churn: "churn-page", "accounts-table": "acct-page", "eap-tracker": "eap-page", marketplace: "mp-page", "account-editor": "ae-browser"};
+const _PAGE_IDS = {usage: "usage-page", churn: "churn-page", "accounts-table": "acct-page", "accounts-filter": "af-page", "eap-tracker": "eap-page", marketplace: "mp-page", "account-editor": "ae-browser"};
 const _pageId = cmd => _PAGE_IDS[cmd.type] || "command-area";
 const _isGeneric = cmd => !_PAGE_IDS[cmd.type];
 const _tabOf = cat => _tabs.find(t => t.cat === cat);
@@ -2122,6 +2183,7 @@ function _tabBusy(cat) {
     case "usage": return usBusy;
     case "churn": return chBusy;
     case "accounts-table": return acctBusy;
+    case "accounts-filter": return afBusy;
     case "marketplace": return mpBusy;
     case "eap-tracker": return _eapLoading;
     case "account-editor": return aeb.loading;
@@ -2298,6 +2360,16 @@ function _selectCommandPage(cmd, resume) {
   const acctPage = document.getElementById("acct-page");
   acctPage.style.display = "none";
   document.getElementById("acct-drawer").classList.add("hidden");
+  const afPage = document.getElementById("af-page");
+  afPage.style.display = "none";
+  if (cmd.type === "accounts-filter") {
+    activeCmd = cmd;
+    ["welcome", "command-area", "ae-browser", "eap-page", "mp-page"].forEach(id => document.getElementById(id).style.display = "none");
+    document.getElementById("eap-drawer").classList.add("hidden");
+    afPage.style.display = "flex";
+    afInit();
+    return;
+  }
   if (cmd.type === "accounts-table") {
     activeCmd = cmd;
     ["welcome", "command-area", "ae-browser", "eap-page", "mp-page"].forEach(id => document.getElementById(id).style.display = "none");
@@ -4448,7 +4520,7 @@ function msInit(id, opts = {}) {
     <div class="ms-pop"><input type="text" class="ms-q" placeholder="Type to filter…" style="display:none"><div class="ms-list"></div>
     <div class="ms-foot"><a class="ms-all">Select all</a><a class="ms-clear">Clear</a></div></div>`;
   el.replaceWith(wrap);
-  const st = _ms[id] = {id, wrap, options, placeholder, noun, selected: new Set(), onChange: opts.onChange || null, q: ""};
+  const st = _ms[id] = {id, wrap, options, placeholder, noun, allLabel: opts.allLabel || "", selected: new Set(), onChange: opts.onChange || null, q: ""};
   wrap.querySelector(".ms-btn").onclick = e => { e.stopPropagation(); const open = wrap.classList.contains("open"); msCloseAll(); if (!open) { wrap.classList.add("open"); _msPlace(st); const q = wrap.querySelector(".ms-q"); if (q.style.display !== "none") q.focus(); } };
   wrap.querySelector(".ms-pop").onclick = e => e.stopPropagation();
   wrap.querySelector(".ms-q").oninput = e => { st.q = e.target.value; _msList(st); };
@@ -4484,8 +4556,10 @@ function _msList(st) {
 function _msRender(st) {
   const n = st.selected.size, lbl = st.wrap.querySelector(".ms-label");
   const names = [...st.selected].map(v => (st.options.find(o => o.value === v) || {label: v}).label);
-  lbl.textContent = !n ? st.placeholder : (n === 1 ? `${st.noun}: ${names[0]}` : `${st.noun}: ${names.slice(0, 2).join(", ")}${n > 2 ? ", …" : ""}`);
-  if (n > 1) { const b = document.createElement("span"); b.className = "ms-n"; b.textContent = n; lbl.appendChild(b); }
+  const all = st.allLabel && n > 1 && st.options.length > 0 && st.options.every(o => st.selected.has(o.value));
+  lbl.textContent = !n ? st.placeholder : (all ? st.allLabel
+    : n === 1 ? `${st.noun}: ${names[0]}` : `${st.noun}: ${names.slice(0, 2).join(", ")}${n > 2 ? ", …" : ""}`);
+  if (n > 1 && !all) { const b = document.createElement("span"); b.className = "ms-n"; b.textContent = n; lbl.appendChild(b); }
   st.wrap.title = n ? names.join(", ") : (st.wrap.dataset.title || "");
   st.wrap.classList.toggle("on", n > 0);
   st.wrap.querySelector(".ms-q").style.display = st.options.length > 8 ? "" : "none";
@@ -6236,6 +6310,311 @@ async function usOpenSite(console, siteId, silent, accountId) {
 // ═══════════════════════════════════════════════════════════════════════════
 // Accounts table: the console's Settings › Scopes › Accounts page, client-side filtered
 // ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
+// Account Settings Filter — accounts on one, several or all consoles matching setting / SKU / add-on filters.
+// Read-only. Results stream in console by console (POST /api/accounts-filter/stream).
+// ═══════════════════════════════════════════════════════════════════════════
+let afOpts = null, afInited = false, afBusy = false;
+const afState = {rows: [], results: {}, order: [], sort: {key: "console", dir: 1}, page: 1, pp: 50, cols: null, widths: {}, view: "table", only: "", ran: null};
+const AF_BASE_COLS = [
+  {key: "console", label: "Console", w: 7},
+  {key: "name", label: "Account name", w: 18},
+  {key: "id", label: "Account ID", w: 13},
+  {key: "usageType", label: "Type", w: 6},
+  {key: "accountType", label: "Account type", w: 6, off: true},
+  {key: "state", label: "State", w: 6},
+  {key: "skus", label: "SKUs", w: 16},
+  {key: "addons", label: "Add-ons", w: 18},
+];
+const afCols = () => AF_BASE_COLS.concat((afOpts ? afOpts.settings : []).map(s => ({key: "s:" + s.group, label: s.label, w: 9})));
+const afLabel = c => ((_allProfiles || []).find(p => p.id === c) || {}).name || c;
+const $af = id => document.getElementById(id);
+
+async function afInit() {
+  if (afInited) return;
+  afInited = true;
+  try {
+    afState.cols = JSON.parse(localStorage.getItem("s1amAfCols") || "null");
+    afState.widths = JSON.parse(localStorage.getItem("s1amAfWidths") || "{}") || {};
+  } catch (e) {}
+  $af("af-run").onclick = afRun;
+  $af("af-clear").onclick = afClearFilters;
+  ["af-skus-mode", "af-addons-mode"].forEach(id => $af(id).onchange = afFormChanged);
+  $af("af-pp").onchange = e => { afState.pp = parseInt(e.target.value, 10) || 50; afState.page = 1; afRender(); };
+  $af("af-export").onclick = () => afExportCsv(afVisible());
+  $af("af-export-xlsx").onclick = () => afExportXlsx(afVisible());
+  $af("af-views").querySelectorAll(".result-tab").forEach(b => b.onclick = () => { afState.view = b.dataset.view; afRender(); });
+  $af("af-cols-btn").onclick = e => { e.stopPropagation(); const el = $af("af-cols"), open = el.classList.contains("open"); afCloseMenus(); if (!open) el.classList.add("open"); };
+  $af("af-cols-menu").onclick = e => e.stopPropagation();
+  document.addEventListener("click", afCloseMenus);
+  await afLoadOptions();
+}
+function afCloseMenus() { document.querySelectorAll("#af-page .us-dd.open").forEach(x => x.classList.remove("open")); document.querySelectorAll(".af-colmenu").forEach(m => m.remove()); }
+
+// Filter choices come from licenses.py on the server, plus values seen on the consoles (refreshed after each run).
+async function afLoadOptions() {
+  let o;
+  try { o = await fetch("/api/accounts-filter/options").then(r => r.json()); }
+  catch (e) { $af("af-err").textContent = "Could not load the filter choices: " + e.message; return; }
+  const first = !afOpts;
+  afOpts = o;
+  if (!Array.isArray(afState.cols) || !afState.cols.length) afState.cols = afCols().filter(c => !c.off).map(c => c.key);
+  const notSet = {value: o.notSet, label: "Not set"};
+  const consoles = o.consoles.map(c => ({value: c, label: afLabel(c)}));
+  const skus = o.skus.map(s => ({value: s.name, label: s.displayName}));
+  const addons = o.addons.map(a => ({value: a.name, label: a.displayName})).sort((a, b) => a.label.localeCompare(b.label));
+  if (first) {
+    msInit("af-consoles", {options: consoles, placeholder: "Choose consoles", noun: "Consoles", allLabel: "All consoles", onChange: afFormChanged});
+    const box = $af("af-settings");
+    box.innerHTML = o.settings.map(s => `<select id="af-s-${s.group}"><option value="">${escHtml(s.label)}</option></select>`).join("");
+    o.settings.forEach(s => msInit("af-s-" + s.group, {options: s.values.map(v => ({value: v, label: v})).concat([notSet]), placeholder: s.label, noun: s.label, onChange: afFormChanged}));
+    msInit("af-skus", {options: skus, placeholder: "Any SKU", noun: "SKU", onChange: afFormChanged});
+    msInit("af-addons", {options: addons, placeholder: "Any add-on", noun: "Add-ons", onChange: afFormChanged});
+    msInit("af-without", {options: addons, placeholder: "Does NOT have add-on", noun: "Without", onChange: afFormChanged});
+    const active = document.getElementById("profile-select").value;   // start with the active console
+    if (active && o.consoles.includes(active)) msSetValue("af-consoles", [active], true);
+  }
+  {   // msInit reads its options from the <select> it replaces, so they are set here, now and after each run
+    msSetOptions("af-consoles", consoles);
+    o.settings.forEach(s => msSetOptions("af-s-" + s.group, s.values.map(v => ({value: v, label: v})).concat([notSet])));
+    msSetOptions("af-skus", skus); msSetOptions("af-addons", addons); msSetOptions("af-without", addons);
+  }
+  afFormChanged();
+}
+
+function afFilters() {
+  const settings = {};
+  for (const s of afOpts.settings) { const v = msValue("af-s-" + s.group); if (v.length) settings[s.group] = v; }
+  return {settings, skus: msValue("af-skus"), skus_mode: $af("af-skus-mode").value,
+          addons: msValue("af-addons"), addons_mode: $af("af-addons-mode").value, without_addons: msValue("af-without")};
+}
+const afActiveCount = f => Object.keys(f.settings).length + (f.skus.length ? 1 : 0) + (f.addons.length ? 1 : 0) + (f.without_addons.length ? 1 : 0);
+function afFormChanged() {
+  if (!afOpts) return;
+  const f = afFilters(), n = afActiveCount(f), consoles = msValue("af-consoles");
+  $af("af-factive").textContent = n ? `${n} filter${n === 1 ? "" : "s"} active` : "No filters: every account on the chosen consoles";
+  $af("af-clear").style.display = n ? "" : "none";
+  const clash = f.addons.filter(a => f.without_addons.includes(a));
+  $af("af-err").textContent = clash.length ? "An add-on can't be both required and excluded." : "";
+  const run = $af("af-run");
+  run.disabled = afBusy || !consoles.length || clash.length > 0;
+  run.title = !consoles.length ? "Choose at least one console" : (clash.length ? "Remove the add-on from one of the two lists" : "");
+}
+function afClearFilters() {
+  afOpts.settings.forEach(s => msSetValue("af-s-" + s.group, [], true));
+  ["af-skus", "af-addons", "af-without"].forEach(id => msSetValue(id, [], true));
+  $af("af-skus-mode").value = "any"; $af("af-addons-mode").value = "any";
+  afFormChanged();
+}
+
+async function afRun() {
+  if (afBusy || !afOpts) return;
+  const consoles = msValue("af-consoles");
+  if (!consoles.length) { $af("af-err").textContent = "Choose at least one console."; return; }
+  const filters = afFilters();
+  afBusy = true; afFormChanged();
+  $af("af-run").textContent = "Searching…"; $af("af-err").textContent = "";
+  Object.assign(afState, {rows: [], results: {}, order: afOpts.consoles.filter(c => consoles.includes(c)), only: "", page: 1,
+                          ran: {consoles, all: consoles.length === afOpts.consoles.length, filters, t0: Date.now(), done: false}});
+  $af("af-results").style.display = "";
+  afRender();
+  try {
+    const resp = await fetch("/api/accounts-filter/stream", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({profiles: afState.ran.all ? "__all__" : consoles, filters})});
+    if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || `HTTP ${resp.status}`); }
+    const reader = resp.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        let ev; try { ev = JSON.parse(line.slice(6)); } catch (e) { continue; }
+        if (ev.__total__ !== undefined) { afState.order = ev.consoles; continue; }
+        if (ev.__done__) { afState.ran.done = true; continue; }
+        afState.results[ev.console] = ev;
+        afState.rows.push(...(ev.rows || []));
+        afRender();
+      }
+    }
+  } catch (e) {
+    $af("af-err").textContent = "Search failed: " + e.message;
+  } finally {
+    afBusy = false; afState.ran.done = true; afState.ran.secs = ((Date.now() - afState.ran.t0) / 1000).toFixed(1);
+    $af("af-run").textContent = "Find accounts";
+    afFormChanged(); afRender();
+    afLoadOptions();   // add SKUs, add-ons and setting values seen on the consoles to the choices
+  }
+}
+
+function afCellText(r, key) {
+  if (key.startsWith("s:")) return r.settings[key.slice(2)] || "";
+  if (key === "skus" || key === "addons") return (r[key] || []).join(", ");
+  if (key === "console") return afLabel(r.console);
+  return r[key] == null ? "" : String(r[key]);
+}
+function afCellHtml(r, key) {
+  if (key === "skus" || key === "addons") {
+    const l = r[key] || [];
+    return l.length ? `<span class="af-n">${l.length}</span>${escHtml(l.join(", "))}` : '<span class="eap-muted">—</span>';
+  }
+  const t = afCellText(r, key);
+  return t ? escHtml(t) : (key.startsWith("s:") ? '<span class="eap-muted" title="Not set on this account">—</span>' : "");
+}
+function afVisible() {
+  const rows = afState.only ? afState.rows.filter(r => r.console === afState.only) : afState.rows.slice();
+  const {key, dir} = afState.sort, ord = c => afState.order.indexOf(c);
+  return rows.sort((a, b) => {
+    let c = key === "console" ? ord(a.console) - ord(b.console) : 0;
+    if (!c && key !== "console") {
+      const x = afCellText(a, key), y = afCellText(b, key);
+      if (!x && y) return 1; if (x && !y) return -1;
+      c = x.localeCompare(y, undefined, {sensitivity: "base", numeric: true});
+    }
+    return c * dir || ord(a.console) - ord(b.console) || a.name.localeCompare(b.name, undefined, {sensitivity: "base"});
+  });
+}
+
+function afRender() {
+  if (!afState.ran) return;
+  afRenderChips();
+  const res = Object.values(afState.results), errs = res.filter(r => r.error).length;
+  const doneN = res.length, total = afState.rows.length, nCons = afState.order.length;
+  const rows = afVisible();
+  $af("af-count").textContent = `${total.toLocaleString()} account${total === 1 ? "" : "s"} on ${doneN} of ${nCons} console${nCons === 1 ? "" : "s"}`
+    + (errs ? ` · ${errs} failed` : "") + (afState.only ? ` · showing ${afLabel(afState.only)} (${rows.length.toLocaleString()})` : "")
+    + (afState.ran.done && afState.ran.secs ? ` · ${afState.ran.secs}s` : " · searching…");
+  $af("af-views").querySelectorAll(".result-tab").forEach(b => b.classList.toggle("active", b.dataset.view === afState.view));
+  const table = afState.view === "table";
+  $af("af-wrap").style.display = table ? "" : "none";
+  $af("af-pager").style.display = table ? "" : "none";
+  $af("af-json").style.display = table ? "none" : "";
+  ["af-pp", "af-cols"].forEach(id => ($af(id).closest("label") || $af(id)).style.display = table ? "" : "none");
+  if (!table) return afRenderJson(rows);
+  const pages = Math.max(1, Math.ceil(rows.length / afState.pp));
+  afState.page = Math.min(Math.max(1, afState.page), pages);
+  const start = (afState.page - 1) * afState.pp, pageRows = rows.slice(start, start + afState.pp);
+  const cols = afCols().filter(c => afState.cols.includes(c.key));
+  afRenderHead(cols);
+  afRenderColsMenu();
+  $af("af-rows").innerHTML = pageRows.length
+    ? pageRows.map(r => `<tr>${cols.map(c => `<td title="${escHtml(afCellText(r, c.key))}">${afCellHtml(r, c.key)}</td>`).join("")}</tr>`).join("")
+    : `<tr><td colspan="${cols.length}" class="acct-empty">${afState.ran.done
+        ? (afActiveCount(afState.ran.filters) ? `No account matches these filters. <a class="acct-clear" id="af-clear2">Clear filters</a>` : "These consoles have no accounts.")
+        : "Waiting for the first console…"}</td></tr>`;
+  const c2 = $af("af-clear2"); if (c2) c2.onclick = afClearFilters;
+  const pager = $af("af-pager");
+  pager.innerHTML = acctPager(afState.page, pages);
+  pager.querySelectorAll(".acct-pg").forEach(b => b.onclick = () => { afState.page = parseInt(b.dataset.p, 10); afRender(); $af("af-wrap").scrollTop = 0; });
+}
+function afRenderChips() {
+  $af("af-chips").innerHTML = afState.order.map(c => {
+    const r = afState.results[c];
+    if (!r) return `<span class="af-chip wait" title="Still reading accounts">${escHtml(afLabel(c))}</span>`;
+    if (r.error) return `<span class="af-chip err" title="${escHtml(r.error)}">${escHtml(afLabel(c))} · failed</span>`;
+    const tip = `${r.count.toLocaleString()} of ${r.fetched.toLocaleString()} accounts read match · ${r.seconds}s${r.cached ? " (from the last 2 minutes)" : ""}. Click to show only this console.`;
+    return `<span class="af-chip ${afState.only === c ? "on" : ""} ${r.count ? "" : "zero"}" data-c="${escHtml(c)}" title="${escHtml(tip)}">${escHtml(afLabel(c))} <b>${r.count.toLocaleString()}</b></span>`;
+  }).join("");
+  $af("af-chips").querySelectorAll(".af-chip[data-c]").forEach(el => el.onclick = () => { afState.only = afState.only === el.dataset.c ? "" : el.dataset.c; afState.page = 1; afRender(); });
+}
+function afRenderHead(cols) {
+  const fixed = cols.reduce((a, c) => a + (afState.widths[c.key] ? 0 : c.w), 0) || 1;
+  $af("af-head").innerHTML = `<tr>${cols.map(c => `<th data-key="${c.key}" title="${escHtml(c.label)}" style="width:${afState.widths[c.key] ? afState.widths[c.key] + "px" : (100 * c.w / fixed).toFixed(2) + "%"}">`
+    + `<span class="acct-th-label" data-sort="1">${escHtml(c.label)}${afState.sort.key === c.key ? `<span class="arrow">${afState.sort.dir > 0 ? "▲" : "▼"}</span>` : ""}</span>`
+    + `<button class="acct-th-menu" title="Column options">⋮</button><span class="acct-resize"></span></th>`).join("")}</tr>`;
+  const head = $af("af-head");
+  head.querySelectorAll(".acct-th-label").forEach(el => el.onclick = () => { const k = el.closest("th").dataset.key; afState.sort = afState.sort.key === k ? {key: k, dir: -afState.sort.dir} : {key: k, dir: 1}; afRender(); });
+  head.querySelectorAll(".acct-th-menu").forEach(b => b.onclick = e => { e.stopPropagation(); afColMenu(b.closest("th").dataset.key, b.getBoundingClientRect()); });
+  head.querySelectorAll(".acct-resize").forEach(h => h.onmousedown = e => {
+    e.preventDefault(); e.stopPropagation();
+    const th = h.closest("th"), key = th.dataset.key, startX = e.clientX, startW = th.getBoundingClientRect().width;
+    th.classList.add("resizing");
+    const move = ev => { const w = Math.max(60, Math.round(startW + ev.clientX - startX)); th.style.width = w + "px"; afState.widths[key] = w; };
+    const up = () => { th.classList.remove("resizing"); document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); afSave(); };
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  });
+}
+function afColMenu(key, rect) {
+  afCloseMenus();
+  const m = document.createElement("div");
+  m.className = "acct-colmenu af-colmenu";
+  m.innerHTML = `<button data-act="asc">Sort ascending</button><button data-act="desc">Sort descending</button>` + (key === "name" ? "" : `<button data-act="hide">Hide column</button>`);
+  m.style.left = Math.min(rect.left, window.innerWidth - 170) + "px"; m.style.top = (rect.bottom + 4) + "px";
+  m.onclick = e => e.stopPropagation();
+  m.querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (b.dataset.act === "hide") { afState.cols = afState.cols.filter(k => k !== key); afSave(); }
+    else afState.sort = {key, dir: b.dataset.act === "asc" ? 1 : -1};
+    afCloseMenus(); afRender();
+  });
+  document.body.appendChild(m);
+}
+function afRenderColsMenu() {
+  const menu = $af("af-cols-menu"), all = afCols();
+  menu.innerHTML = `<div class="acct-ck-title">Columns</div>` + all.map(c => `<label><input type="checkbox" data-key="${c.key}" ${afState.cols.includes(c.key) ? "checked" : ""} ${c.key === "name" ? "disabled" : ""}> ${escHtml(c.label)}</label>`).join("");
+  menu.querySelectorAll("input").forEach(cb => cb.onchange = () => {
+    const k = cb.dataset.key;
+    afState.cols = cb.checked ? all.map(c => c.key).filter(x => x === k || afState.cols.includes(x)) : afState.cols.filter(x => x !== k);
+    afSave(); afRender();
+  });
+}
+function afSave() { try { localStorage.setItem("s1amAfCols", JSON.stringify(afState.cols)); localStorage.setItem("s1amAfWidths", JSON.stringify(afState.widths)); } catch (e) {} }
+
+// The same command on the CLI, for the Raw view.
+function afCliLine(ran) {
+  const q = v => /^[A-Za-z0-9_.,-]+$/.test(v) ? v : `"${v.replace(/"/g, '\\"')}"`;
+  const f = ran.filters, opt = {remote_shell_availability: "--remote-shell", marketplace_access_status: "--marketplace-access",
+    account_level_ranger: "--consolidation", dv_retention: "--dv-retention", malicious_data_retention: "--malicious-retention"};
+  const parts = ["s1am accounts-filter", "--consoles " + (ran.all ? "all" : q(ran.consoles.join(",")))];
+  for (const [g, vals] of Object.entries(f.settings)) parts.push(`${opt[g]} ${q(vals.map(v => v === afOpts.notSet ? "Not set" : v).join(","))}`);
+  if (f.skus.length) parts.push("--skus " + q(f.skus.join(",")) + (f.skus_mode === "all" ? " --skus-mode all" : ""));
+  if (f.addons.length) parts.push("--addons " + q(f.addons.join(",")) + (f.addons_mode === "all" ? " --addons-mode all" : ""));
+  if (f.without_addons.length) parts.push("--without-addons " + q(f.without_addons.join(",")));
+  return parts.join(" ");
+}
+function afPayload(rows) {
+  const consoles = afState.order.map(c => { const r = afState.results[c]; return r ? {console: c, count: r.count, fetched: r.fetched, seconds: r.seconds, error: r.error} : {console: c, pending: true}; });
+  return {filters: afState.ran.filters, consoles, total: afState.rows.length, rows: rows.map(({skuKeys, addonKeys, ...r}) => r)};
+}
+function afRenderJson(rows) {
+  const text = JSON.stringify(afPayload(rows), null, 2), el = $af("af-json");
+  if (afState.view === "raw") el.textContent = "# " + afCliLine(afState.ran) + "\n" + text;
+  else if (text.length < 1500000) el.innerHTML = syntaxHighlight(text);
+  else el.textContent = text;   // highlighting megabytes of JSON would freeze the page
+}
+
+function afExportRows(rows) {
+  const cols = afCols().filter(c => afState.cols.includes(c.key) || c.key === "id");
+  return {cols, data: rows.map(r => cols.map(c => afCellText(r, c.key)))};
+}
+function afFileName(ext) {
+  const cons = afState.only ? afState.only : (afState.ran.all ? "all-consoles" : afState.order.join("-"));
+  return `account-settings-filter-${cons}-${new Date().toISOString().slice(0, 10)}.${ext}`;
+}
+function afExportCsv(rows) {
+  const {cols, data} = afExportRows(rows);
+  const esc = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const lines = [cols.map(c => esc(c.label)).join(",")].concat(data.map(r => r.map(esc).join(",")));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = afFileName("csv"); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function afExportXlsx(rows) {
+  const {cols, data} = afExportRows(rows), btn = $af("af-export-xlsx");
+  btn.disabled = true;
+  try {
+    const resp = await fetch("/api/accounts-filter/export.xlsx", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({columns: cols.map(c => c.label), rows: data, summary: afPayload([]).consoles, cli: afCliLine(afState.ran)})});
+    if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || `HTTP ${resp.status}`); }
+    const blob = await resp.blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = afFileName("xlsx"); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (e) {
+    $af("af-err").textContent = "Excel export failed: " + e.message;
+  } finally { btn.disabled = false; }
+}
+
 const ACCT_COLS = [
   {key: "name", label: "Account Name", w: 300},
   {key: "skus", label: "SKUs", w: 300, nosort: true},

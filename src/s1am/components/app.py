@@ -148,6 +148,20 @@ COMMANDS = [
         "build_args": lambda f: [],
     },
     {
+        "id": "accounts-filter",
+        "category": "Accounts",
+        "icon": "🔎",
+        "label": "Account Settings Filter",
+        "description": (
+            "Find every account on one, several or all consoles by account settings (Remote Shell, Marketplace Access, "
+            "consolidation level, retention), SKUs and add-ons. Read-only."
+        ),
+        "requires": "none",
+        "type": "accounts-filter",
+        "fields": [],
+        "build_args": lambda f: [],
+    },
+    {
         "id": "list-accounts",
         "category": "Accounts",
         "icon": "🏢",
@@ -827,39 +841,8 @@ _BROWSE_PAGE_SIZE = 50
 _ACCT_CACHE = {}          # console code → {"at": epoch seconds, "rows": [...]}
 _ACCT_TTL = 120           # the page filters client-side; re-pulling 1,700 accounts on every keystroke would be silly
 _ACCT_PAGE = 1000
-# The console shows settings in a different order per account; we always use this one, then the rest alphabetically.
-_SETTING_ORDER = ["Deep Visibility Data Retention", "Malicious Data Retention", "Network Discovery Consolidation Level",
-                  "Marketplace Access", "Remote Shell"]
-
-
-def _account_row(a):
-    """One account as the table needs it: SKUs with quantities, total surfaces (-1 = unlimited), module names,
-    settings as ordered label/value pairs, and expiration None when the account never expires."""
-    lic = a.get("licenses") or {}
-    skus, total, unlimited = [], 0, False
-    for b in lic.get("bundles") or []:
-        n = b.get("totalSurfaces")
-        if n is None:
-            n = sum(int(sf.get("count") or 0) for sf in b.get("surfaces") or [])
-        if n is not None and n < 0:
-            unlimited = True
-            n = None
-        else:
-            total += n or 0
-        skus.append({"name": b.get("displayName") or b.get("name") or "", "qty": n})
-    settings = [{"label": st.get("settingGroupDisplayName") or st.get("settingGroup") or "", "value": st.get("displayName") or st.get("setting") or ""}
-                for st in lic.get("settings") or []]
-    settings.sort(key=lambda st: (_SETTING_ORDER.index(st["label"]) if st["label"] in _SETTING_ORDER else len(_SETTING_ORDER), st["label"]))
-    return {
-        "id": a.get("id"), "name": a.get("name") or "", "state": a.get("state") or "", "accountType": a.get("accountType") or "",
-        "usageType": a.get("usageType") or "", "billingMode": a.get("billingMode") or "", "activeAgents": a.get("activeAgents") or 0,
-        "numberOfSites": a.get("numberOfSites"), "createdAt": a.get("createdAt"),
-        "expiration": None if a.get("unlimitedExpiration") else a.get("expiration"),
-        "salesforceId": a.get("salesforceId") or "", "externalId": a.get("externalId") or "",
-        "skus": skus, "totalSurfaces": -1 if unlimited else total,
-        "modules": [m.get("displayName") or m.get("name") or "" for m in lic.get("modules") or []],
-        "settings": settings,
-    }
+# One account as the table needs it; shared with the Account Settings Filter.
+from s1am.accounts.service import account_row as _account_row  # noqa: E402
 
 
 def _fetch_all_accounts(client):
@@ -906,6 +889,88 @@ def api_accounts_table():
         url = ""
     return jsonify({"console": console, "console_url": url, "label": _load_labels().get(console) or console, "rows": rows, "total": len(rows),
                     "fetched_at": datetime.datetime.fromtimestamp(at).strftime("%Y-%m-%d %H:%M:%S"), "cached": cached})
+
+
+# ── Account Settings Filter (read-only, many consoles) ──────────────────────
+_AF_CACHE = {}            # (console, sku/module params) → (epoch, rows); see accounts.service.CACHE_TTL
+_AF_CONSOLE_WAIT = 300    # seconds one console may take before the stream reports it as timed out
+
+
+@app.route("/api/accounts-filter/options")
+def api_accounts_filter_options():
+    """Filter choices: the licenses.py catalog plus SKUs, add-ons and setting values seen in recent downloads."""
+    from s1am.accounts import service as af
+    seen = [r for _, rows in list(_AF_CACHE.values()) for r in rows]
+    from s1am.api.config import Config
+    return jsonify({**af.options(seen), "consoles": af.order_consoles(Config.list_consoles())})
+
+
+@app.route("/api/accounts-filter/stream", methods=["POST"])
+def api_accounts_filter_stream():
+    """Accounts matching the filters on each chosen console, streamed as each console finishes (SSE).
+
+    Body: {"profiles": ["USEA1", …] | "__all__", "filters": {settings, skus, skus_mode, addons, addons_mode,
+    without_addons}}. Events: {"__total__": n, "consoles": [...]}, then one {console, label, count, fetched, seconds,
+    cached, error, rows} per console, then {"__done__": true, "total": n}. Only GET /accounts is ever called."""
+    from s1am.accounts import service as af
+    data = request.get_json(silent=True) or {}
+    profiles = [p for p in _resolve_profiles(data.get("profiles", [])) if p]
+    if not profiles:
+        return jsonify({"success": False, "error": "No consoles selected."}), 400
+    filters, errors = af.normalize_filters(data.get("filters"))
+    if errors:
+        return jsonify({"success": False, "error": "; ".join(errors)}), 400
+    profiles = af.order_consoles(profiles)
+    labels = _load_labels()
+    result_q = queue.Queue()
+
+    def work():
+        try:
+            af.run(profiles, filters, _build_client_for_console, on_result=result_q.put, cache=_AF_CACHE)
+        except Exception as exc:   # run() itself never raises per console; this is a last resort
+            _log.error("[accounts-filter] run failed: %s", exc)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def generate():
+        yield f"data: {json.dumps({'__total__': len(profiles), 'consoles': profiles})}\n\n"
+        total, pending = 0, set(profiles)
+        while pending:
+            try:
+                res = result_q.get(timeout=_AF_CONSOLE_WAIT)
+            except queue.Empty:
+                for c in sorted(pending):
+                    yield f"data: {json.dumps({'console': c, 'label': labels.get(c, c), 'count': 0, 'fetched': 0, 'rows': [], 'seconds': _AF_CONSOLE_WAIT, 'cached': False, 'error': 'Timed out'})}\n\n"
+                break
+            pending.discard(res["console"])
+            total += res["count"]
+            _log.info("[accounts-filter] console=%s matched=%s fetched=%s %.1fs%s", res["console"], res["count"],
+                      res["fetched"], res["seconds"], f" error={res['error']}" if res["error"] else "")
+            yield f"data: {json.dumps({**res, 'label': labels.get(res['console'], res['console'])})}\n\n"
+        yield f"data: {json.dumps({'__done__': True, 'total': total})}\n\n"
+
+    return Response(stream_with_context(generate()), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.route("/api/accounts-filter/export.xlsx", methods=["POST"])
+def api_accounts_filter_export():
+    """The Account Settings Filter rows the page shows, as .xlsx. Body: {columns: [labels], rows: [[cells]],
+    summary: [{console, count, fetched, seconds, error}], cli: "s1am accounts-filter …"}. Nothing is fetched here."""
+    from s1am.accounts import service as af
+    data = request.get_json(silent=True) or {}
+    columns, rows = data.get("columns") or [], data.get("rows") or []
+    if not isinstance(columns, list) or not isinstance(rows, list) or not columns:
+        return jsonify({"success": False, "error": "Nothing to export."}), 400
+    if len(rows) > 200000:
+        return jsonify({"success": False, "error": "Too many rows for one workbook (max 200,000)."}), 400
+    try:
+        blob = af.to_xlsx(columns, [r if isinstance(r, list) else [] for r in rows], data.get("summary") or [], str(data.get("cli") or ""))
+    except ImportError:
+        return jsonify({"success": False, "error": "openpyxl is required for Excel export."}), 500
+    name = f"account-settings-filter-{datetime.date.today().isoformat()}.xlsx"
+    return Response(blob, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename={name}"})
 
 
 @app.route("/api/accounts-browse", methods=["POST"])
