@@ -374,6 +374,8 @@
       position: sticky; top: 0; z-index: 1;
     }
     .rtable th.col-num { color: var(--text-muted); font-weight: 400; width: 36px; text-align: right; }
+    table.rtable.rtable-wrap td { white-space: normal; max-width: 520px; min-width: 60px; height: auto; padding-top: 8px; padding-bottom: 8px; line-height: 1.45; vertical-align: top; overflow: visible; }
+    table.rtable.rtable-wrap td.col-num { min-width: 0; }
     .rtable td { padding: 0 4px 0 8px; height: 44px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
     /* Column resizing for every table (see colResize in the script). The Accounts table has its own. */
     th > .col-rs { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 3; touch-action: none; }
@@ -2680,6 +2682,9 @@ async function _populateConsolePicker(fieldId) {
   }
 }
 
+// Console SKUs & Modules: long comma lists, shown whole (wrapped) with the error next to the console
+const CONSOLE_MODULES_VIEW = {order: ["console", "accounts", "error", "bundles", "modules", "settings"], wrap: true};
+
 // ── Console Streaming (generic — used by console-modules and agent-versions) ─
 async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, shape) {
   const card      = document.getElementById("results-card");
@@ -2706,11 +2711,15 @@ async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, s
   // totals footer for commands flagged `totals` in the registry.
   const view = () => {
     if (shape) return shape(rows);
+    // Console SKUs & Modules: the error column only when a console failed
+    if (activeCmd && activeCmd.id === "list-console-modules" && !rows.some(r => r && r.error))
+      return rows.map(({error, ...r}) => r);
     return activeCmd && activeCmd.totals ? _appendTotals(rows, "console") : rows;
   };
+  const tv = activeCmd && activeCmd.id === "list-console-modules" ? CONSOLE_MODULES_VIEW : null;
   const rebuildTable = () => {
     content.innerHTML = rows.length
-      ? renderTable(view())
+      ? renderTable(view(), tv && tv.order, {wrap: tv && tv.wrap})
       : `<div style="padding:14px;color:var(--text-muted);font-size:12px">Waiting for first result…</div>`;
   };
 
@@ -2759,6 +2768,7 @@ async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, s
           statusEl.innerHTML = `<span class="badge-ok">✓ Success</span>`;
           // Hand off to the normal tab/switch infrastructure
           lastResult = { success: true, data: view(), preferred_view: "table" };
+          if (tv) Object.assign(lastResult, {columnOrder: tv.order, wrapCells: tv.wrap});
           renderTabs(["table", "json"]);
           switchTab("table", lastResult);
           continue;
@@ -3010,7 +3020,7 @@ function switchTab(tab, result) {
       content.textContent = "(no rows)";
       return;
     }
-    content.innerHTML = renderTable(rows, result.columnOrder);
+    content.innerHTML = renderTable(rows, result.columnOrder, {wrap: result.wrapCells});
     return;
   }
 }
@@ -3026,21 +3036,21 @@ function extractRows(data) {
   return null;
 }
 
-function renderTable(allRows, order) {
+function renderTable(allRows, order, opts = {}) {
   if (!allRows || allRows.length === 0) return "<div style='padding:12px;color:var(--text-muted)'>(no rows returned)</div>";
   // Rows flagged __total render as a bold footer (sums across the body rows).
   const rows = allRows.filter(r => !(r && r.__total));
   const foot = allRows.filter(r => r && r.__total);
   let keys = Array.from(new Set(allRows.flatMap(r => Object.keys(r || {})))).filter(k => k !== "__total");
   if (order && order.length) keys = [...order.filter(k => keys.includes(k)), ...keys.filter(k => !order.includes(k))];
-  const MAX_CELL = 80;
+  const MAX_CELL = opts.wrap ? Infinity : 80;   // wrap: cells show their whole text over several lines
 
   const colCount = keys.length;
   const hint = colCount > 8
     ? `<div class="table-hint"><span><b>${rows.length}</b> row${rows.length !== 1 ? "s" : ""} · <b>${colCount}</b> columns — scroll horizontally to see all</span><span>Tip: use <b>Columns</b> field to narrow to e.g. <b>id,name,state</b></span></div>`
     : `<div class="table-hint"><span><b>${rows.length}</b> row${rows.length !== 1 ? "s" : ""}</span></div>`;
 
-  let html = hint + '<div style="overflow-x:auto"><table class="rtable"><thead><tr>';
+  let html = hint + `<div style="overflow-x:auto"><table class="rtable${opts.wrap ? " rtable-wrap" : ""}"><thead><tr>`;
   html += '<th class="col-num">#</th>';
   for (const k of keys) html += `<th>${escHtml(k)}</th>`;
   html += "</tr></thead><tbody>";

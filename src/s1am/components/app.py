@@ -1820,8 +1820,8 @@ def _resolve_profiles(profiles_req):
 
 
 def _process_one_console(profile, labels):
-    """Query one console (single API call) and return its result row. Never raises."""
-    from s1am.cli import _aggregate_licenses
+    """Query one console (every account) and return its result row. Never raises."""
+    from s1am.cli import console_modules_row
     from s1am.api.client import SentinelOneClient
 
     display = labels.get(profile, profile) if profile else "default"
@@ -1837,26 +1837,12 @@ def _process_one_console(profile, labels):
             verify=cfg.verify_ssl,
             auth_prefix=cfg.auth_prefix,
         )
-        # Single call — console-level bundles/modules are consistent across accounts
-        resp = client.request("GET", "accounts", params={"limit": 100})
-        accounts = resp.get("data") or [] if isinstance(resp, dict) else []
-        total_accounts = (resp.get("pagination") or {}).get("totalItems", len(accounts)) if isinstance(resp, dict) else len(accounts)
-        bundles, modules, settings = _aggregate_licenses(accounts)
-        return {
-            "console": display,
-            "accounts": total_accounts,
-            "bundles": bundles,
-            "modules": modules,
-            "settings": settings,
-        }
     except Exception as exc:
-        return {
-            "console": display,
-            "accounts": None,
-            "bundles": f"ERROR: {exc}",
-            "modules": "—",
-            "settings": "—",
-        }
+        client = exc
+    # Bundles and modules differ from account to account, so every account is read, not a sample.
+    row = console_modules_row(client, display)
+    _log.info("[console-modules] console=%s accounts=%s error=%s", display, row["accounts"], row["error"] or "-")
+    return row
 
 
 @app.route("/api/console-modules", methods=["POST"])
@@ -1903,8 +1889,8 @@ def console_modules_stream():
             try:
                 row = result_q.get(timeout=180)
             except queue.Empty:
-                row = {"console": "?", "accounts": None,
-                       "bundles": "TIMEOUT", "modules": "—", "settings": "—"}
+                row = {"console": "?", "accounts": None, "bundles": "—", "modules": "—", "settings": "—",
+                       "error": "No answer within 180 s"}
             yield f"data: {json.dumps(row)}\n\n"
         yield 'data: {"__done__": true}\n\n'
 

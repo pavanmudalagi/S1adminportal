@@ -11,6 +11,18 @@ from .exceptions import SentinelOneError
 # waiting longer than RETRY_429_MAX_WAIT seconds at a time. Every other status fails at once, as before.
 RETRY_429_TRIES = 3
 RETRY_429_MAX_WAIT = 30
+# A GET that times out or loses its connection is tried again the same way (reads only: a write is never resent,
+# because the console may have applied it before the answer was lost).
+RETRY_NETWORK_TRIES = 3
+
+
+def _network_error(exc, timeout):
+    """A short message for a failed connection, without the URL or the library's internals."""
+    if isinstance(exc, requests.Timeout):
+        return f"The console did not answer within {timeout:g} s"
+    if isinstance(exc, requests.ConnectionError):
+        return "Could not connect to the console"
+    return str(exc)
 
 
 def _retry_after(response, attempt):
@@ -57,7 +69,10 @@ class SentinelOneClient:
     def request(self, method, path, params=None, payload=None):
         url = self._build_url(path)
         has_json = payload is not None
-        for attempt in range(1, RETRY_429_TRIES + 1):
+        is_read = method.upper() == "GET"
+        tries = max(RETRY_429_TRIES, RETRY_NETWORK_TRIES if is_read else 1)
+        net_fails = 0
+        for attempt in range(1, tries + 1):
             try:
                 response = requests.request(
                     method=method,
@@ -68,9 +83,16 @@ class SentinelOneClient:
                     timeout=self.timeout,
                     verify=self.verify,
                 )
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                net_fails += 1
+                if not is_read or net_fails >= RETRY_NETWORK_TRIES or attempt == tries:
+                    tried = f" (tried {net_fails} times)" if net_fails > 1 else ""
+                    raise SentinelOneError(_network_error(exc, self.timeout) + tried) from exc
+                time.sleep(min(RETRY_429_MAX_WAIT, 2 ** attempt))
+                continue
             except requests.RequestException as exc:
                 raise SentinelOneError(str(exc)) from exc
-            if response.status_code != 429 or attempt == RETRY_429_TRIES:
+            if response.status_code != 429 or attempt >= RETRY_429_TRIES:
                 break
             time.sleep(_retry_after(response, attempt))
 

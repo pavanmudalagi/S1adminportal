@@ -867,6 +867,23 @@ def _aggregate_licenses(accounts):
     )
 
 
+def console_modules_row(client, label):
+    """One console's row for Console SKUs & Modules: every account read (pages of 1000), then the union of their
+    bundles, modules and settings. client may be an exception (the console could not be set up). Never raises."""
+    try:
+        if isinstance(client, Exception):
+            raise client
+        pages = client.paginate("accounts", params={"limit": 1000})
+        accounts = [item for page in pages for item in (page.get("data") or [])]
+        bundles, modules, settings = _aggregate_licenses(accounts)
+        return {"console": label, "accounts": len(accounts), "bundles": bundles,
+                "modules": modules, "settings": settings, "error": ""}
+    except Exception as exc:
+        msg = str(exc).split(" for GET ")[0]   # no URL in the table
+        return {"console": label, "accounts": None, "bundles": "—", "modules": "—", "settings": "—",
+                "error": msg or exc.__class__.__name__}
+
+
 def cmd_list_console_modules(args):
     from .api.config import Config
 
@@ -877,29 +894,20 @@ def cmd_list_console_modules(args):
     else:
         profiles = [args.profile]
 
-    results = []
+    # Clients are made here, one after another, so a missing token never prompts from a worker thread.
+    clients = {}
     for profile in profiles:
-        label = profile or "default"
         try:
-            client = build_client(profile=profile)
-            pages = client.paginate("accounts", params={"limit": 100})
-            accounts = [item for page in pages for item in (page.get("data") or [])]
-            bundles, modules, settings = _aggregate_licenses(accounts)
-            results.append({
-                "console": label,
-                "accounts": len(accounts),
-                "bundles": bundles,
-                "modules": modules,
-                "settings": settings,
-            })
-        except SentinelOneError as exc:
-            results.append({
-                "console": label,
-                "accounts": None,
-                "bundles": f"ERROR: {exc}",
-                "modules": "—",
-                "settings": "—",
-            })
+            clients[profile] = build_client(profile=profile)
+        except Exception as exc:
+            clients[profile] = exc
+
+    def one(profile):
+        return console_modules_row(clients[profile], profile or "default")
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(4, len(profiles)) or 1) as pool:
+        results = list(pool.map(one, profiles))   # results keep the order the consoles were given in
 
     _print_json(results)
 
