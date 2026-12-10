@@ -26,7 +26,6 @@ classifiers = [
 ]
 dependencies = [
     "requests>=2.31.0",
-    "urllib3<2",
     "flask>=3.0",
 ]
 

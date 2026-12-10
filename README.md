@@ -4,10 +4,12 @@ A small Python CLI and client wrapper to automate SentinelOne account management
 
 ## Setup
 
-1. Create a virtual environment and install dependencies:
+1. Create a virtual environment and install dependencies. Use Python 3.11 or newer built with OpenSSL
+   (on macOS: `brew install python@3.12`). The Command Line Tools Python 3.9 uses LibreSSL 2.8, which cannot
+   make TLS 1.3 connections, so Prompt Security calls fail with "Secure connection failed".
 
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .        # optional: puts `s1am` and `python -m s1am` on the venv from any directory

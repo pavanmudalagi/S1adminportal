@@ -133,6 +133,19 @@ def test_upstream_errors_pass_through_as_status_and_message_with_the_key_scrubbe
     assert e.value.status == 502
 
 
+def test_a_tls_failure_says_why_instead_of_could_not_reach():
+    err = requests.exceptions.SSLError("[SSL: TLSV1_ALERT_PROTOCOL_VERSION] tlsv1 alert protocol version")
+    c, _ = client(lambda call: err)
+    with pytest.raises(PromptError) as e:
+        ps.list_users(c, "t1")
+    assert e.value.status == 502 and "TLS 1.3" in e.value.message and "Python 3.11" in e.value.message
+    c, _ = client(lambda call: requests.exceptions.SSLError("certificate verify failed"))
+    with pytest.raises(PromptError) as e:
+        ps.list_users(c, "t1")
+    import ssl
+    assert "Secure connection" in e.value.message and ("TLS 1.3" in e.value.message) == ("LibreSSL" in ssl.OPENSSL_VERSION)
+
+
 def test_find_user_matches_the_exact_email_only():
     users = [{"id": "u1", "email": "ann.smith@x.com", "roles": ["Admin"]}, {"id": "u2", "email": "Ann@X.com", "roles": ["Viewer"]}]
     c, up = client(lambda call: Resp(200, {"users": users, "pagination": {"nextPage": None}}))

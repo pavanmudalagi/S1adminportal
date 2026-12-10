@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # Install dependencies
-python -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate   # 3.11+ with OpenSSL; the macOS CLT 3.9 (LibreSSL) cannot reach Prompt Security
 pip install -r requirements.txt
 
 # Run CLI

@@ -3,6 +3,7 @@
 400 and above raises PromptError(status, message) with the upstream message, the key scrubbed out of it."""
 import json
 import re
+import ssl
 
 import requests
 
@@ -79,6 +80,13 @@ class PromptClient:
                               data=json.dumps(body) if body is not None else None, timeout=self.timeout)
         except requests.Timeout:
             raise PromptError(504, "Prompt Security did not answer in time. Try again.")
+        except requests.exceptions.SSLError as exc:
+            if "PROTOCOL_VERSION" in str(exc).upper() or "LibreSSL" in ssl.OPENSSL_VERSION:
+                raise PromptError(502, f"Secure connection failed: the portal's Python uses {ssl.OPENSSL_VERSION}, which cannot "
+                                       "use TLS 1.3, and Prompt Security requires it. Run the portal with Python 3.11 or newer "
+                                       "(see README, Setup).")
+            raise PromptError(502, "Secure connection to Prompt Security failed (certificate or TLS error). Check the console "
+                                   "URL, and any proxy or TLS inspection on your network.")
         except requests.RequestException:
             raise PromptError(502, "Could not reach Prompt Security. Check the console URL and your network, then try again.")
         if resp.status_code >= 400:
