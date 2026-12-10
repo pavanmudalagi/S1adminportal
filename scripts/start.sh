@@ -21,7 +21,7 @@ fi
 export PYTHONPATH="$REPO_DIR/src${PYTHONPATH:+:$PYTHONPATH}"
 
 # ── Dependencies ────────────────────────────────────────────────────────────
-python3 -c "import flask" 2>/dev/null || {
+python3 -c "import flask, pptx" 2>/dev/null || {
   echo "Installing dependencies …"
   pip install -q -r requirements.txt
 }

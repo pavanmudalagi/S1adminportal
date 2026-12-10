@@ -238,6 +238,20 @@ COMMANDS = [
         "build_args": lambda f: [],
     },
     {
+        "id": "prompt-tenants",
+        "category": "Prompt Security",
+        "icon": "🛡️",
+        "label": "Prompt Tenants Management",
+        "description": (
+            "Prompt Security child tenants of an MSSP: their users (list, add, change role, remove, bulk across tenants) "
+            "and Employees policies. Calls go through the portal; the API key never reaches the browser."
+        ),
+        "requires": "none",
+        "type": "prompt-tenants",
+        "fields": [],
+        "build_args": lambda f: [],
+    },
+    {
         "id": "eap-tracker",
         "category": "Prompt EAP",
         "icon": "🧭",
@@ -1221,6 +1235,316 @@ def api_account_save():
         return jsonify({"success": True, "result": result})
     except Exception as exc:
         return _account_api_error(exc)
+
+
+# ─── Prompt Security tenants (proxy to the Prompt Security REST API) ───────────
+# Thin routes that map 1:1 to the upstream endpoints in docs/prompt-security-openapi.json. The browser names a
+# child tenant with ?tenant=<id>; the backend turns it into x-ps-target-tenant (never on the MSSP endpoints).
+# Upstream status codes pass through; errors are {status, message}. The key is never returned or logged.
+
+def _pt_keys():
+    from s1am.prompt.keys import KeyStore
+    return KeyStore()
+
+
+def _pt_client(label=None):
+    from s1am.prompt.client import PromptClient, PromptError
+    k = _pt_keys().get(label)
+    if not k:
+        raise PromptError(428, "No Prompt Security API key yet. Add one in the Settings tab.")
+    return k[0], PromptClient(k[2], k[1])
+
+
+def _pt_error(exc):
+    from s1am.prompt.client import PromptError
+    from s1am.prompt.keys import KeyError_
+    if isinstance(exc, PromptError):
+        return jsonify(exc.as_dict()), exc.status
+    if isinstance(exc, KeyError_):
+        return jsonify({"status": 400, "message": str(exc)}), 400
+    _log.exception("prompt route failed")
+    return jsonify({"status": 500, "message": "Something went wrong in the portal. Try again."}), 500
+
+
+def _pt_actor():
+    try:
+        from s1am.eap import service as eap_service
+        return eap_service.actor()
+    except Exception:
+        import getpass
+        return getpass.getuser()
+
+
+def _pt_audit(label, tenant, tenant_name, action, target, status, result, payload=None):
+    """One audit row per write attempt (success or failure). Never fails the request."""
+    try:
+        from s1am.prompt.audit import AuditLog
+        AuditLog().record(_pt_actor(), label, tenant, tenant_name, action, target, status, result, payload)
+    except Exception:
+        _log.exception("prompt audit write failed")
+    _log.info("[prompt] %s %s tenant=%s status=%s result=%s", action, target, tenant or "(own)", status, result)
+
+
+def _pt_tenant():
+    from s1am.prompt.client import check_tenant
+    return check_tenant(request.args.get("tenant")), (request.args.get("tenantName") or "")[:200]
+
+
+@app.route("/api/prompt/keys", methods=["GET"])
+def prompt_keys():
+    try:
+        return jsonify(_pt_keys().public())
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/keys", methods=["POST"])
+def prompt_keys_save():
+    """{label, key?, base_url?, old_label?}: add a key, or replace one's key, URL or label (key left blank = keep)."""
+    body = request.get_json() or {}
+    try:
+        out = _pt_keys().save(body.get("label"), key=body.get("key") or None, base_url=body.get("base_url"), old_label=body.get("old_label") or None)
+        _pt_audit(body.get("label"), "", "", "key.save", body.get("label") or "", 200, "saved" + (" (key replaced)" if body.get("key") else ""))
+        return jsonify(out)
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/keys/<label>", methods=["DELETE"])
+def prompt_keys_delete(label):
+    try:
+        out = _pt_keys().delete(label)
+        _pt_audit(label, "", "", "key.delete", label, 200, "deleted")
+        return jsonify(out)
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/keys/<label>/activate", methods=["POST"])
+def prompt_keys_activate(label):
+    try:
+        return jsonify(_pt_keys().activate(label))
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/keys/<label>/test", methods=["POST"])
+def prompt_keys_test(label):
+    """GET child-tenants?pageSize=1 with this key: OK or the error, and whether it looks like an MSSP key."""
+    from s1am.prompt import service as ps
+    from s1am.prompt.client import PromptError
+    try:
+        _, c = _pt_client(label)
+        status, data = ps.list_tenants(c, 1, 1)
+        total = (data.get("pagination") or {}).get("totalCount", len(data.get("tenants") or []))
+        kind = "mssp" if total else "tenant"
+        msg = (f"Connected. This is an MSSP key: it manages {total} customer tenant{'s' if total != 1 else ''}." if total
+               else "Connected. No customer tenants came back, so this looks like a plain tenant key (or an MSSP with no customers yet).")
+        return jsonify({"ok": True, "status": status, "kind": kind, "tenants": total, "message": msg})
+    except PromptError as exc:
+        hint = " The key is invalid or revoked." if exc.status == 401 else ""
+        return jsonify({"ok": False, "status": exc.status, "kind": "", "message": f"{exc.message}{hint}"})
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/child-tenants")
+def prompt_child_tenants():
+    from s1am.prompt import service as ps
+    try:
+        _, c = _pt_client()
+        status, data = ps.list_tenants(c, request.args.get("pageNumber"), request.args.get("pageSize"), request.args.get("search", ""))
+        return jsonify(data), status
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/child-tenants/licenses")
+def prompt_child_tenant_licenses():
+    from s1am.prompt import service as ps
+    try:
+        _, c = _pt_client()
+        status, data = ps.licenses(c, request.args.get("tenantIds", ""), request.args.get("pageNumber"), request.args.get("pageSize"))
+        return jsonify(data), status
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/users", methods=["GET"])
+def prompt_users():
+    from s1am.prompt import service as ps
+    try:
+        tenant, _ = _pt_tenant()
+        _, c = _pt_client()
+        a = request.args
+        status, data = ps.list_users(c, tenant, a.get("pageNumber"), a.get("pageSize"), a.get("sortBy") or "email",
+                                     a.get("sortDirection") or "Ascending", a.get("search", ""), a.get("role", ""))
+        return jsonify(data), status
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/users", methods=["POST"])
+def prompt_users_create():
+    """201 = created, 200 = already in the tenant (returned unchanged). Both pass through as they came."""
+    from s1am.prompt import service as ps
+    from s1am.prompt.client import PromptError
+    body = request.get_json() or {}
+    label, tenant, tname = None, "", ""
+    try:
+        tenant, tname = _pt_tenant()
+        label, c = _pt_client()
+        status, data, outcome = ps.create_user(c, tenant, body.get("email"), body.get("name"), body.get("role"), body.get("sendInviteEmail"))
+        _pt_audit(label, tenant, tname, "user.create", body.get("email"), status, outcome, {"email": body.get("email"), "role": body.get("role")})
+        return jsonify(data), status
+    except PromptError as exc:
+        if label:
+            _pt_audit(label, tenant, tname, "user.create", body.get("email"), exc.status, f"failed: {exc.message}", {"email": body.get("email")})
+        return _pt_error(exc)
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/users/<uid>", methods=["PUT", "DELETE"])
+def prompt_user(uid):
+    from s1am.prompt import service as ps
+    from s1am.prompt.client import PromptError
+    body = request.get_json(silent=True) or {}
+    action = "user.update" if request.method == "PUT" else "user.delete"
+    label, tenant, tname = None, "", ""
+    try:
+        tenant, tname = _pt_tenant()
+        label, c = _pt_client()
+        if request.method == "PUT":
+            status, data = ps.update_user(c, tenant, uid, body.get("name"), body.get("email"), body.get("role"))
+            result = f"role {body.get('role')}"
+        else:
+            status, data = ps.delete_user(c, tenant, uid, body.get("email"))
+            result = "removed"
+        _pt_audit(label, tenant, tname, action, body.get("email") or uid, status, result, {"id": uid, "email": body.get("email"), "role": body.get("role")})
+        return jsonify(data), status
+    except PromptError as exc:
+        if label:
+            _pt_audit(label, tenant, tname, action, body.get("email") or uid, exc.status, f"failed: {exc.message}", {"id": uid})
+        return _pt_error(exc)
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/policies", methods=["GET"])
+def prompt_policies():
+    from s1am.prompt import service as ps
+    try:
+        tenant, _ = _pt_tenant()
+        _, c = _pt_client()
+        status, data = ps.list_policies(c, tenant, request.args.getlist("type"), request.args.getlist("name"))
+        return jsonify(data), status
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/policies", methods=["POST"])
+def prompt_policies_create():
+    """Create an Employees policy, then look it up by name for its id (the create response has none)."""
+    from s1am.prompt import service as ps
+    from s1am.prompt.client import PromptError
+    body = request.get_json() or {}
+    label, tenant, tname = None, "", ""
+    try:
+        tenant, tname = _pt_tenant()
+        label, c = _pt_client()
+        status, message, policy = ps.create_policy(c, tenant, body.get("name"), body.get("promptContent"))
+        _pt_audit(label, tenant, tname, "policy.create", body.get("name"), status, f"created id={(policy or {}).get('id') or '?'}", body.get("promptContent"))
+        return jsonify({"message": message, "policy": policy}), status
+    except PromptError as exc:
+        if label:
+            _pt_audit(label, tenant, tname, "policy.create", body.get("name"), exc.status, f"failed: {exc.message}")
+        return _pt_error(exc)
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/policies/<pid>", methods=["PUT", "DELETE"])
+def prompt_policy(pid):
+    """PUT replaces the whole policy (the page asks for confirmation); DELETE passes 409 through with its message."""
+    from s1am.prompt import service as ps
+    from s1am.prompt.client import PromptError
+    body = request.get_json(silent=True) or {}
+    action = "policy.update" if request.method == "PUT" else "policy.delete"
+    label, tenant, tname = None, "", ""
+    try:
+        tenant, tname = _pt_tenant()
+        label, c = _pt_client()
+        if request.method == "PUT":
+            if not body.get("confirmReplace"):
+                raise PromptError(400, "Updating replaces the whole policy. Confirm the replacement to continue.")
+            status, data = ps.update_policy(c, tenant, pid, body.get("name"), body.get("promptContent"))
+        else:
+            status, data = ps.delete_policy(c, tenant, pid)
+        target = body.get("name") or request.args.get("policyName") or pid
+        _pt_audit(label, tenant, tname, action, f"{target} ({pid})" if target != pid else pid, status, "ok", body.get("promptContent") if request.method == "PUT" else {"id": pid})
+        return jsonify(data), status
+    except PromptError as exc:
+        if label and "Confirm the replacement" not in exc.message:   # a refused confirmation sent nothing upstream
+            target = body.get("name") or request.args.get("policyName") or pid
+            _pt_audit(label, tenant, tname, action, f"{target} ({pid})" if target != pid else pid, exc.status, f"failed: {exc.message}")
+        return _pt_error(exc)
+    except Exception as exc:
+        return _pt_error(exc)
+
+
+@app.route("/api/prompt/bulk", methods=["POST"])
+def prompt_bulk():
+    """Bulk add or remove one user across tenants, streamed (SSE): one 'running' and one result event per tenant,
+    then {"__done__", counts}. dry_run=true only reads. A real removal needs confirm == "REMOVE"."""
+    from s1am.prompt import service as ps
+    from s1am.prompt.client import PromptError
+    body = request.get_json() or {}
+    dry = bool(body.get("dry_run", True))
+    try:
+        label, c = _pt_client()
+        tenants, _ = ps.check_bulk(body.get("action"), body.get("tenants") or [], body.get("user") or {})
+        if body.get("action") == "remove" and not dry and body.get("confirm") != "REMOVE":
+            raise PromptError(400, 'Type REMOVE to confirm the removal.')
+    except Exception as exc:
+        return _pt_error(exc)
+    q = queue.Queue()
+
+    def audit(tid, tname, action, target, status, result, payload):
+        _pt_audit(label, tid, tname, f"bulk.{action}", target, status, result, payload)
+
+    def work():
+        try:
+            out = ps.bulk(c, body["action"], tenants, body.get("user"), dry_run=dry, on_event=q.put, audit=None if dry else audit)
+            q.put({"__done__": True, "counts": out["counts"], "dry_run": dry})
+        except Exception as exc:
+            q.put({"__done__": True, "error": str(exc)[:300]})
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def generate():
+        yield f"data: {json.dumps({'__total__': len(tenants), 'dry_run': dry})}\n\n"
+        while True:
+            try:
+                ev = q.get(timeout=600)
+            except queue.Empty:
+                yield f"data: {json.dumps({'__done__': True, 'error': 'No progress for 10 minutes'})}\n\n"
+                return
+            yield f"data: {json.dumps(ev)}\n\n"
+            if ev.get("__done__"):
+                return
+
+    return Response(stream_with_context(generate()), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.route("/api/prompt/audit")
+def prompt_audit():
+    try:
+        from s1am.prompt.audit import AuditLog
+        return jsonify({"entries": AuditLog().recent(min(int(request.args.get("limit") or 50), 500))})
+    except Exception as exc:
+        return _pt_error(exc)
 
 
 # ─── Prompt EAP tracker ───────────────────────────────────────────────────────
@@ -3218,6 +3542,44 @@ def churn_export():
         rows = [{**a, **a["by_indicator"], "destinations_text": "; ".join(f"{d['label']} ({d['devices']})" for d in a["destinations"])} for a in s["accounts"]]
         text = svc.to_csv(rows, cols, note)
     return Response(text, mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={name}"})
+
+
+@app.route("/api/churn/report")
+def churn_report():
+    """The executive report as a download: .pptx, .xlsx, or a .zip of both. Uses the page's filters plus preset and format.
+    Reads churn.db read-only; never contacts SentinelOne."""
+    from urllib.parse import quote
+    from s1am.churn import report as rp
+    try:
+        svc, store, cfg, start, end, gran, consoles, indicators, dest_kind = _churn_args()
+        preset = request.args.get("preset") or "share"
+        formats = [f for f in rp.csv_list(request.args.get("format") or "pptx,xlsx")]
+        if not formats or any(f not in rp.FORMATS for f in formats):
+            raise rp.ReportError("Choose at least one format: pptx, xlsx.")
+        data = rp.build(store.path, start, end, gran, consoles or [], dest_kind or [], indicators or [], preset, cfg=cfg)
+    except rp.ReportError as exc:
+        return jsonify({"error": str(exc), "empty": exc.empty}), (404 if exc.empty else 400)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    files, errors = rp.generate(data, formats)
+    _log.info("churn report %s..%s preset=%s formats=%s ok=%s errors=%s", start, end, preset, ",".join(formats), ",".join(files), ",".join(errors) or "-")
+    if not files:
+        return jsonify({"error": " ".join(errors.values()) or "Nothing was generated."}), 500
+    headers = {"X-Report-Warnings": quote(" ".join(errors.values())) if errors else ""}
+    if len(files) == 1:
+        name, blob = next(iter(files.values()))
+        mime = ("application/vnd.openxmlformats-officedocument.presentationml.presentation" if name.endswith(".pptx")
+                else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        headers["Content-Disposition"] = f'attachment; filename="{name}"'
+        return Response(blob, mimetype=mime, headers=headers)
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, blob in files.values():
+            z.writestr(name, blob)
+    headers["Content-Disposition"] = f'attachment; filename="{rp.file_stem(data)}.zip"'
+    return Response(buf.getvalue(), mimetype="application/zip", headers=headers)
 
 
 @app.route("/api/churn/sync", methods=["POST"])

@@ -414,6 +414,72 @@
     .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); width: 480px; max-width: 95vw; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
     .modal-title { font-size: 20px; font-weight: 500; }
     .modal-desc { font-size: 13px; color: var(--text-dim); }
+    /* ── Prompt Tenants Management ── */
+    #pt-page > .card:first-child { overflow: visible; position: relative; z-index: 5; }   /* the tenant picker opens over the panels */
+    #pt-page [hidden], #pt-modal [hidden] { display: none !important; }
+    .pt-strip { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+    .pt-strip-item { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
+    .pt-tp { position: relative; display: inline-block; }
+    .pt-tp-btn { min-width: 240px; max-width: 380px; }
+    .pt-tp-menu { position: absolute; z-index: 30; top: 36px; left: 0; width: 420px; max-width: 90vw; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.25); padding: 8px; }
+    .pt-tp-menu input { width: 100%; height: 30px; margin-bottom: 6px; }
+    .pt-tp-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
+    .pt-tp-opt { text-align: left; background: none; border: 0; color: var(--text); padding: 6px 8px; border-radius: 4px; cursor: pointer; font: inherit; font-size: 13px; }
+    .pt-tp-opt:hover, .pt-tp-opt:focus, .pt-tp-opt.cur { background: var(--surface-2); outline: none; }
+    .pt-tp-opt small { color: var(--text-muted); margin-left: 6px; font-family: var(--mono, monospace); }
+    .pt-target { font-family: var(--mono, monospace); font-size: 11.5px; padding: 2px 8px; border-radius: 3px; background: var(--surface-2); color: var(--text-dim); }
+    .pt-target.on { background: var(--primary-a, rgba(139,108,245,.18)); color: var(--primary); }
+    .pt-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    #pt-page input[type=search], #pt-page input[type=email], #pt-page input[type=url], #pt-modal input[type=email] {
+      background: var(--input-bg); border: 1px solid var(--border-soft); border-radius: var(--radius); color: var(--text);
+      height: var(--ctl-h); padding: 0 8px; font-size: 14px; font-family: inherit; width: 100%; }
+    #pt-page input[type=search]:focus, #pt-page input[type=email]:focus, #pt-page input[type=url]:focus, #pt-modal input[type=email]:focus { outline: none; border-color: var(--primary); }
+    #pt-modal input[readonly] { color: var(--text-dim); background: var(--surface-2); }
+    .pt-bar input[type=search], .pt-bar input[type=text], .pt-bar select { height: 32px; width: auto; }
+    .pt-bar select { min-width: 120px; }
+    .pt-bar label.eap-muted { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+    .pt-msg { padding: 0 16px; font-size: 13px; }
+    .pt-msg:empty { display: none; }
+    .pt-msg.err { color: var(--error); } .pt-msg.ok { color: var(--success); }
+    .pt-msg .btn { margin-left: 8px; }
+    .pt-table td { vertical-align: middle; }
+    .pt-table .pt-id { font-family: var(--mono, monospace); font-size: 12px; color: var(--text-dim); }
+    .pt-copy { background: none; border: 0; color: var(--text-muted); cursor: pointer; padding: 0 4px; font-size: 12px; }
+    .pt-copy:hover { color: var(--primary); }
+    .pt-lic { display: inline-block; margin: 1px 6px 1px 0; font-size: 12px; white-space: nowrap; }
+    .pt-lic.off { color: var(--text-muted); text-decoration: line-through; }
+    .pt-role { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+    .pt-role.Admin { background: var(--error-a); color: var(--error); }
+    .pt-role.Editor { background: var(--warn-a); color: var(--warn); }
+    .pt-role.Viewer { background: var(--surface-2); color: var(--text-dim); }
+    .pt-acts { white-space: nowrap; text-align: right; }
+    .pt-foot { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; gap: 10px; flex-wrap: wrap; }
+    .pt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .pt-empty { padding: 22px 12px; text-align: center; color: var(--text-muted); font-size: 13px; }
+    .pt-steps { display: flex; flex-direction: column; gap: 14px; }
+    .pt-step { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .pt-step h4, .pt-h { margin: 0; font-size: 14px; font-weight: 600; }
+    .pt-h { margin: 14px 0 8px; }
+    .pt-b-list { max-height: 260px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 12px; }
+    .pt-b-list label { display: flex; gap: 6px; align-items: center; font-size: 13px; padding: 2px 0; min-width: 0; }
+    .pt-b-list label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pt-form { display: grid; grid-template-columns: 110px minmax(0, 420px); gap: 8px 12px; align-items: center; }
+    .pt-form > label { font-size: 13px; color: var(--text-dim); }
+    .pt-form input[type=text], .pt-form input[type=email], .pt-form input[type=password], .pt-form input[type=url], .pt-form select { height: 32px; width: 100%; }
+    .pt-form textarea { width: 100%; min-height: 220px; font-family: var(--mono, monospace); font-size: 12px; }
+    .pt-st { font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .pt-st.queued, .pt-st.running { color: var(--text-muted); } .pt-st.running::before { content: "⟳ "; }
+    .pt-st.created, .pt-st.removed { color: var(--success); }
+    .pt-st.exists, .pt-st.absent, .pt-st.found, .pt-st.will_create { color: var(--text-dim); }
+    .pt-st.failed { color: var(--error); }
+    .pt-warn { border: 1px solid var(--warn); background: var(--warn-a); color: var(--text); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+    .pt-json { max-height: 320px; overflow: auto; font-size: 12px; background: var(--surface-2); padding: 8px; border-radius: 6px; margin: 0; }
+    @media (max-width: 760px) { .pt-form { grid-template-columns: 1fr; } .pt-tp-btn { min-width: 0; } }
+    .chr-grid { display: grid; grid-template-columns: 90px 1fr; gap: 10px 12px; align-items: center; }
+    .chr-grid > label { font-size: 13px; color: var(--text-dim); }
+    .chr-grid select, .chr-grid input[type=month] { height: 32px; max-width: 100%; }
+    .chr-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .chr-chk { display: inline-flex; gap: 6px; align-items: center; color: var(--text) !important; font-size: 13px; }
     .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
 
     /* ── Welcome ── */
@@ -861,6 +927,43 @@
   </div>
 </div>
 
+<!-- Prompt tenants: one accessible modal for forms and confirmations -->
+<div id="pt-modal" class="modal-backdrop hidden">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pt-m-title" style="width:560px">
+<div class="modal-title" id="pt-m-title"></div>
+<div id="pt-m-body"></div>
+<div class="modal-desc" id="pt-m-err" role="alert" style="color:var(--error);display:none"></div>
+<div class="modal-footer"><button class="btn" id="pt-m-cancel">Cancel</button><button class="btn btn-primary" id="pt-m-ok">OK</button></div>
+  </div>
+</div>
+
+<!-- ── Churn report dialog ── -->
+<div id="chr-backdrop" class="modal-backdrop hidden">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="chr-title" style="width:560px">
+    <div class="modal-title" id="chr-title">Generate churn report</div>
+    <div class="modal-desc">An executive deck (.pptx) and a matching workbook (.xlsx) from the churn data s1am holds now. Read-only: nothing is changed in SentinelOne. The filters start from the ones on the page.</div>
+    <div class="chr-grid">
+      <label>Period</label>
+      <div class="chr-row"><select id="chr-months"><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="24">Last 24 months</option><option value="custom">Custom range…</option></select>
+        <span id="chr-custom" class="chr-row" style="display:none"><input type="month" id="chr-from"><span class="eap-muted">to</span><input type="month" id="chr-to"></span></div>
+      <label>Group by</label>
+      <div class="result-tabs" id="chr-gran"><button class="result-tab" data-gran="month">Month</button><button class="result-tab" data-gran="quarter">Quarter</button><button class="result-tab" data-gran="year">Year</button></div>
+      <label>Consoles</label><div><select id="chr-consoles"><option value="">All consoles</option></select></div>
+      <label>Moved to</label><div><select id="chr-dest"><option value="">Any destination</option><option value="competitor">Competitor</option><option value="sentinelone">Other SentinelOne console</option></select></div>
+      <label>Contents</label>
+      <div><select id="chr-preset"><option value="share">Share: account names only, no IDs or console addresses</option><option value="full">Full: account IDs, Salesforce names, console addresses</option></select></div>
+      <label>Files</label>
+      <div class="chr-row"><label class="chr-chk"><input type="checkbox" id="chr-pptx" checked> PowerPoint (.pptx)</label><label class="chr-chk"><input type="checkbox" id="chr-xlsx" checked> Excel (.xlsx)</label></div>
+    </div>
+    <div class="eap-muted" id="chr-hint" style="font-size:12px"></div>
+    <div class="modal-desc" id="chr-msg" style="display:none"></div>
+    <div class="modal-footer">
+      <button class="btn" id="chr-cancel">Close</button>
+      <button class="btn btn-primary" id="chr-go">Generate and download</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── Add Console Modal ── -->
 <div id="eapexp-backdrop" class="modal-backdrop hidden">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eapexp-title" style="width:560px">
@@ -1297,6 +1400,128 @@
         </div>
       </div>
     </div>
+    <div id="pt-page" style="display:none; flex-direction:column; gap:12px;">
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">Prompt Tenants Management</div><div class="card-desc">Prompt Security customer tenants of your MSSP key, their users and Employees policies. Calls go through the portal; the API key never reaches the browser, and every change is audited.</div></div>
+        </div>
+        <div class="card-body pt-strip">
+          <span class="pt-strip-item"><span class="eap-muted">Key</span> <b id="pt-keylabel">—</b></span>
+          <span class="pt-strip-item"><span class="eap-muted" id="pt-tp-lbl">Tenant</span>
+            <span class="pt-tp" id="pt-tp">
+              <button class="ms-btn pt-tp-btn" id="pt-tp-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="pt-tp-lbl pt-tp-btn">My own tenant (no target)</button>
+              <div class="pt-tp-menu" id="pt-tp-menu" hidden>
+                <input type="search" id="pt-tp-q" placeholder="Search name, display name or exact id…" aria-label="Search tenants" autocomplete="off">
+                <div class="pt-tp-list" id="pt-tp-list" role="listbox" aria-label="Tenants"></div>
+              </div>
+            </span>
+          </span>
+          <span class="pt-target" id="pt-target" title="The x-ps-target-tenant header the portal sends to Prompt Security">no target</span>
+        </div>
+        <div class="card-body" style="padding-top:0">
+          <div class="result-tabs" id="pt-tabs" role="tablist" aria-label="Prompt Security sections">
+            <button class="result-tab active" role="tab" data-tab="tenants" aria-selected="true">Tenants</button>
+            <button class="result-tab" role="tab" data-tab="users" aria-selected="false">Users</button>
+            <button class="result-tab" role="tab" data-tab="bulk" aria-selected="false">Bulk actions</button>
+            <button class="result-tab" role="tab" data-tab="policies" aria-selected="false">Policies</button>
+            <button class="result-tab" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tenants -->
+      <div class="card pt-panel" id="pt-p-tenants" role="tabpanel">
+        <div class="card-body pt-bar">
+          <input type="search" id="pt-t-q" placeholder="Search name, display name or exact tenant id" aria-label="Search tenants" style="flex:1 1 260px">
+          <label class="eap-muted">Rows <select id="pt-t-size"><option>10</option><option>25</option><option>50</option></select></label>
+          <div class="us-dd" id="pt-t-export-dd"><button class="btn" id="pt-t-export">Export CSV ▾</button>
+            <div class="us-dd-menu"><a href="#" id="pt-t-exp-page">This page</a><a href="#" id="pt-t-exp-all">All tenants</a></div></div>
+        </div>
+        <div class="pt-msg" id="pt-t-msg" role="status"></div>
+        <div style="overflow-x:auto"><table class="rtable us-table pt-table"><thead><tr><th>Name</th><th>Display name</th><th>Tenant id</th><th>Licenses</th><th></th></tr></thead><tbody id="pt-t-rows"></tbody></table></div>
+        <div class="pt-foot"><span class="eap-muted" id="pt-t-count"></span><div class="acct-pager" id="pt-t-pager"></div></div>
+      </div>
+
+      <!-- Users -->
+      <div class="card pt-panel" id="pt-p-users" role="tabpanel" hidden>
+        <div class="card-body"><div class="pt-tiles" id="pt-u-tiles"></div></div>
+        <div class="card-body pt-bar">
+          <input type="search" id="pt-u-q" placeholder="Search name or email" aria-label="Search users" style="flex:1 1 220px">
+          <select id="pt-u-role" aria-label="Role"><option value="">Any role</option><option>Admin</option><option>Editor</option><option>Viewer</option></select>
+          <select id="pt-u-sort" aria-label="Sort"><option value="email:Ascending">Email A–Z</option><option value="email:Descending">Email Z–A</option><option value="roles:Ascending">Role A–Z</option><option value="roles:Descending">Role Z–A</option></select>
+          <label class="eap-muted">Rows <select id="pt-u-size"><option>25</option><option>50</option><option>100</option></select></label>
+          <button class="btn btn-primary" id="pt-u-add">Add user</button>
+        </div>
+        <div class="pt-msg" id="pt-u-msg" role="status"></div>
+        <div style="overflow-x:auto"><table class="rtable us-table pt-table"><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Updated</th><th></th></tr></thead><tbody id="pt-u-rows"></tbody></table></div>
+        <div class="pt-foot"><span class="eap-muted" id="pt-u-count"></span><div class="acct-pager" id="pt-u-pager"></div></div>
+      </div>
+
+      <!-- Bulk -->
+      <div class="card pt-panel" id="pt-p-bulk" role="tabpanel" hidden>
+        <div class="card-body pt-steps">
+          <section class="pt-step"><h4>1 · Tenants</h4>
+            <div class="pt-bar"><input type="search" id="pt-b-q" placeholder="Filter tenants" aria-label="Filter tenants" style="flex:1 1 200px">
+              <button class="btn btn-sm" id="pt-b-all">Select all</button><button class="btn btn-sm" id="pt-b-shown">Select shown</button><button class="btn btn-sm" id="pt-b-none">Clear</button>
+              <span class="eap-muted" id="pt-b-count"></span></div>
+            <div class="pt-b-list" id="pt-b-list"></div>
+          </section>
+          <section class="pt-step"><h4>2 · Action</h4>
+            <div class="pt-bar" role="radiogroup" aria-label="Action">
+              <label class="chr-chk"><input type="radio" name="pt-b-act" value="add" checked> Add user</label>
+              <label class="chr-chk"><input type="radio" name="pt-b-act" value="remove"> Remove user</label></div>
+            <div class="pt-form">
+              <label for="pt-b-email">Email</label><input type="email" id="pt-b-email" autocomplete="off">
+              <label for="pt-b-name" class="pt-b-addonly">Name</label><input type="text" id="pt-b-name" class="pt-b-addonly">
+              <label for="pt-b-role" class="pt-b-addonly">Role</label><select id="pt-b-role" class="pt-b-addonly"><option>Viewer</option><option>Editor</option><option>Admin</option></select>
+              <span class="pt-b-addonly"></span><label class="chr-chk pt-b-addonly"><input type="checkbox" id="pt-b-invite"> Send invite email</label>
+            </div>
+          </section>
+          <section class="pt-step"><h4>3 · Preview</h4>
+            <div class="pt-bar"><button class="btn" id="pt-b-preview">Preview (read-only)</button><span class="eap-muted" id="pt-b-psum"></span></div>
+          </section>
+          <section class="pt-step"><h4>4 · Run</h4>
+            <div class="pt-bar"><span id="pt-b-confirm-wrap" hidden><label for="pt-b-confirm">Type <b>REMOVE</b> to confirm</label> <input type="text" id="pt-b-confirm" autocomplete="off" style="width:110px"></span>
+              <button class="btn btn-primary" id="pt-b-run" disabled>Run</button><button class="btn" id="pt-b-retry" hidden>Retry failed</button><button class="btn" id="pt-b-csv" hidden>Export results CSV</button>
+              <span class="eap-muted" id="pt-b-why"></span><span class="eap-muted" id="pt-b-sum" role="status"></span></div>
+          </section>
+          <div class="pt-msg" id="pt-b-msg" role="status"></div>
+          <div style="overflow-x:auto"><table class="rtable us-table pt-table" id="pt-b-table" hidden><thead><tr><th>Tenant</th><th>Tenant id</th><th>Status</th><th>Detail</th></tr></thead><tbody id="pt-b-rows"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- Policies -->
+      <div class="card pt-panel" id="pt-p-policies" role="tabpanel" hidden>
+        <div class="card-body pt-bar">
+          <select id="pt-p-type" aria-label="Policy type"><option value="">All types</option><option>Employees</option><option>Developers</option><option>Homegrown Application</option><option>Agentic AI</option></select>
+          <button class="btn" id="pt-p-reload">Reload</button>
+          <button class="btn btn-primary" id="pt-p-new">Create Employees policy</button>
+          <span class="eap-muted">A policy has no effect until a Security Rule uses it; Security Rules are set in the Prompt Security console.</span>
+        </div>
+        <div class="pt-msg" id="pt-p-msg" role="status"></div>
+        <div style="overflow-x:auto"><table class="rtable us-table pt-table"><thead><tr><th>Name</th><th>Type</th><th>Policy id</th><th>Detectors</th><th></th></tr></thead><tbody id="pt-p-rows"></tbody></table></div>
+      </div>
+
+      <!-- Settings -->
+      <div class="card pt-panel" id="pt-p-settings" role="tabpanel" hidden>
+        <div class="card-body">
+          <h4 class="pt-h">API keys</h4>
+          <div class="eap-muted" style="font-size:12px;margin-bottom:8px">Kept on this computer only, in a file readable by you alone. The page shows the last 4 characters; the key never comes back to the browser. Create keys in Prompt Security under Platform Settings &gt; API Keys. User management needs an Admin key; policy changes need Editor or Admin.</div>
+          <table class="rtable us-table pt-table"><thead><tr><th>Label</th><th>Key</th><th>Console URL</th><th></th><th></th></tr></thead><tbody id="pt-k-rows"></tbody></table>
+          <div class="pt-msg" id="pt-k-msg" role="status"></div>
+          <h4 class="pt-h" id="pt-k-formtitle">Add a key</h4>
+          <div class="pt-form">
+            <label for="pt-k-label">Label</label><input type="text" id="pt-k-label" maxlength="40" placeholder="e.g. MSSP US West" autocomplete="off">
+            <label for="pt-k-key">API key</label><input type="password" id="pt-k-key" placeholder="psk_…" autocomplete="new-password" spellcheck="false">
+            <label for="pt-k-url">Console URL</label><input type="url" id="pt-k-url" value="https://uswest.prompt.security" spellcheck="false">
+            <span></span><div class="pt-bar"><button class="btn btn-primary" id="pt-k-save">Save key</button><button class="btn" id="pt-k-cancel" hidden>Cancel</button></div>
+          </div>
+          <h4 class="pt-h">Recent changes (audit)</h4>
+          <div style="overflow-x:auto;max-height:320px"><table class="rtable us-table pt-table"><thead><tr><th>When (UTC)</th><th>Who</th><th>Key</th><th>Tenant</th><th>Action</th><th>Target</th><th>Result</th></tr></thead><tbody id="pt-a-rows"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
     <div id="churn-page" style="display:none; flex-direction:column; gap:12px;">
       <div class="card">
         <div class="card-header">
@@ -1307,6 +1532,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
             <span class="eap-muted" id="ch-synced"></span>
             <button class="btn" id="ch-sync" title="Pull new activity from every console (incremental, read-only)"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg> Sync now</button>
+            <button class="btn btn-primary" id="ch-report-btn" title="Executive report: a PowerPoint deck and an Excel file for the period and filters below"><svg class="ico" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg> Generate report</button>
             <div class="us-dd" id="ch-export-dd">
               <button class="btn" id="ch-export-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg> Export ▾</button>
               <div class="us-dd-menu" id="ch-export-menu"></div>
@@ -1865,7 +2091,7 @@ document.getElementById("ac-save-btn").addEventListener("click", async () => {
 });
 
 // ── Sidebar ────────────────────────────────────────────────────────────────
-const CATEGORY_ORDER = ["Accounts","Sites","Agents","Prompt EAP","Marketplace","Usage & Billing","Churn","XDR / Data Lake","Advanced"];
+const CATEGORY_ORDER = ["Accounts","Sites","Agents","Prompt EAP","Prompt Security","Marketplace","Usage & Billing","Churn","XDR / Data Lake","Advanced"];
 
 
 // 16px line icons (Lucide paths, 1.5px stroke) — the console uses line icons, not emoji.
@@ -1893,7 +2119,7 @@ const ICONS = {
   receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>',
 };
 function icon(name, cls) { return `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`; }
-const CAT_ICONS = {"Accounts": "building", "Sites": "pin", "Agents": "monitor", "Prompt EAP": "shield", "Advanced": "flask", "XDR / Data Lake": "database", "Marketplace": "plug", "Usage & Billing": "receipt", "Churn": "trend"};
+const CAT_ICONS = {"Accounts": "building", "Sites": "pin", "Agents": "monitor", "Prompt EAP": "shield", "Prompt Security": "key", "Advanced": "flask", "XDR / Data Lake": "database", "Marketplace": "plug", "Usage & Billing": "receipt", "Churn": "trend"};
 let _catOrder = [];
 
 function _groups() {
@@ -1982,7 +2208,7 @@ function goHome() {
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active", el.dataset.cat === "__home__"));
   document.getElementById("page-header").style.display = "none";
-  ["command-area", "ae-browser", "eap-page", "mp-page", "usage-page", "churn-page", "acct-page", "af-page"].forEach(id => document.getElementById(id).style.display = "none");
+  ["command-area", "ae-browser", "eap-page", "mp-page", "usage-page", "churn-page", "acct-page", "af-page", "pt-page"].forEach(id => document.getElementById(id).style.display = "none");
   document.getElementById("eap-drawer").classList.add("hidden");
   document.getElementById("us-drawer").classList.add("hidden");
   document.getElementById("ch-drawer").classList.add("hidden");
@@ -2099,7 +2325,7 @@ const _tabSnap = {};     // generic command page snapshots, keyed by category
 const _tabScroll = {};   // scroll positions, keyed by category
 const _tabStale = new Set();   // tabs whose data belongs to a previous console
 const _tabRunning = new Set(); // categories with a generic command run in flight
-const _PAGE_IDS = {usage: "usage-page", churn: "churn-page", "accounts-table": "acct-page", "accounts-filter": "af-page", "eap-tracker": "eap-page", marketplace: "mp-page", "account-editor": "ae-browser"};
+const _PAGE_IDS = {usage: "usage-page", churn: "churn-page", "accounts-table": "acct-page", "accounts-filter": "af-page", "prompt-tenants": "pt-page", "eap-tracker": "eap-page", marketplace: "mp-page", "account-editor": "ae-browser"};
 const _pageId = cmd => _PAGE_IDS[cmd.type] || "command-area";
 const _isGeneric = cmd => !_PAGE_IDS[cmd.type];
 const _tabOf = cat => _tabs.find(t => t.cat === cat);
@@ -2187,6 +2413,7 @@ function _tabBusy(cat) {
     case "churn": return chBusy;
     case "accounts-table": return acctBusy;
     case "accounts-filter": return afBusy;
+    case "prompt-tenants": return ptBusy;
     case "marketplace": return mpBusy;
     case "eap-tracker": return _eapLoading;
     case "account-editor": return aeb.loading;
@@ -2365,6 +2592,16 @@ function _selectCommandPage(cmd, resume) {
   document.getElementById("acct-drawer").classList.add("hidden");
   const afPage = document.getElementById("af-page");
   afPage.style.display = "none";
+  const ptPage = document.getElementById("pt-page");
+  ptPage.style.display = "none";
+  if (cmd.type === "prompt-tenants") {
+    activeCmd = cmd;
+    ["welcome", "command-area", "ae-browser", "eap-page", "mp-page"].forEach(id => document.getElementById(id).style.display = "none");
+    document.getElementById("eap-drawer").classList.add("hidden");
+    ptPage.style.display = "flex";
+    ptInit();
+    return;
+  }
   if (cmd.type === "accounts-filter") {
     activeCmd = cmd;
     ["welcome", "command-area", "ae-browser", "eap-page", "mp-page"].forEach(id => document.getElementById(id).style.display = "none");
@@ -6931,6 +7168,555 @@ function acctOpen(id) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Prompt Tenants Management: Prompt Security child tenants, users, bulk add/remove, policies, keys.
+// Every call goes to /api/prompt/* on this server, which holds the key and adds x-ps-target-tenant.
+// ═══════════════════════════════════════════════════════════════════════════
+const ptState = {
+  tab: "tenants", keys: null, tenant: {id: "", name: ""},
+  t: {page: 1, size: 10, q: "", data: null, lic: {}},
+  u: {page: 1, size: 25, q: "", role: "", sort: "email:Ascending", data: null},
+  p: {type: "", data: null, open: ""},
+  b: {all: null, sel: new Set(), q: "", results: {}, order: [], previewed: false, lastAction: "", running: false},
+};
+let ptInited = false, ptBusy = false;
+const $pt = id => document.getElementById(id);
+const _ptEsc = s => escHtml(s == null ? "" : String(s));
+const PT_LIC = {EMPLOYEES: "Employees", DEVELOPERS: "Developers", HOMEGROWN_APPS: "Homegrown apps", RED_TEAMING: "Red teaming", AGENTIC_AI: "Agentic AI"};
+const PT_STATE = {queued: "Queued", running: "Running", will_create: "Will be created", exists: "Already there", found: "Found", absent: "Not present",
+                  created: "Created", removed: "Removed", failed: "Failed"};
+
+// ── requests and errors ──────────────────────────────────────────────────
+async function ptApi(path, opts = {}) {
+  const init = {method: opts.method || "GET", headers: {}};
+  if (opts.body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(opts.body); }
+  try {
+    const r = await fetch(path, init);
+    let data = {}; try { data = await r.json(); } catch (e) {}
+    return {ok: r.ok, status: r.status, data};
+  } catch (e) {
+    return {ok: false, status: 0, data: {message: "The portal could not be reached."}};
+  }
+}
+function ptErrText(r, ctx) {
+  const m = (r.data && r.data.message) || "";
+  switch (r.status) {
+    case 400: return m || "Prompt Security rejected the request.";
+    case 401: return "Key invalid/revoked, or this MSSP doesn't manage that tenant." + (m ? ` (${m})` : "");
+    case 403: return ctx === "users" ? "This key isn't an Admin key." : "Key's role doesn't allow this (user endpoints need Admin; policy writes need Editor or Admin).";
+    case 404: return "Not found in this tenant." + (m ? ` (${m})` : "");
+    case 409: return m || "Conflict.";
+    case 428: return m;
+    default: return (m ? m.replace(/[.!?]?$/, ".") : "Prompt Security had a problem.") + " You can try again.";
+  }
+}
+function ptSay(id, text, kind, retry) {
+  const el = $pt(id); el.className = "pt-msg" + (kind ? " " + kind : ""); el.innerHTML = _ptEsc(text);
+  if (retry) { const b = document.createElement("button"); b.className = "btn btn-sm"; b.textContent = "Try again"; b.onclick = retry; el.appendChild(b); }
+  if (kind === "err" && /Settings tab/.test(text)) { const b = document.createElement("button"); b.className = "btn btn-sm"; b.textContent = "Open Settings"; b.onclick = () => ptShow("settings"); el.appendChild(b); }
+}
+const ptRetryable = r => r.status === 0 || r.status >= 500;
+const ptQs = (extra = {}) => { const q = new URLSearchParams(extra); if (ptState.tenant.id) { q.set("tenant", ptState.tenant.id); q.set("tenantName", ptState.tenant.name); } return q.toString(); };
+const ptTenantText = () => ptState.tenant.id ? ptState.tenant.name || ptState.tenant.id : "your own tenant";
+const ptSkel = (cols, rows = 5) => Array.from({length: rows}, () => `<tr>${Array.from({length: cols}, () => '<td><span class="skel"></span></td>').join("")}</tr>`).join("");
+const ptEmpty = (cols, text) => `<tr><td colspan="${cols}" class="pt-empty">${_ptEsc(text)}</td></tr>`;
+const ptCopyBtn = v => `<button class="pt-copy" data-copy="${_ptEsc(v)}" title="Copy" aria-label="Copy ${_ptEsc(v)}">⧉</button>`;
+function ptWireCopy(root) { root.querySelectorAll("[data-copy]").forEach(b => b.onclick = e => { e.stopPropagation(); navigator.clipboard.writeText(b.dataset.copy).then(() => { b.textContent = "✓"; setTimeout(() => b.textContent = "⧉", 900); }); }); }
+function ptDownloadCsv(name, cols, rows) {
+  const cell = v => { let s = v == null ? "" : String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const text = [cols.map(c => cell(c[0])).join(","), ...rows.map(r => cols.map(c => cell(typeof c[1] === "function" ? c[1](r) : r[c[1]])).join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob([text], {type: "text/csv"}));
+  const a = Object.assign(document.createElement("a"), {href: url, download: name}); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// ── modal (focus moves in, Tab stays inside, Esc closes, focus returns) ──
+let _ptModalPrev = null;
+function ptModal({title, body, ok = "OK", danger = false, onOk, onOpen}) {
+  const bd = $pt("pt-modal"), okb = $pt("pt-m-ok"), err = $pt("pt-m-err");
+  _ptModalPrev = document.activeElement;
+  $pt("pt-m-title").textContent = title; $pt("pt-m-body").innerHTML = body;
+  err.style.display = "none"; okb.textContent = ok; okb.className = "btn " + (danger ? "btn-danger" : "btn-primary"); okb.disabled = false;
+  const close = () => { bd.classList.add("hidden"); document.removeEventListener("keydown", key, true); if (_ptModalPrev && _ptModalPrev.focus) _ptModalPrev.focus(); };
+  const key = e => {
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    if (e.key === "Tab") {
+      const f = [...bd.querySelectorAll("input,select,textarea,button")].filter(x => !x.disabled && x.offsetParent);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  };
+  document.addEventListener("keydown", key, true);
+  $pt("pt-m-cancel").onclick = close;
+  okb.onclick = async () => {
+    okb.disabled = true; const label = okb.textContent; okb.textContent = "Working…";
+    const res = await onOk();
+    okb.disabled = false; okb.textContent = label;
+    if (res === true) close(); else if (res) { err.textContent = res; err.style.display = ""; }
+  };
+  bd.classList.remove("hidden");
+  if (onOpen) onOpen();
+  const first = bd.querySelector("#pt-m-body input:not([readonly]), #pt-m-body select, #pt-m-body textarea") || okb;
+  setTimeout(() => first.focus(), 0);
+}
+
+// ── init, tabs, header strip ─────────────────────────────────────────────
+function ptInit() {
+  if (!ptInited) {
+    ptInited = true;
+    document.querySelectorAll("#pt-tabs .result-tab").forEach(b => b.onclick = () => ptShow(b.dataset.tab));
+    // tenant picker
+    const btn = $pt("pt-tp-btn"), menu = $pt("pt-tp-menu");
+    btn.onclick = e => { e.stopPropagation(); const open = menu.hidden; menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) { $pt("pt-tp-q").value = ""; ptPickerLoad(""); $pt("pt-tp-q").focus(); } };
+    let tq; $pt("pt-tp-q").oninput = e => { clearTimeout(tq); tq = setTimeout(() => ptPickerLoad(e.target.value), 300); };
+    menu.onclick = e => e.stopPropagation();
+    menu.onkeydown = e => {
+      const opts = [...menu.querySelectorAll(".pt-tp-opt")], i = opts.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); (opts[i + 1] || opts[0]).focus(); }
+      if (e.key === "ArrowUp") { e.preventDefault(); (opts[i - 1] || $pt("pt-tp-q")).focus(); }
+      if (e.key === "Escape") { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); }
+    };
+    document.addEventListener("click", () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); document.getElementById("pt-t-export-dd").classList.remove("open"); });
+    // tenants
+    let t1; $pt("pt-t-q").oninput = e => { clearTimeout(t1); t1 = setTimeout(() => { ptState.t.q = e.target.value.trim(); ptState.t.page = 1; ptLoadTenants(); }, 350); };
+    $pt("pt-t-size").onchange = e => { ptState.t.size = +e.target.value; ptState.t.page = 1; ptLoadTenants(); };
+    $pt("pt-t-export").onclick = e => { e.stopPropagation(); $pt("pt-t-export-dd").classList.toggle("open"); };
+    $pt("pt-t-exp-page").onclick = e => { e.preventDefault(); ptExportTenants(false); };
+    $pt("pt-t-exp-all").onclick = e => { e.preventDefault(); ptExportTenants(true); };
+    // users
+    let t2; $pt("pt-u-q").oninput = e => { clearTimeout(t2); t2 = setTimeout(() => { ptState.u.q = e.target.value.trim(); ptState.u.page = 1; ptLoadUsers(); }, 350); };
+    $pt("pt-u-role").onchange = e => { ptState.u.role = e.target.value; ptState.u.page = 1; ptLoadUsers(); };
+    $pt("pt-u-sort").onchange = e => { ptState.u.sort = e.target.value; ptLoadUsers(); };
+    $pt("pt-u-size").onchange = e => { ptState.u.size = +e.target.value; ptState.u.page = 1; ptLoadUsers(); };
+    $pt("pt-u-add").onclick = ptAddUser;
+    // bulk
+    $pt("pt-b-q").oninput = e => { ptState.b.q = e.target.value.trim().toLowerCase(); ptRenderBulkList(); };
+    $pt("pt-b-all").onclick = () => { (ptState.b.all || []).forEach(t => ptState.b.sel.add(t.id)); ptRenderBulkList(); ptBulkChanged(); };
+    $pt("pt-b-shown").onclick = () => { ptBulkShown().forEach(t => ptState.b.sel.add(t.id)); ptRenderBulkList(); ptBulkChanged(); };
+    $pt("pt-b-none").onclick = () => { ptState.b.sel.clear(); ptRenderBulkList(); ptBulkChanged(); };
+    document.querySelectorAll('input[name="pt-b-act"]').forEach(r => r.onchange = ptBulkChanged);
+    ["pt-b-email", "pt-b-name", "pt-b-role", "pt-b-invite"].forEach(id => $pt(id).oninput = ptBulkChanged);
+    $pt("pt-b-confirm").oninput = ptBulkGate;
+    $pt("pt-b-preview").onclick = () => ptBulkRun(true);
+    $pt("pt-b-run").onclick = () => ptBulkRun(false);
+    $pt("pt-b-retry").onclick = () => ptBulkRun(false, true);
+    $pt("pt-b-csv").onclick = ptBulkCsv;
+    // policies
+    $pt("pt-p-type").onchange = e => { ptState.p.type = e.target.value; ptLoadPolicies(); };
+    $pt("pt-p-reload").onclick = ptLoadPolicies;
+    $pt("pt-p-new").onclick = () => ptPolicyForm(null);
+    // settings
+    $pt("pt-k-save").onclick = ptSaveKey;
+    $pt("pt-k-cancel").onclick = ptKeyFormReset;
+  }
+  ptLoadKeys().then(() => ptShow(ptState.tab, true));
+}
+function ptShow(tab, first) {
+  ptState.tab = tab;
+  document.querySelectorAll("#pt-tabs .result-tab").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on)); });
+  ["tenants", "users", "bulk", "policies", "settings"].forEach(t => $pt("pt-p-" + t).hidden = t !== tab);
+  if (!ptState.keys || !ptState.keys.active) {
+    if (tab !== "settings") { ptSay(`pt-${tab[0]}-msg`, "No Prompt Security API key yet. Add one in the Settings tab.", "err"); }
+  }
+  if (tab === "tenants" && (!ptState.t.data || first)) ptLoadTenants();
+  if (tab === "users" && !ptState.u.data) ptLoadUsers();
+  if (tab === "bulk" && !ptState.b.all) ptLoadAllTenants();
+  if (tab === "policies" && !ptState.p.data) ptLoadPolicies();
+  if (tab === "settings") { ptRenderKeys(); ptLoadAudit(); }
+}
+function ptRenderStrip() {
+  const k = ptState.keys, act = k && k.keys.find(x => x.label === k.active);
+  $pt("pt-keylabel").textContent = act ? `${act.label} (…${act.last4})` : "none (add one in Settings)";
+  $pt("pt-tp-btn").textContent = ptState.tenant.id ? (ptState.tenant.name || ptState.tenant.id) : "My own tenant (no target)";
+  const tg = $pt("pt-target"); tg.textContent = ptState.tenant.id ? `x-ps-target-tenant: ${ptState.tenant.id}` : "no target (own tenant)"; tg.classList.toggle("on", !!ptState.tenant.id);
+}
+function ptSetTenant(t) {
+  if ((t.id || "") === ptState.tenant.id) return;
+  ptState.tenant = {id: t.id || "", name: t.name || ""};
+  ptState.u.data = null; ptState.u.page = 1; ptState.p.data = null; ptState.p.open = "";   // switching tenants clears cached users and policies
+  $pt("pt-u-rows").innerHTML = ""; $pt("pt-p-rows").innerHTML = ""; $pt("pt-u-tiles").innerHTML = "";
+  ptRenderStrip();
+  if (ptState.tab === "users") ptLoadUsers();
+  if (ptState.tab === "policies") ptLoadPolicies();
+}
+async function ptPickerLoad(q) {
+  const list = $pt("pt-tp-list");
+  list.innerHTML = `<div class="pt-empty"><span class="skel"></span></div>`;
+  const own = `<button class="pt-tp-opt ${!ptState.tenant.id ? "cur" : ""}" role="option" data-id="" data-name="">My own tenant (no target)</button>`;
+  const r = await ptApi("/api/prompt/child-tenants?" + new URLSearchParams({pageSize: 50, search: q}));
+  const rows = r.ok ? (r.data.tenants || []) : [];
+  const more = r.ok && (r.data.pagination || {}).totalCount > rows.length ? `<div class="eap-muted" style="font-size:12px;padding:4px 8px">${(r.data.pagination.totalCount - rows.length).toLocaleString()} more: type to search</div>` : "";
+  list.innerHTML = own + rows.map(t => `<button class="pt-tp-opt ${t.id === ptState.tenant.id ? "cur" : ""}" role="option" data-id="${_ptEsc(t.id)}" data-name="${_ptEsc(t.displayName || t.name)}">${_ptEsc(t.displayName || t.name)}<small>${_ptEsc(t.id)}</small></button>`).join("")
+    + (r.ok ? more : `<div class="pt-msg err" style="padding:6px 8px">${_ptEsc(ptErrText(r))}</div>`);
+  list.querySelectorAll(".pt-tp-opt").forEach(b => b.onclick = () => { ptSetTenant({id: b.dataset.id, name: b.dataset.name}); $pt("pt-tp-menu").hidden = true; $pt("pt-tp-btn").setAttribute("aria-expanded", "false"); $pt("pt-tp-btn").focus(); });
+}
+
+// ── Tenants tab ──────────────────────────────────────────────────────────
+async function ptLoadTenants() {
+  ptBusy = true;
+  $pt("pt-t-rows").innerHTML = ptSkel(5); ptSay("pt-t-msg", "");
+  const r = await ptApi("/api/prompt/child-tenants?" + new URLSearchParams({pageNumber: ptState.t.page, pageSize: ptState.t.size, search: ptState.t.q}));
+  ptBusy = false;
+  if (!r.ok) { ptState.t.data = null; $pt("pt-t-rows").innerHTML = ""; $pt("pt-t-pager").innerHTML = ""; $pt("pt-t-count").textContent = ""; return ptSay("pt-t-msg", ptErrText(r), "err", ptRetryable(r) ? ptLoadTenants : null); }
+  ptState.t.data = r.data;
+  ptRenderTenants();
+  const ids = (r.data.tenants || []).map(t => t.id).filter(id => !(id in ptState.t.lic));
+  if (ids.length) {   // licenses for the visible page only
+    const l = await ptApi("/api/prompt/child-tenants/licenses?" + new URLSearchParams({tenantIds: ids.join(","), pageSize: 50}));
+    if (l.ok) Object.assign(ptState.t.lic, l.data.licensesPerTenant || {});
+    ids.forEach(id => { if (!(id in ptState.t.lic)) ptState.t.lic[id] = l.ok ? [] : null; });
+    ptRenderTenants();
+  }
+}
+function ptLicSummary(id) {
+  const l = ptState.t.lic[id];
+  if (l === undefined) return '<span class="skel" style="width:120px"></span>';
+  if (l === null) return '<span class="eap-muted">not available</span>';
+  if (!l.length) return '<span class="eap-muted">none</span>';
+  return l.map(x => `<span class="pt-lic ${x.enabled ? "" : "off"}" title="${_ptEsc(`${PT_LIC[x.type] || x.type}: ${x.quotaUsed} of ${x.quota} used${x.enabled ? "" : " · disabled"} · expires ${(x.expirationDate || "").slice(0, 10)}`)}">${_ptEsc(PT_LIC[x.type] || x.type)} ${Number(x.quotaUsed).toLocaleString()}/${Number(x.quota).toLocaleString()}</span>`).join("");
+}
+const ptLicText = id => (ptState.t.lic[id] || []).map(x => `${PT_LIC[x.type] || x.type} ${x.quotaUsed}/${x.quota}${x.enabled ? "" : " (disabled)"}`).join("; ");
+function ptRenderTenants() {
+  const d = ptState.t.data, rows = d.tenants || [], pg = d.pagination || {};
+  $pt("pt-t-rows").innerHTML = rows.length ? rows.map(t => `<tr>
+      <td>${_ptEsc(t.name)}</td><td>${_ptEsc(t.displayName || "")}</td><td class="pt-id">${_ptEsc(t.id)} ${ptCopyBtn(t.id)}</td>
+      <td>${ptLicSummary(t.id)}</td>
+      <td class="pt-acts"><button class="btn btn-sm" data-open="${_ptEsc(t.id)}" data-name="${_ptEsc(t.displayName || t.name)}">Open</button></td></tr>`).join("")
+    : ptEmpty(5, ptState.t.q ? "No tenant matches that search." : "This key has no customer tenants. It may be a plain tenant key: users and policies still work on your own tenant.");
+  ptWireCopy($pt("pt-t-rows"));
+  $pt("pt-t-rows").querySelectorAll("[data-open]").forEach(b => b.onclick = () => { ptSetTenant({id: b.dataset.open, name: b.dataset.name}); ptShow("users"); });
+  $pt("pt-t-count").textContent = pg.totalCount != null ? `${pg.totalCount.toLocaleString()} tenant${pg.totalCount === 1 ? "" : "s"}` : "";
+  $pt("pt-t-pager").innerHTML = acctPager(pg.currentPage || 1, pg.totalPages || 1);
+  $pt("pt-t-pager").querySelectorAll("[data-p]").forEach(b => b.onclick = () => { ptState.t.page = +b.dataset.p; ptLoadTenants(); });
+}
+async function ptFetchAllTenants(onProgress) {
+  const out = [];
+  for (let page = 1; page <= 200; page++) {
+    const r = await ptApi("/api/prompt/child-tenants?" + new URLSearchParams({pageNumber: page, pageSize: 50}));
+    if (!r.ok) return {error: r};
+    out.push(...(r.data.tenants || []));
+    if (onProgress) onProgress(out.length, (r.data.pagination || {}).totalCount);
+    if (!(r.data.pagination || {}).nextPage) break;
+  }
+  return {tenants: out};
+}
+async function ptExportTenants(all) {
+  $pt("pt-t-export-dd").classList.remove("open");
+  let rows = (ptState.t.data && ptState.t.data.tenants) || [];
+  if (all) {
+    ptSay("pt-t-msg", "Reading every tenant…");
+    const res = await ptFetchAllTenants((n, tot) => ptSay("pt-t-msg", `Reading every tenant… ${n.toLocaleString()} of ${(tot || 0).toLocaleString()}`));
+    if (res.error) return ptSay("pt-t-msg", ptErrText(res.error), "err");
+    rows = res.tenants;
+    const need = rows.map(t => t.id).filter(id => !(id in ptState.t.lic));
+    for (let i = 0; i < need.length; i += 50) {
+      ptSay("pt-t-msg", `Reading licenses… ${Math.min(i + 50, need.length)} of ${need.length}`);
+      const l = await ptApi("/api/prompt/child-tenants/licenses?" + new URLSearchParams({tenantIds: need.slice(i, i + 50).join(","), pageSize: 50}));
+      if (l.ok) Object.assign(ptState.t.lic, l.data.licensesPerTenant || {});
+    }
+    ptSay("pt-t-msg", `Exported ${rows.length.toLocaleString()} tenants.`, "ok");
+  }
+  ptDownloadCsv(`prompt-tenants-${all ? "all" : "page" + ptState.t.page}-${new Date().toISOString().slice(0, 10)}.csv`,
+    [["Name", "name"], ["Display name", "displayName"], ["Tenant id", "id"], ["Licenses (used/quota)", r => ptLicText(r.id)]], rows);
+}
+
+// ── Users tab ────────────────────────────────────────────────────────────
+async function ptLoadUsers() {
+  ptBusy = true;
+  $pt("pt-u-rows").innerHTML = ptSkel(5); ptSay("pt-u-msg", "");
+  const [sortBy, sortDirection] = ptState.u.sort.split(":");
+  const r = await ptApi("/api/prompt/users?" + ptQs({pageNumber: ptState.u.page, pageSize: ptState.u.size, search: ptState.u.q, role: ptState.u.role, sortBy, sortDirection}));
+  ptBusy = false;
+  if (!r.ok) { ptState.u.data = null; $pt("pt-u-rows").innerHTML = ""; $pt("pt-u-tiles").innerHTML = ""; $pt("pt-u-pager").innerHTML = ""; $pt("pt-u-count").textContent = ""; return ptSay("pt-u-msg", ptErrText(r, "users"), "err", ptRetryable(r) ? ptLoadUsers : null); }
+  ptState.u.data = r.data;
+  ptRenderUsers();
+}
+function ptRenderUsers() {
+  const d = ptState.u.data, users = d.users || [], pg = d.pagination || {}, sm = d.summary || {};
+  const tile = (v, k) => `<div class="mp-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+  $pt("pt-u-tiles").innerHTML = tile((sm.totalCount ?? users.length).toLocaleString(), `users in ${_ptEsc(ptTenantText())}`)
+    + ["Admin", "Editor", "Viewer"].map(r => tile(((sm.countPerRole || {})[r] || 0).toLocaleString(), r + "s")).join("")
+    + tile(d.samlConfigured ? "Yes" : "No", "SAML configured");
+  $pt("pt-u-rows").innerHTML = users.length ? users.map(u => `<tr>
+      <td>${_ptEsc(u.email)}</td><td>${_ptEsc(u.name)}</td>
+      <td>${(u.roles || []).map(r => `<span class="pt-role ${_ptEsc(r)}">${_ptEsc(r)}</span>`).join(" ")}</td>
+      <td class="eap-muted">${_ptEsc(u.updatedTime ? String(u.updatedTime).replace("T", " ").slice(0, 16) : "—")}</td>
+      <td class="pt-acts"><button class="btn btn-sm" data-edit="${_ptEsc(u.id)}">Edit</button> <button class="btn btn-sm" data-del="${_ptEsc(u.id)}">Remove</button></td></tr>`).join("")
+    : ptEmpty(5, ptState.u.q || ptState.u.role ? "No user matches these filters." : "No users in this tenant yet.");
+  const byId = id => users.find(u => u.id === id);
+  $pt("pt-u-rows").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => ptEditUser(byId(b.dataset.edit)));
+  $pt("pt-u-rows").querySelectorAll("[data-del]").forEach(b => b.onclick = () => ptRemoveUser(byId(b.dataset.del)));
+  $pt("pt-u-count").textContent = pg.totalCount != null ? `${pg.totalCount.toLocaleString()} user${pg.totalCount === 1 ? "" : "s"}` : "";
+  $pt("pt-u-pager").innerHTML = acctPager(pg.currentPage || 1, pg.totalPages || 1);
+  $pt("pt-u-pager").querySelectorAll("[data-p]").forEach(b => b.onclick = () => { ptState.u.page = +b.dataset.p; ptLoadUsers(); });
+}
+const PT_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const ptRoleSelect = (id, cur) => `<select id="${id}">${["Viewer", "Editor", "Admin"].map(r => `<option ${r === cur ? "selected" : ""}>${r}</option>`).join("")}</select>`;
+function ptAddUser() {
+  ptModal({title: `Add user to ${ptTenantText()}`, ok: "Add user",
+    body: `<div class="pt-form"><label for="pt-m-email">Email</label><input type="email" id="pt-m-email" autocomplete="off">
+      <label for="pt-m-name">Name</label><input type="text" id="pt-m-name" autocomplete="off">
+      <label for="pt-m-role">Role</label>${ptRoleSelect("pt-m-role", "Viewer")}
+      <span></span><label class="chr-chk"><input type="checkbox" id="pt-m-invite" checked> Send invite email</label></div>`,
+    onOk: async () => {
+      const email = $pt("pt-m-email").value.trim(), name = $pt("pt-m-name").value.trim();
+      if (!PT_EMAIL.test(email)) return "Enter a valid email address.";
+      if (!name) return "Name is required.";
+      const r = await ptApi("/api/prompt/users?" + ptQs(), {method: "POST", body: {email, name, role: $pt("pt-m-role").value, sendInviteEmail: $pt("pt-m-invite").checked}});
+      if (!r.ok) return ptErrText(r, "users");
+      ptSay("pt-u-msg", r.status === 201 ? `Added ${email} to ${ptTenantText()} as ${$pt("pt-m-role").value}.` : `${email} was already in ${ptTenantText()}; nothing was changed.`, "ok");
+      ptLoadUsers().then(() => ptSay("pt-u-msg", r.status === 201 ? `Added ${email} to ${ptTenantText()}.` : `${email} was already in ${ptTenantText()}; nothing was changed.`, "ok"));
+      return true;
+    }});
+}
+function ptEditUser(u) {
+  if (!u) return;
+  ptModal({title: "Edit user", ok: "Save",
+    body: `<div class="pt-form"><label for="pt-m-email">Email</label><input type="email" id="pt-m-email" value="${_ptEsc(u.email)}" readonly aria-readonly="true" title="The email can't be changed">
+      <label for="pt-m-name">Name</label><input type="text" id="pt-m-name" value="${_ptEsc(u.name)}">
+      <label for="pt-m-role">Role</label>${ptRoleSelect("pt-m-role", (u.roles || [])[0])}</div>`,
+    onOk: async () => {
+      const name = $pt("pt-m-name").value.trim(); if (!name) return "Name is required.";
+      const r = await ptApi(`/api/prompt/users/${encodeURIComponent(u.id)}?` + ptQs(), {method: "PUT", body: {name, email: u.email, role: $pt("pt-m-role").value}});
+      if (!r.ok) return ptErrText(r, "users");
+      ptLoadUsers().then(() => ptSay("pt-u-msg", `Saved ${u.email}.`, "ok"));
+      return true;
+    }});
+}
+function ptRemoveUser(u) {
+  if (!u) return;
+  ptModal({title: "Remove user", ok: "Remove", danger: true,
+    body: `<div class="modal-desc">Remove <b>${_ptEsc(u.email)}</b> from <b>${_ptEsc(ptTenantText())}</b>?<br>They keep access to any other tenant they belong to.</div>`,
+    onOk: async () => {
+      const r = await ptApi(`/api/prompt/users/${encodeURIComponent(u.id)}?` + ptQs(), {method: "DELETE", body: {email: u.email}});
+      if (!r.ok) return ptErrText(r, "users");
+      ptLoadUsers().then(() => ptSay("pt-u-msg", `Removed ${u.email} from ${ptTenantText()}.`, "ok"));
+      return true;
+    }});
+}
+
+// ── Bulk actions ─────────────────────────────────────────────────────────
+async function ptLoadAllTenants() {
+  $pt("pt-b-list").innerHTML = '<span class="skel"></span>';
+  const res = await ptFetchAllTenants((n, tot) => { $pt("pt-b-count").textContent = `Loading tenants… ${n} of ${tot || "?"}`; });
+  if (res.error) { $pt("pt-b-list").innerHTML = ""; $pt("pt-b-count").textContent = ""; return ptSay("pt-b-msg", ptErrText(res.error), "err", ptRetryable(res.error) ? ptLoadAllTenants : null); }
+  ptState.b.all = res.tenants.map(t => ({id: t.id, name: t.displayName || t.name, raw: t}));
+  ptRenderBulkList(); ptBulkChanged();
+}
+const ptBulkShown = () => (ptState.b.all || []).filter(t => !ptState.b.q || t.name.toLowerCase().includes(ptState.b.q) || t.id.toLowerCase().includes(ptState.b.q) || (t.raw.name || "").toLowerCase().includes(ptState.b.q));
+function ptRenderBulkList() {
+  const shown = ptBulkShown();
+  $pt("pt-b-list").innerHTML = shown.length ? shown.map(t => `<label title="${_ptEsc(t.id)}"><input type="checkbox" data-t="${_ptEsc(t.id)}" ${ptState.b.sel.has(t.id) ? "checked" : ""}><span>${_ptEsc(t.name)}</span></label>`).join("")
+    : `<div class="pt-empty">${ptState.b.all && ptState.b.all.length ? "No tenant matches the filter." : "No customer tenants for this key."}</div>`;
+  $pt("pt-b-list").querySelectorAll("[data-t]").forEach(cb => cb.onchange = () => { cb.checked ? ptState.b.sel.add(cb.dataset.t) : ptState.b.sel.delete(cb.dataset.t); ptBulkChanged(); });
+  $pt("pt-b-count").textContent = `${ptState.b.sel.size} of ${(ptState.b.all || []).length} selected` + (ptState.b.q ? ` · ${shown.length} shown` : "");
+}
+const ptBulkAction = () => document.querySelector('input[name="pt-b-act"]:checked').value;
+function ptBulkUser() {
+  const a = ptBulkAction(), u = {email: $pt("pt-b-email").value.trim()};
+  if (a === "add") Object.assign(u, {name: $pt("pt-b-name").value.trim(), role: $pt("pt-b-role").value, send_invite: $pt("pt-b-invite").checked});
+  return u;
+}
+function ptBulkChanged() {
+  const a = ptBulkAction();
+  document.querySelectorAll(".pt-b-addonly").forEach(el => el.style.display = a === "add" ? "" : "none");
+  $pt("pt-b-confirm-wrap").hidden = a !== "remove";
+  $pt("pt-b-count").textContent = `${ptState.b.sel.size} of ${(ptState.b.all || []).length} selected` + (ptState.b.q ? ` · ${ptBulkShown().length} shown` : "");
+  ptState.b.previewed = false;   // any change needs a new preview before running
+  $pt("pt-b-psum").textContent = "";
+  ptBulkGate();
+}
+function ptBulkProblem() {
+  const u = ptBulkUser();
+  if (!ptState.b.sel.size) return "Pick at least one tenant.";
+  if (!PT_EMAIL.test(u.email)) return "Enter a valid email address.";
+  if (ptBulkAction() === "add" && !u.name) return "Enter the user's name.";
+  return "";
+}
+function ptBulkGate() {
+  const p = ptBulkProblem(), run = $pt("pt-b-run"), rem = ptBulkAction() === "remove";
+  $pt("pt-b-preview").disabled = !!p || ptState.b.running;
+  run.disabled = !!p || ptState.b.running || !ptState.b.previewed || (rem && $pt("pt-b-confirm").value !== "REMOVE");
+  run.textContent = rem ? `Remove from ${ptState.b.sel.size} tenant${ptState.b.sel.size === 1 ? "" : "s"}` : `Add to ${ptState.b.sel.size} tenant${ptState.b.sel.size === 1 ? "" : "s"}`;
+  run.className = "btn " + (rem ? "btn-danger" : "btn-primary");
+  run.title = p || (!ptState.b.previewed ? "Run the preview first" : rem && $pt("pt-b-confirm").value !== "REMOVE" ? "Type REMOVE to confirm" : "");
+  $pt("pt-b-why").textContent = p && ptState.b.sel.size ? p : "";
+}
+function ptRenderBulkRows() {
+  const b = ptState.b;
+  $pt("pt-b-table").hidden = !b.order.length;
+  $pt("pt-b-rows").innerHTML = b.order.map(id => { const r = b.results[id];
+    return `<tr><td>${_ptEsc(r.name)}</td><td class="pt-id">${_ptEsc(id)}</td><td><span class="pt-st ${r.state}">${PT_STATE[r.state] || r.state}</span></td><td>${_ptEsc(r.message || "")}</td></tr>`; }).join("");
+}
+async function ptBulkRun(dry, retryFailed) {
+  const b = ptState.b, action = ptBulkAction(), user = ptBulkUser();
+  if (ptBulkProblem()) return ptBulkGate();
+  const ids = retryFailed ? b.order.filter(id => b.results[id] && b.results[id].state === "failed") : [...b.sel];
+  const byId = Object.fromEntries((b.all || []).map(t => [t.id, t]));
+  const tenants = ids.map(id => ({id, name: (byId[id] || {}).name || (b.results[id] || {}).name || id}));
+  if (!tenants.length) return;
+  if (!retryFailed) { b.order = tenants.map(t => t.id); b.results = {}; }
+  tenants.forEach(t => b.results[t.id] = {name: t.name, state: "queued", message: ""});
+  b.running = true; ptBusy = true; ptBulkGate(); ptRenderBulkRows(); ptSay("pt-b-msg", "");
+  $pt("pt-b-retry").hidden = true; $pt("pt-b-csv").hidden = true;
+  $pt(dry ? "pt-b-psum" : "pt-b-sum").textContent = dry ? "Checking each tenant (read-only)…" : "Running…";
+  let done = null;
+  try {
+    const resp = await fetch("/api/prompt/bulk", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action, tenants, user, dry_run: dry, confirm: dry ? "" : $pt("pt-b-confirm").value})});
+    if (!resp.ok) { let d = {}; try { d = await resp.json(); } catch (e) {} throw {status: resp.status, data: d}; }
+    const reader = resp.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const {done: end, value} = await reader.read(); if (end) break;
+      buf += dec.decode(value, {stream: true}); const lines = buf.split("\n"); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        let ev; try { ev = JSON.parse(line.slice(6)); } catch (e) { continue; }
+        if (ev.__done__) { done = ev; continue; }
+        if (ev.tenant && b.results[ev.tenant]) {
+          const msg = ev.state === "failed" && ev.status ? ptErrText({status: ev.status, data: {message: ev.message}}, "users") : ev.message || "";
+          Object.assign(b.results[ev.tenant], {state: ev.state, message: msg, status: ev.status || ""}); ptRenderBulkRows();
+        }
+      }
+    }
+  } catch (e) {
+    ptSay("pt-b-msg", e && e.status ? ptErrText(e, "users") : "The run was interrupted: " + (e.message || e), "err");
+  }
+  b.running = false; ptBusy = false;
+  const counts = {}; b.order.forEach(id => { const s = b.results[id].state; counts[s] = (counts[s] || 0) + 1; });
+  const txt = Object.entries(counts).map(([k, n]) => `${n} ${(PT_STATE[k] || k).toLowerCase()}`).join(" · ");
+  if (dry) { b.previewed = !!done && !counts.queued; $pt("pt-b-psum").textContent = done ? `Preview: ${txt}. Nothing was changed.` : ""; b.lastAction = ""; }
+  else { $pt("pt-b-sum").textContent = done ? `Finished: ${txt}.` : `Stopped: ${txt}.`; b.lastAction = action; b.previewed = false; $pt("pt-b-confirm").value = ""; }
+  if (done && done.error) ptSay("pt-b-msg", done.error, "err");
+  $pt("pt-b-retry").hidden = dry || !counts.failed;
+  $pt("pt-b-csv").hidden = !b.order.length;
+  ptBulkGate();
+}
+function ptBulkCsv() {
+  const b = ptState.b, u = ptBulkUser();
+  ptDownloadCsv(`prompt-bulk-${ptBulkAction()}-${new Date().toISOString().slice(0, 10)}.csv`,
+    [["Tenant", "name"], ["Tenant id", "id"], ["Email", () => u.email], ["Status", r => PT_STATE[r.state] || r.state], ["HTTP status", "status"], ["Detail", "message"]],
+    b.order.map(id => ({id, ...b.results[id]})));
+}
+
+// ── Policies ─────────────────────────────────────────────────────────────
+const PT_POLICY_TEMPLATE = {"Sensitive Data": {"action": "redact", "data_types": []}, "Secrets": {"action": "redact_all", "data_types": []},
+  "Regex": {"action": "redact", "redact_text": "[REDACTED]", "rules": []}, "Topics Detector": {"monitored": [], "blocked": []},
+  "Harmful Content Moderator": {"categories": []}};
+async function ptLoadPolicies() {
+  ptBusy = true;
+  $pt("pt-p-rows").innerHTML = ptSkel(5, 3); ptSay("pt-p-msg", "");
+  const q = ptQs(ptState.p.type ? {type: ptState.p.type} : {});
+  const r = await ptApi("/api/prompt/policies?" + q);
+  ptBusy = false;
+  if (!r.ok) { ptState.p.data = null; $pt("pt-p-rows").innerHTML = ""; return ptSay("pt-p-msg", ptErrText(r, "policies"), "err", ptRetryable(r) ? ptLoadPolicies : null); }
+  ptState.p.data = r.data.policies || [];
+  ptRenderPolicies();
+}
+function ptRenderPolicies() {
+  const rows = ptState.p.data;
+  $pt("pt-p-rows").innerHTML = rows.length ? rows.map(p => `<tr>
+      <td>${_ptEsc(p.name)}</td><td>${_ptEsc(p.policyType)}</td><td class="pt-id">${_ptEsc(p.id)} ${ptCopyBtn(p.id)}</td>
+      <td>${Object.keys(p.promptContent || {}).map(k => `<span class="pt-lic">${_ptEsc(k)}</span>`).join("") || '<span class="eap-muted">none shown</span>'}</td>
+      <td class="pt-acts"><button class="btn btn-sm" data-view="${_ptEsc(p.id)}" aria-expanded="${ptState.p.open === p.id}">${ptState.p.open === p.id ? "Hide" : "View"} JSON</button>
+        ${p.policyType === "Employees" ? `<button class="btn btn-sm" data-pedit="${_ptEsc(p.id)}">Edit</button> <button class="btn btn-sm" data-pdel="${_ptEsc(p.id)}">Delete</button>` : ""}</td></tr>
+      ${ptState.p.open === p.id ? `<tr><td colspan="5"><pre class="pt-json">${syntaxHighlight(JSON.stringify(p.promptContent || {}, null, 2))}</pre></td></tr>` : ""}`).join("")
+    : ptEmpty(5, ptState.p.type ? `No ${ptState.p.type} policies in this tenant.` : "No policies in this tenant.");
+  ptWireCopy($pt("pt-p-rows"));
+  const byId = id => rows.find(p => p.id === id);
+  $pt("pt-p-rows").querySelectorAll("[data-view]").forEach(b => b.onclick = () => { ptState.p.open = ptState.p.open === b.dataset.view ? "" : b.dataset.view; ptRenderPolicies(); });
+  $pt("pt-p-rows").querySelectorAll("[data-pedit]").forEach(b => b.onclick = () => ptPolicyForm(byId(b.dataset.pedit)));
+  $pt("pt-p-rows").querySelectorAll("[data-pdel]").forEach(b => b.onclick = () => ptDeletePolicy(byId(b.dataset.pdel)));
+}
+function ptPolicyForm(p) {
+  const edit = !!p;
+  ptModal({title: edit ? `Edit policy: ${p.name}` : `Create an Employees policy in ${ptTenantText()}`, ok: edit ? "Replace policy" : "Create policy", danger: edit,
+    body: `${edit ? `<div class="pt-warn" style="margin-bottom:10px"><b>This replaces the whole policy.</b> Detectors you leave out are removed, detectors you include are turned on, and settings this API doesn't show (other detectors, thresholds) are reset to defaults. Don't use it on a policy tuned in the Prompt Security console.<br><label class="chr-chk" style="margin-top:6px"><input type="checkbox" id="pt-m-ack"> I understand: replace the whole policy</label></div>` : ""}
+      <div class="pt-form"><label for="pt-m-pname">Name</label><input type="text" id="pt-m-pname" value="${_ptEsc(edit ? p.name : "")}">
+      <label for="pt-m-json">promptContent</label><textarea id="pt-m-json" spellcheck="false">${_ptEsc(JSON.stringify(edit ? p.promptContent || {} : PT_POLICY_TEMPLATE, null, 2))}</textarea></div>
+      <div class="eap-muted" style="font-size:12px;margin-top:6px">Detectors: Sensitive Data, Secrets, Regex, Topics Detector, Harmful Content Moderator, Natural Language Guardrails. You can paste a whole policy ({"name", "type", "promptContent"}) or just its promptContent.</div>`,
+    onOk: async () => {
+      let content;
+      try { content = JSON.parse($pt("pt-m-json").value || "{}"); } catch (e) { return "promptContent is not valid JSON: " + e.message; }
+      let name = $pt("pt-m-pname").value.trim();
+      if (content && content.promptContent && typeof content.promptContent === "object") { name = name || content.name || ""; content = content.promptContent; }
+      if (!name) return "Name is required.";
+      if (edit && !$pt("pt-m-ack").checked) return "Tick the box to confirm you want to replace the whole policy.";
+      const r = edit ? await ptApi(`/api/prompt/policies/${encodeURIComponent(p.id)}?` + ptQs(), {method: "PUT", body: {name, promptContent: content, confirmReplace: true}})
+                     : await ptApi("/api/prompt/policies?" + ptQs(), {method: "POST", body: {name, promptContent: content}});
+      if (!r.ok) return ptErrText(r, "policies");
+      const newId = !edit && r.data.policy ? r.data.policy.id : "";
+      ptLoadPolicies().then(() => ptSay("pt-p-msg", edit ? `Replaced ${name}.` : `Created ${name}${newId ? ` (id ${newId})` : " (its id did not come back yet; reload in a moment)"}. It has no effect until a Security Rule uses it.`, "ok"));
+      return true;
+    }});
+}
+function ptDeletePolicy(p) {
+  ptModal({title: "Delete policy", ok: "Delete", danger: true,
+    body: `<div class="modal-desc">Delete <b>${_ptEsc(p.name)}</b> from <b>${_ptEsc(ptTenantText())}</b>? Prompt Security refuses if it is the tenant's last Employees policy or a Security Rule still uses it.</div>`,
+    onOk: async () => {
+      const r = await ptApi(`/api/prompt/policies/${encodeURIComponent(p.id)}?` + ptQs({policyName: p.name}), {method: "DELETE"});
+      if (!r.ok) return ptErrText(r, "policies");
+      ptLoadPolicies().then(() => ptSay("pt-p-msg", `Deleted ${p.name}.`, "ok"));
+      return true;
+    }});
+}
+
+// ── Settings: keys, test, audit ──────────────────────────────────────────
+async function ptLoadKeys() {
+  const r = await ptApi("/api/prompt/keys");
+  ptState.keys = r.ok ? r.data : {active: "", keys: []};
+  if (!r.ok) ptSay("pt-k-msg", ptErrText(r), "err");
+  ptRenderStrip(); ptRenderKeys();
+}
+function ptRenderKeys() {
+  const k = ptState.keys || {keys: []};
+  $pt("pt-k-rows").innerHTML = k.keys.length ? k.keys.map(x => `<tr>
+      <td>${_ptEsc(x.label)} ${x.label === k.active ? '<span class="badge-ok">active</span>' : ""}</td><td class="pt-id">psk_…${_ptEsc(x.last4)}</td>
+      <td class="pt-id">${_ptEsc(x.base_url)}</td><td class="eap-muted" id="pt-k-test-${_ptEsc(x.label).replace(/\W/g, "_")}"></td>
+      <td class="pt-acts">${x.label === k.active ? "" : `<button class="btn btn-sm" data-use="${_ptEsc(x.label)}">Use</button> `}<button class="btn btn-sm" data-test="${_ptEsc(x.label)}">Test connection</button>
+        <button class="btn btn-sm" data-kedit="${_ptEsc(x.label)}">Replace</button> <button class="btn btn-sm" data-kdel="${_ptEsc(x.label)}">Delete</button></td></tr>`).join("")
+    : ptEmpty(5, "No keys yet. Add one below.");
+  const rows = $pt("pt-k-rows");
+  rows.querySelectorAll("[data-use]").forEach(b => b.onclick = async () => { const r = await ptApi(`/api/prompt/keys/${encodeURIComponent(b.dataset.use)}/activate`, {method: "POST"}); if (r.ok) { ptState.keys = r.data; ptAfterKeyChange(); } else ptSay("pt-k-msg", ptErrText(r), "err"); });
+  rows.querySelectorAll("[data-test]").forEach(b => b.onclick = async () => {
+    const cell = $pt("pt-k-test-" + b.dataset.test.replace(/\W/g, "_")); cell.innerHTML = '<span class="skel" style="width:90px"></span>';
+    const r = await ptApi(`/api/prompt/keys/${encodeURIComponent(b.dataset.test)}/test`, {method: "POST"});
+    const d = r.data || {};
+    cell.innerHTML = r.ok && d.ok ? `<span class="badge-ok">OK</span> ${_ptEsc(d.message)}` : `<span class="badge-err">${_ptEsc(d.status || r.status || "error")}</span> ${_ptEsc(d.message || ptErrText(r))}`;
+  });
+  rows.querySelectorAll("[data-kedit]").forEach(b => b.onclick = () => { const x = k.keys.find(y => y.label === b.dataset.kedit);
+    $pt("pt-k-formtitle").textContent = `Replace key: ${x.label}`; $pt("pt-k-label").value = x.label; $pt("pt-k-label").dataset.old = x.label;
+    $pt("pt-k-key").value = ""; $pt("pt-k-key").placeholder = `leave blank to keep psk_…${x.last4}`; $pt("pt-k-url").value = x.base_url; $pt("pt-k-cancel").hidden = false; $pt("pt-k-label").focus(); });
+  rows.querySelectorAll("[data-kdel]").forEach(b => b.onclick = () => ptModal({title: "Delete key", ok: "Delete", danger: true,
+    body: `<div class="modal-desc">Delete the key <b>${_ptEsc(b.dataset.kdel)}</b> from this computer? It stays valid in Prompt Security until you revoke it there.</div>`,
+    onOk: async () => { const r = await ptApi(`/api/prompt/keys/${encodeURIComponent(b.dataset.kdel)}`, {method: "DELETE"}); if (!r.ok) return ptErrText(r); ptState.keys = r.data; ptAfterKeyChange(); return true; }}));
+}
+function ptKeyFormReset() {
+  $pt("pt-k-formtitle").textContent = "Add a key"; $pt("pt-k-label").value = ""; delete $pt("pt-k-label").dataset.old;
+  $pt("pt-k-key").value = ""; $pt("pt-k-key").placeholder = "psk_…"; $pt("pt-k-url").value = "https://uswest.prompt.security"; $pt("pt-k-cancel").hidden = true;
+}
+async function ptSaveKey() {
+  const body = {label: $pt("pt-k-label").value.trim(), key: $pt("pt-k-key").value.trim(), base_url: $pt("pt-k-url").value.trim(), old_label: $pt("pt-k-label").dataset.old || ""};
+  const r = await ptApi("/api/prompt/keys", {method: "POST", body});
+  $pt("pt-k-key").value = "";   // the key leaves the page as soon as it is sent
+  if (!r.ok) return ptSay("pt-k-msg", ptErrText(r), "err");
+  ptState.keys = r.data; ptKeyFormReset(); ptSay("pt-k-msg", `Saved ${body.label}.`, "ok"); ptAfterKeyChange();
+}
+function ptAfterKeyChange() {
+  ptState.t = {...ptState.t, data: null, lic: {}, page: 1}; ptState.b.all = null; ptState.b.sel.clear();
+  ptSetTenant({id: "", name: ""}); ptState.u.data = null; ptState.p.data = null;
+  ptRenderStrip(); ptRenderKeys(); ptLoadAudit();
+}
+async function ptLoadAudit() {
+  const r = await ptApi("/api/prompt/audit?limit=50");
+  const e = r.ok ? r.data.entries || [] : [];
+  $pt("pt-a-rows").innerHTML = e.length ? e.map(x => `<tr><td class="eap-muted">${_ptEsc(x.ts)}</td><td>${_ptEsc(x.actor)}</td><td>${_ptEsc(x.key_label)}</td>
+      <td>${_ptEsc(x.tenant_name || x.tenant_id || "own")}</td><td>${_ptEsc(x.action)}</td><td>${_ptEsc(x.target)}</td>
+      <td>${x.status >= 400 ? `<span class="badge-err">${x.status}</span>` : `<span class="badge-ok">${x.status}</span>`} ${_ptEsc(x.result)}</td></tr>`).join("")
+    : ptEmpty(7, "No changes yet.");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Platform churn (LWT-2192): trend of uninstalls and moves to other consoles
 // ═══════════════════════════════════════════════════════════════════════════
 const chState = {months: 12, gran: "month", console: [], dest: [], inds: null, q: "", view: "accounts", stack: "indicator", sort: {key: "", dir: 1}, account: ""};
@@ -6965,6 +7751,7 @@ function chInit() {
   document.querySelectorAll("#ch-stack .result-tab").forEach(b => b.onclick = () => { chState.stack = b.dataset.stack; chRender(); });
   document.querySelectorAll("#ch-view .result-tab").forEach(b => b.onclick = () => { chState.view = b.dataset.view; chState.sort = {key: "", dir: 1}; chRender(); });
   document.getElementById("ch-sync").onclick = chSync;
+  document.getElementById("ch-report-btn").onclick = chrOpen;
   document.getElementById("ch-export-btn").onclick = e => { e.stopPropagation(); document.getElementById("ch-export-dd").classList.toggle("open"); };
   document.addEventListener("click", () => document.getElementById("ch-export-dd").classList.remove("open"));
   document.getElementById("ch-d-close").onclick = chCloseDrawer;
@@ -6996,6 +7783,76 @@ function chQuery() {
   if (chState.inds && chState.inds.length) qs.set("indicators", chState.inds.join(","));
   return qs;
 }
+// ── Generate report: the dialog, the request and the download ─────────────────
+let chrBusy = false;
+// the page's indicator picks, only when they narrow the default (every enabled indicator ticked = no filter)
+const chrIndicators = () => (chState.inds && chState.inds.length && chData && chState.inds.length < chData.indicators.length) ? chState.inds : [];
+const $chr = id => document.getElementById(id);
+function chrOpen() {
+  if (!chData) return;
+  const known = [3, 6, 12, 24];
+  $chr("chr-months").value = known.includes(chState.months) ? String(chState.months) : "12";
+  $chr("chr-from").value = chData.start; $chr("chr-to").value = chData.end;
+  $chr("chr-gran").dataset.gran = chState.gran;
+  document.querySelectorAll("#chr-gran .result-tab").forEach(b => { b.classList.toggle("active", b.dataset.gran === chState.gran); b.onclick = () => { $chr("chr-gran").dataset.gran = b.dataset.gran; document.querySelectorAll("#chr-gran .result-tab").forEach(x => x.classList.toggle("active", x === b)); }; });
+  msInit("chr-consoles", {placeholder: "All consoles", noun: "Consoles", options: []});
+  msSetOptions("chr-consoles", chData.consoles.map(c => ({value: c, label: _chLabel(c)})));
+  msSetValue("chr-consoles", chState.console, true);
+  $chr("chr-dest").value = chState.dest.length === 1 ? chState.dest[0] : "";
+  $chr("chr-preset").value = "share";
+  $chr("chr-months").onchange = () => { $chr("chr-custom").style.display = $chr("chr-months").value === "custom" ? "" : "none"; chrHint(); };
+  ["chr-from", "chr-to", "chr-preset", "chr-dest"].forEach(id => $chr(id).onchange = chrHint);
+  $chr("chr-custom").style.display = "none";
+  $chr("chr-msg").style.display = "none";
+  $chr("chr-cancel").onclick = () => $chr("chr-backdrop").classList.add("hidden");
+  $chr("chr-go").onclick = chrGenerate;
+  $chr("chr-backdrop").classList.remove("hidden");
+  chrHint();
+}
+function chrQuery() {
+  const qs = new URLSearchParams();
+  if ($chr("chr-months").value === "custom") { qs.set("start", $chr("chr-from").value); qs.set("end", $chr("chr-to").value); }
+  else qs.set("months", $chr("chr-months").value);
+  qs.set("granularity", $chr("chr-gran").dataset.gran || "month");
+  const consoles = msValue("chr-consoles"); if (consoles.length) qs.set("consoles", consoles.join(","));
+  if ($chr("chr-dest").value) qs.set("destination", $chr("chr-dest").value);
+  if (chrIndicators().length) qs.set("indicators", chrIndicators().join(","));
+  qs.set("preset", $chr("chr-preset").value);
+  qs.set("format", ["pptx", "xlsx"].filter(f => $chr("chr-" + f).checked).join(","));
+  return qs;
+}
+function chrHint() {
+  const parts = [];
+  if (chrIndicators().length) parts.push("Uses the indicators ticked on the page.");
+  if (chData && chData.last_sync) parts.push(`Data as of ${chData.last_sync}.`);
+  if ($chr("chr-preset").value === "full") parts.push("The full version holds account IDs and console addresses: keep it internal.");
+  $chr("chr-hint").textContent = parts.join(" ");
+}
+async function chrGenerate() {
+  if (chrBusy) return;
+  const msg = $chr("chr-msg"), go = $chr("chr-go"), qs = chrQuery();
+  const say = (text, bad) => { msg.textContent = text; msg.style.display = text ? "" : "none"; msg.style.color = bad ? "var(--error)" : "var(--text-dim)"; };
+  if (!qs.get("format")) return say("Choose at least one file type.", true);
+  if (qs.has("start") && (!qs.get("start") || !qs.get("end"))) return say("Pick both a start and an end month.", true);
+  chrBusy = true; go.disabled = true; go.textContent = "Generating…"; say("Building the report from the data held now. This can take up to a minute for a long period.");
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 240000);
+  try {
+    const resp = await fetch("/api/churn/report?" + qs.toString(), {signal: ctl.signal});
+    if (!resp.ok) {
+      let m = `HTTP ${resp.status}`; try { m = (await resp.json()).error || m; } catch (e) {}
+      return say(m, true);
+    }
+    const name = ((resp.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)"?/) || [])[1] || "s1-churn-report";
+    const warn = decodeURIComponent(resp.headers.get("X-Report-Warnings") || "");
+    const url = URL.createObjectURL(await resp.blob());
+    const a = Object.assign(document.createElement("a"), {href: url, download: name});
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    say(`Downloaded ${name}.` + (warn ? ` Not included: ${warn}` : ""), !!warn);
+  } catch (e) {
+    say(e.name === "AbortError" ? "The report took longer than 4 minutes. Try a shorter period or fewer consoles." : "Could not generate the report: " + e.message, true);
+  } finally { clearTimeout(timer); chrBusy = false; go.disabled = false; go.textContent = "Generate and download"; }
+}
+
 function chSyncHash() {
   const qs = chQuery(); qs.delete("consoles"); if (chState.console.length) qs.set("console", chState.console.join(","));
   qs.set("view", chState.view); qs.set("stack", chState.stack);

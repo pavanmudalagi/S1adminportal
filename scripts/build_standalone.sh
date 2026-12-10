@@ -53,6 +53,7 @@ pyinstaller \
   --clean \
   --noconfirm \
   --onefile \
+  --collect-data pptx \
   --name s1am \
   run_s1am.py
 

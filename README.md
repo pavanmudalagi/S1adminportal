@@ -408,6 +408,38 @@ Exports: CSV of devices (latest record each, with accountId / groupId / siteId /
 account name / description / user), accounts, or the trend per period; or one Excel workbook with Trend, Accounts,
 Competitors, Destinations and Devices sheets. Deep links: `#churn?months=24&granularity=quarter&destination=competitor&account=CODE:ID`.
 
+## Prompt Tenants Management
+
+Sidebar **Prompt Security → Prompt Tenants Management**. Works with Prompt Security's REST API
+(`docs/prompt-security-openapi.json`): list an MSSP's customer tenants and their licenses, manage each tenant's
+users (list, add, change role, remove), add or remove one user across many tenants at once, and manage Employees
+policies. Tabs: Tenants · Users · Bulk actions · Policies · Settings.
+
+**How calls flow.** The browser only talks to the portal (`/api/prompt/*`). The portal adds
+`Authorization: Api <psk_key>` and, when a customer tenant is picked in the header, `x-ps-target-tenant: <id>`.
+That header is never sent on the two MSSP endpoints (`/api/tenants/child-tenants` and `…/licenses`). Upstream
+status codes pass through unchanged; errors come back as `{status, message}`. Each upstream call has a 5 s connect
+and 30 s read timeout. Bulk jobs run at most 5 tenants at a time, and one tenant failing never stops the others.
+
+**Setup.** Open the Settings tab and add a key: a label, the `psk_…` key (Prompt Security → Platform Settings →
+API Keys) and the console URL (default `https://uswest.prompt.security`; it must be an `https://…prompt.security`
+address). "Test connection" calls `GET /api/tenants/child-tenants?pageSize=1` and says whether the key is an MSSP
+key (customer tenants come back) or a plain tenant key. User management needs an **Admin** key; policy changes need
+**Editor** or **Admin**; reading tenants, licenses and policies works with any role.
+
+| What | Where | Notes |
+|---|---|---|
+| API keys | `~/.config/s1am/prompt_keys.json` | Mode 0600, written atomically, like the portal's other secrets (no encryption at rest, the same as `~/.config/s1am/config`). Override with `S1AM_PROMPT_KEYS_PATH`. Only the last 4 characters are ever sent to the browser; keys are never logged. |
+| Audit trail | `~/.config/s1am/prompt.db` (table `audit`) | One row per create, update or delete (including bulk, and key changes): when, who (`[eap] actioned_by`, else the Salesforce identity, else the OS user), key label, tenant, action, target, HTTP status, result. Request bodies are hashed, never stored. Override with `S1AM_PROMPT_DB_PATH`. The last 50 rows show in Settings. |
+| Test-only host override | `S1AM_PROMPT_ALLOW_ANY_HOST=1` | Lets the console URL be any https host, or http on localhost, for a local fake server. Never set it in normal use. |
+
+**Behaviour worth knowing**
+- Creating a user returns 201 when they were added and 200 when they were already in the tenant (left unchanged); the page says which.
+- Removing a user removes them from that tenant only; they keep their other tenants. The portal sends the email in the DELETE body, as the API requires.
+- Bulk remove first looks the user up in every tenant (Found / Not present), needs the preview, then a typed `REMOVE`. Results can be retried (failed rows only) and exported to CSV.
+- Updating a policy **replaces the whole policy**: detectors left out are removed and settings the API doesn't show are reset. The page asks for confirmation. A policy has no effect until a Security Rule uses it (set in the Prompt Security console). Deleting the last Employees policy, or one a Security Rule uses, returns 409 with Prompt Security's message.
+- Child-tenant pages are at most 50 rows (the API's maximum).
+
 ## Build A Standalone App (shareable)
 
 Build a standalone binary with PyInstaller:

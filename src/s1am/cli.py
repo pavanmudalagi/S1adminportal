@@ -1032,6 +1032,36 @@ def _add_list_options(p, search_help):
                    help="Keep only these fields in each row, in this order (dotted paths allowed, e.g. licenses.bundles)")
 
 
+def cmd_churn_report(args):
+    """Executive churn report (.pptx deck and .xlsx workbook) from the churn data already held in churn.db.
+    Read-only: opens the database read-only and never contacts SentinelOne."""
+    from pathlib import Path
+    from .churn import report as rp
+    try:
+        start, end = rp.resolve_range(months=args.months, start=args.date_from, end=args.date_to)
+        formats = [f.lower() for f in rp.csv_list(args.format)] or list(rp.FORMATS)
+        bad = [f for f in formats if f not in rp.FORMATS]
+        if bad:
+            raise rp.ReportError(f"Unknown format: {', '.join(bad)} (use pptx, xlsx or pptx,xlsx)")
+        consoles = [] if args.consoles.strip().lower() == "all" else rp.csv_list(args.consoles)
+        data = rp.build(args.db or rp.default_db_path(), start, end, args.granularity, consoles, rp.csv_list(args.destination),
+                        rp.csv_list(args.indicators), args.preset)
+    except rp.ReportError as exc:
+        raise ValueError(str(exc)) from exc
+    files, errors = rp.generate(data, formats)
+    out = Path(args.out).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, blob in files.values():
+        (out / name).write_bytes(blob)
+        written.append(str(out / name))
+    _print_json({"files": written, "errors": errors, "period": data["period"]["text"], "preset": data["preset"], "data_as_of": data["last_sync"]})
+    if errors:
+        for fmt, msg in errors.items():
+            print(f"Error ({fmt}): {msg}", file=sys.stderr)
+        sys.exit(2 if files else 1)
+
+
 def cmd_accounts_filter(args):
     """Accounts on one, several or all consoles that match setting / SKU / add-on filters. Read-only."""
     from .accounts import service as af
@@ -1193,6 +1223,21 @@ def build_parser():
     accounts_filter.add_argument("--account-types", dest="account_types", help="Account type: Trial, Paid, or both")
     accounts_filter.add_argument("--workers", type=int, default=4, help="Consoles fetched at the same time (default 4)")
     accounts_filter.set_defaults(func=cmd_accounts_filter)
+
+    churn_report = sub.add_parser("churn-report", help="Executive churn report: a .pptx deck and a matching .xlsx, from the churn data held locally")
+    churn_report.add_argument("--months", type=int, help="Last N months, ending this month (default 12)")
+    churn_report.add_argument("--from", dest="date_from", metavar="YYYY-MM", help="First month (use with --to)")
+    churn_report.add_argument("--to", dest="date_to", metavar="YYYY-MM", help="Last month (use with --from)")
+    churn_report.add_argument("--granularity", choices=["month", "quarter", "year"], default="month")
+    churn_report.add_argument("--consoles", default="all", help="all (default) or a comma-separated list, e.g. USEA1,EUCE1")
+    churn_report.add_argument("--destination", help="Only moves to these kinds of console: competitor, sentinelone, other, internal")
+    churn_report.add_argument("--indicators", help="Only these indicators, e.g. uninstalled,move_completed (default: all enabled)")
+    churn_report.add_argument("--format", default="pptx,xlsx", help="pptx, xlsx or pptx,xlsx (default both)")
+    churn_report.add_argument("--preset", choices=["full", "share"], default="share",
+                              help="share (default): account names only, no IDs or console addresses; full: everything")
+    churn_report.add_argument("--out", default=".", help="Folder for the files (default: the current folder)")
+    churn_report.add_argument("--db", help=argparse.SUPPRESS)
+    churn_report.set_defaults(func=cmd_churn_report)
 
     lookup_bulk = sub.add_parser(
         "lookup-accounts-bulk",
