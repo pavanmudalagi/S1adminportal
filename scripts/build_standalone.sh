@@ -69,6 +69,7 @@ pyinstaller \
   --noconfirm \
   --onefile \
   --collect-data pptx \
+  --paths src \
   --name s1am \
   run_s1am.py
 
@@ -121,6 +122,7 @@ EOF
 
 # ── Optional zip ─────────────────────────────────────────────────────────────
 ZIPNAME="s1am-${PLATFORM}.zip"
+rm -f "$OUTPUT_DIR"/*.zip "$ZIPNAME"   # never pack an older zip into the new one
 (cd "$OUTPUT_DIR" && zip -qr "../$ZIPNAME" .)
 echo "==> Zip: $ROOT_DIR/$ZIPNAME"
 echo "==> Done. Binary: $OUTPUT_DIR/$BIN_NAME"

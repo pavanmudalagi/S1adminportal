@@ -17,3 +17,4 @@ __pycache__/
 console*.txt
 console*.json
 .venv-*/
+s1am-*.zip

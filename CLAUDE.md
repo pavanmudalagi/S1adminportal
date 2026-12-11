@@ -20,6 +20,7 @@ python -m s1am --profile acme list-agents --all
 # Run web UI (opens browser at http://127.0.0.1:5173)
 python run_web.py                       # run_web.py auto-adds src/ to sys.path
 ./scripts/start.sh [--port 8080] [--no-browser]   # sets PYTHONPATH=src automatically
+./scripts/stop.sh [--port 8080] [--force]          # stops watcher, server and UI commands; --force during a sync
 # The web server reloads itself on code changes and re-reads index.html on every change; no restart needed.
 
 # Run tests

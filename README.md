@@ -61,6 +61,10 @@ python run_web.py --port 8080 --no-browser
 python run_web.py --no-reload # turn live reload off
 ```
 
+Stop it with `./scripts/stop.sh`. That stops the watcher, the server (and the usage and churn schedulers inside it) and
+any command the UI is still running. It refuses while a usage or churn sync is running unless you add `--force`, and
+`--port PORT` stops only the server on that port. Only processes started from this folder are touched.
+
 **No restarts after changes.** Edits to `index.html` show on the next browser refresh. Edits to any
 Python or JSON file under `src/s1am` make the server reload itself within about a second; the port
 stays open throughout. A reload waits until nothing is running (no usage or churn sync, no open
