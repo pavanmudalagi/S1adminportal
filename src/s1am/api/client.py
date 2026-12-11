@@ -1,6 +1,6 @@
 import json
 import time
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -52,6 +52,8 @@ class SentinelOneClient:
 
     def _build_url(self, path):
         if path.startswith("http://") or path.startswith("https://"):
+            if urlparse(path).netloc.lower() != urlparse(self.base_url).netloc.lower():
+                raise ValueError("An absolute URL must be on the console's own host")
             return path
         path = path.lstrip("/")
         base = f"{self.base_url}{self.api_path}/"

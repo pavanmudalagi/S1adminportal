@@ -1144,8 +1144,8 @@ def to_csv(rows, products, level, month, rules):
         head += [f"{p['label']} ({p['unit']}, {rules[p['key']]})", f"{p['label']} state"]
     w.writerow(head)
     for r in rows:
-        line = [r["console"], r["account_id"], r["account"], r.get("salesforce_id", "") if level == "account" else r.get("site_id", ""),
-                *([r.get("site", "")] if level == "site" else []), r["state"]]
+        line = [r["console"], r["account_id"], _csv_safe(r["account"]), r.get("salesforce_id", "") if level == "account" else r.get("site_id", ""),
+                *([_csv_safe(r.get("site", ""))] if level == "site" else []), r["state"]]
         for p in products:
             v = r.get(p["key"])
             line += ["" if v is None else (round(v, 2) if isinstance(v, float) else v), r.get(p["key"] + "_state", "")]
@@ -1242,3 +1242,10 @@ def months_to_sync(today=None):
     cur = today.strftime("%Y-%m")
     prev = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     return [prev, cur]
+
+
+def _csv_safe(v):
+    """Spreadsheet apps run a cell that starts with = + - @ as a formula: prefix such text with an apostrophe."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "@", "\t", "\r") or (isinstance(v, str) and v[:1] == "-" and not re.fullmatch(r"-[\d.,]*", v)):
+        return "'" + v
+    return v

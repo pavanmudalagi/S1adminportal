@@ -1,0 +1,34 @@
+# Exact versions tested with s1am (Python 3.12). Install with: pip install -r requirements.lock
+# Regenerate after changing requirements.txt: fresh venv, pip install -r requirements.txt, pip freeze.
+attrs==26.1.0
+blinker==1.9.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+cryptography==51.0.1
+et_xmlfile==2.0.0
+Flask==3.1.3
+idna==3.22
+isodate==0.7.2
+itsdangerous==2.2.0
+Jinja2==3.1.6
+lxml==6.2.1
+MarkupSafe==3.0.4
+more-itertools==11.2.1
+msal==1.40.0
+openpyxl==3.1.5
+pillow==13.0.0
+platformdirs==4.14.10
+pycparser==3.12
+PyJWT==2.15.1
+python-pptx==1.0.2
+requests==2.34.2
+requests-file==3.0.1
+requests-toolbelt==1.0.0
+simple-salesforce==1.12.11
+typing_extensions==4.16.0
+urllib3==2.8.0
+Werkzeug==3.1.9
+xlsxwriter==3.3.5
+zeep==4.3.3

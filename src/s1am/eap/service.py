@@ -824,6 +824,11 @@ def export_workbook(st, path, level="full", groups=None, sheets=None):
             cell.font = Font(bold=True)
         sheet.freeze_panes = "B2"
         sheet.auto_filter.ref = sheet.dimensions
+    for sheet in (ws, cl, tr):
+        for row in sheet.iter_rows(min_row=2):
+            for cell in row:
+                if isinstance(cell.value, str) and cell.value.startswith("="):
+                    cell.data_type = "s"     # text, even when it looks like a formula
     for key, sheet in (("summary", ws), ("list", cl), ("tracker", tr)):
         if key not in sheets:
             wb.remove(sheet)

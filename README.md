@@ -11,7 +11,7 @@ A small Python CLI and client wrapper to automate SentinelOne account management
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # or requirements.lock for the exact tested versions
 pip install -e .        # optional: puts `s1am` and `python -m s1am` on the venv from any directory
 ```
 
@@ -87,6 +87,18 @@ global: the Accounts table and the account editor reload for the new console whe
 Wherever a console is named (console pickers, the EAP, Marketplace, Usage and Churn tables and drawers, the account
 editor badge) the name links to that console's URL from its profile, shown in full on hover; the ↗ button next to the
 console switcher opens the active console. `/api/profiles` carries the base URL for this, never a token.
+
+**Local only, by design.** The server has no login and holds every console token, so it guards itself:
+- It answers only to `127.0.0.1`, `localhost` or `[::1]`. Any other `Host` (your Mac's name, a LAN IP, a DNS-rebinding
+  page) gets 403. `run_web.py --host` refuses anything but loopback unless `S1AM_ALLOW_REMOTE=1` is set.
+- Every POST, PUT, PATCH or DELETE must carry `X-S1AM: 1`. The page adds it to every `fetch`, and browsers will not
+  send it cross-site, so other web pages cannot drive the portal. A script calling the API directly must send it too:
+  `curl -H 'X-S1AM: 1' -H 'Content-Type: application/json' -X POST …`. GET downloads need nothing.
+- A Base URL typed into ⚙ Settings for another host never borrows the saved token; type that console's token too.
+- Raw API Call accepts a full URL only on the console's own host.
+- Spreadsheet exports keep text that looks like a formula (`=…`, `+…`, `@…`) as text; CSV exports prefix it with `'`.
+- `~/.config/s1am/config` is written owner-only (0600).
+After pulling this change, refresh any open portal tab: a page loaded before it does not send the header.
 
 ## Accounts page
 

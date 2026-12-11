@@ -34,6 +34,26 @@ def _persistent_secret_key() -> bytes:
 app = Flask(__name__, template_folder="templates")
 app.secret_key = _persistent_secret_key()
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+
+_ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+@app.before_request
+def _local_only():
+    host = (request.host or "").rsplit(":", 1)[0].lower()
+    if host not in _ALLOWED_HOSTS:
+        return jsonify({"error": "Forbidden host"}), 403
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.headers.get("X-S1AM") != "1":
+        return jsonify({"error": "Missing X-S1AM header"}), 403
+
+
+@app.after_request
+def _security_headers(resp):
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    return resp
 # Re-read index.html when it changes, so page edits show on a browser refresh without a server restart.
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 app.jinja_env.auto_reload = True
@@ -626,8 +646,15 @@ def _resolved_creds():
     file_prefix = cfg.auth_prefix       if cfg else ""
 
     base_url    = session.get("base_url")    or os.environ.get("S1_BASE_URL", "")         or file_url
-    api_token   = session.get("api_token")   or os.environ.get("S1_API_TOKEN", "")        or file_token
-    pq_token    = session.get("pq_token")    or os.environ.get("S1_POWERQUERY_TOKEN", "") or file_pq
+    saved_url = os.environ.get("S1_BASE_URL", "") or file_url
+    from urllib.parse import urlparse as _up
+    if session.get("base_url") and _up(session["base_url"]).netloc.lower() != _up(saved_url).netloc.lower():
+        # A session URL on another host never borrows the saved token: it would be sent to that host.
+        api_token = session.get("api_token") or ""
+        pq_token  = session.get("pq_token") or ""
+    else:
+        api_token   = session.get("api_token")   or os.environ.get("S1_API_TOKEN", "")        or file_token
+        pq_token    = session.get("pq_token")    or os.environ.get("S1_POWERQUERY_TOKEN", "") or file_pq
     auth_prefix = session.get("auth_prefix") or os.environ.get("S1_AUTH_PREFIX", "")      or file_prefix
 
     return base_url, api_token, pq_token, auth_prefix
@@ -1967,8 +1994,10 @@ def eap_summary():
 def eap_seed():
     svc, st = _eap()
     body = request.get_json() or {}
-    path = os.path.expanduser(body.get("path") or "")
-    if not path or not os.path.exists(path):
+    path = os.path.realpath(os.path.expanduser(body.get("path") or ""))
+    if not path.lower().endswith(".xlsx") or not path.startswith(str(Path.home()) + os.sep):
+        return jsonify({"error": "Give the path to an .xlsx file in your home folder"}), 400
+    if not os.path.exists(path):
         return jsonify({"error": "Give the path to 'EAP - Customer List.xlsx'"}), 400
     try:
         return jsonify(svc.seed_customer_list(st, path))
@@ -2010,6 +2039,10 @@ def get_credentials():
 @app.route("/api/credentials", methods=["POST"])
 def save_credentials():
     data = request.get_json() or {}
+    if data.get("base_url"):
+        err = _console_input_error("x", str(data["base_url"]).strip().rstrip("/"))
+        if err:
+            return jsonify({"success": False, "error": err}), 400
     for key in ("base_url", "api_token", "pq_token", "auth_prefix"):
         val = data.get(key)
         if val is not None:
@@ -2646,7 +2679,9 @@ def agent_versions_export():
 
     for row_idx, row in enumerate(rows, 2):
         for col_idx, (key, _) in enumerate(COLUMNS, 1):
-            ws.cell(row=row_idx, column=col_idx, value=row.get(key, ""))
+            c = ws.cell(row=row_idx, column=col_idx, value=row.get(key, ""))
+            if isinstance(c.value, str) and c.value.startswith("="):
+                c.data_type = "s"
 
     for col in ws.columns:
         max_len = max((len(str(c.value or "")) for c in col), default=10)

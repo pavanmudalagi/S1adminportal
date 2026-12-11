@@ -84,9 +84,13 @@ class Config:
         if api_token:   parser.set(name, "s1_api_token",         api_token)
         if pq_token:    parser.set(name, "s1_powerquery_token",  pq_token)
         if auth_prefix: parser.set(name, "s1_auth_prefix",       auth_prefix)
-        cfg_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(str(cfg_path), "w") as f:
+        cfg_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        tmp = cfg_path.with_suffix(".tmp")
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
             parser.write(f)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, cfg_path)
 
     def _prompt_missing_values(self):
         if not sys.stdin.isatty():

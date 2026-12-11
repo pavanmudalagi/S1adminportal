@@ -39,6 +39,8 @@ def main():
     parser.add_argument("--no-reload", action="store_true",
                         help="Do not reload when code changes (default: reload; also [web] auto_reload or S1AM_WEB_RELOAD)")
     args = parser.parse_args()
+    if args.host not in ("127.0.0.1", "localhost", "::1") and os.environ.get("S1AM_ALLOW_REMOTE") != "1":
+        parser.error("--host other than 127.0.0.1 exposes every console token without a login; set S1AM_ALLOW_REMOTE=1 to force it")
 
     try:
         from s1am.components.app import run

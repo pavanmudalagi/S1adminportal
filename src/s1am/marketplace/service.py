@@ -475,6 +475,13 @@ def instance_config(client, instance_id):
     return mask_config(client.request("GET", f"{APPS_PATH}/{instance_id}/config"))
 
 
+def _csv_safe(v):
+    """Spreadsheet apps run a cell that starts with = + - @ as a formula: prefix such text with an apostrophe."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "@", "\t", "\r") or (isinstance(v, str) and v[:1] == "-" and not re.fullmatch(r"-[\d.,]*", v)):
+        return "'" + v
+    return v
+
+
 # ── CSV ────────────────────────────────────────────────────────────────────
 
 def to_csv(rows, columns):
@@ -492,6 +499,6 @@ def to_csv(rows, columns):
                 v = " | ".join(str(x) for x in v)
             elif isinstance(v, bool):
                 v = "yes" if v else "no"
-            line.append("" if v is None else v)
+            line.append("" if v is None else _csv_safe(v))
         w.writerow(line)
     return buf.getvalue()

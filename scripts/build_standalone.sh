@@ -34,8 +34,23 @@ done
 echo "==> Building s1am for $PLATFORM → $OUTPUT_DIR/"
 
 # ── Virtual env ─────────────────────────────────────────────────────────────
+# Python 3.11+ built with OpenSSL: the macOS Command Line Tools 3.9 (LibreSSL) cannot reach Prompt Security
+# and pins old urllib3 releases with known advisories.
+pick_python() {
+  for p in python3.13 python3.12 python3.11 /opt/homebrew/bin/python3 python3; do
+    if command -v "$p" >/dev/null 2>&1 && "$p" -c 'import ssl,sys; sys.exit(0 if sys.version_info >= (3, 11) and "OpenSSL" in ssl.OPENSSL_VERSION else 1)' 2>/dev/null; then
+      command -v "$p"; return 0
+    fi
+  done
+  return 1
+}
+if [[ -x .venv-build/bin/python ]] && ! .venv-build/bin/python -c 'import ssl,sys; sys.exit(0 if sys.version_info >= (3, 11) and "OpenSSL" in ssl.OPENSSL_VERSION else 1)' 2>/dev/null; then
+  echo "==> .venv-build uses an old Python or LibreSSL; recreating it"
+  rm -rf .venv-build
+fi
 if [[ ! -d .venv-build ]]; then
-  python3 -m venv .venv-build
+  PY="$(pick_python)" || { echo "Python 3.11 or newer built with OpenSSL is needed (e.g. brew install python@3.12)." >&2; exit 1; }
+  "$PY" -m venv .venv-build
 fi
 
 # Activate (bash/zsh on Unix; use Scripts/activate on Windows)

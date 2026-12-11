@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 # Install dependencies
 python3.12 -m venv .venv && source .venv/bin/activate   # 3.11+ with OpenSSL; the macOS CLT 3.9 (LibreSSL) cannot reach Prompt Security
-pip install -r requirements.txt
+pip install -r requirements.txt   # requirements.lock pins the exact tested versions
 
 # Run CLI
 python -m s1am list-accounts
@@ -69,6 +69,11 @@ Key design points:
 1. Add the CLI subparser and handler in `src/s1am/cli.py`
 2. Add a corresponding entry in the command registry in `src/s1am/components/app.py` (category, fields, `build_args` lambda)
 3. Add unit tests for any new helper functions in `tests/test_cli.py`
+
+### Web security rules
+
+- The server answers only to loopback `Host` values and rejects POST/PUT/PATCH/DELETE without `X-S1AM: 1` (`_local_only` in `app.py`). The page's `fetch` wrapper adds the header; `tests/conftest.py` makes the Flask test client send it.
+- Links built from data go through `_safeUrl` (https only). Spreadsheet cells that may start with `=` get `data_type = "s"`; CSV text goes through `_csv_safe`.
 
 ### API Reference
 

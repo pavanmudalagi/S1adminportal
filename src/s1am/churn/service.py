@@ -821,8 +821,16 @@ def to_csv(rows, columns, note=""):
     w = csv.writer(buf)
     w.writerow([c[0] for c in columns])
     for r in rows:
-        w.writerow([r.get(c[1], "") for c in columns])
+        w.writerow([_csv_safe(r.get(c[1], "")) for c in columns])
     return buf.getvalue()
+
+
+
+def _csv_safe(v):
+    """Spreadsheet apps run a cell that starts with = + - @ as a formula: prefix such text with an apostrophe."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "@", "\t", "\r") or (isinstance(v, str) and v[:1] == "-" and not re.fullmatch(r"-[\d.,]*", v)):
+        return "'" + v
+    return v
 
 
 def trend_columns(keys):

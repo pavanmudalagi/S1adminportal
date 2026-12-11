@@ -1777,6 +1777,20 @@
 
 {% raw %}
 <script>
+// Every state-changing call carries X-S1AM; browsers will not add it cross-site (the server's CSRF check).
+(() => {
+  const _f = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const method = (init.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+    if (method !== "GET" && method !== "HEAD") {
+      const h = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+      h.set("X-S1AM", "1");
+      init = {...init, headers: h};
+    }
+    return _f(input, init);
+  };
+})();
+const _safeUrl = u => /^https:\/\//i.test(String(u || "")) ? String(u) : "";
 "use strict";
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -3586,7 +3600,7 @@ document.addEventListener("keydown", e => {
 function escHtml(s) {
   return String(s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 // ── Agent Versions Page ──────────────────────────────────────────────────────
@@ -5197,7 +5211,7 @@ function eapRender() {
     const agents = r.total_agents != null
       ? `${r.total_agents}<span class="eap-sub">Complete ${r.complete_agents ?? 0} · Control ${r.control_agents ?? 0}</span>` : "";
     const joe = [r.joe_status ? _eapEsc(r.joe_status) : "",
-                 r.joe_ref ? `<a href="${_eapEsc(r.joe_ref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">SF link</a>` : ""]
+                 _safeUrl(r.joe_ref) ? `<a href="${_eapEsc(r.joe_ref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">SF link</a>` : ""]
       .filter(Boolean).join("<br>");
     // Prompt: console state, its tenant (+ mismatch flag) and the admins as names, full list on hover
     const admins = r.s1_prompt_users || [];
@@ -5584,7 +5598,7 @@ async function eapOpen(id) {
                       `<span class="eap-sub">${_eapEsc(r.super_admin_note || "")}${r.super_admin_raw ? " · as written: “" + _eapEsc(r.super_admin_raw) + "”" : ""}</span>`],
       ["Requested", (r.products || []).map(_eapEsc).join(", ")],
       ["Parsed from details", parsed || null],
-      ["Joe's columns", [r.joe_status ? _eapEsc(r.joe_status) : "", r.joe_ref ? `<a href="${_eapEsc(r.joe_ref)}" target="_blank" rel="noopener">${_eapEsc(r.joe_ref)}</a>` : ""].filter(Boolean).join("<br>") || null],
+      ["Joe's columns", [r.joe_status ? _eapEsc(r.joe_status) : "", r.joe_ref ? (_safeUrl(r.joe_ref) ? `<a href="${_eapEsc(r.joe_ref)}" target="_blank" rel="noopener">${_eapEsc(r.joe_ref)}</a>` : _eapEsc(r.joe_ref)) : ""].filter(Boolean).join("<br>") || null],
     ])}<div class="eap-raw" style="margin-top:8px">${_eapEsc(r.details_raw || "(details left empty)")}</div></div>
     <div class="eap-sec"><h4>Salesforce${asOf("as of", r.sf_updated_at)}</h4>${_eapKV([
       ["Account", r.sf_account_name ? `${_eapSfLink(r.sf_account_id, r.sf_account_name)} <span class="eap-muted">${_eapEsc(r.sf_account_id)}</span>` : null],
