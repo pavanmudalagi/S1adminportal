@@ -160,7 +160,7 @@ Fallback if OAuth is blocked in your org: `SF_USERNAME`, `SF_PASSWORD`, `SF_SECU
 
 ## Prompt EAP Request Tracker
 
-The **Prompt EAP** section of the web UI lists every Prompt Security early-access request
+The **Prompt Security › EAP Request Tracker** page of the web UI lists every Prompt Security early-access request
 from the Microsoft Forms workbook, enriched from Salesforce and cross-checked on the
 SentinelOne consoles (read-only):
 

@@ -2105,7 +2105,7 @@ document.getElementById("ac-save-btn").addEventListener("click", async () => {
 });
 
 // ── Sidebar ────────────────────────────────────────────────────────────────
-const CATEGORY_ORDER = ["Accounts","Sites","Agents","Prompt EAP","Prompt Security","Marketplace","Usage & Billing","Churn","XDR / Data Lake","Advanced"];
+const CATEGORY_ORDER = ["Accounts","Sites","Agents","Prompt Security","Marketplace","Usage & Billing","Churn","XDR / Data Lake","Advanced"];
 
 
 // 16px line icons (Lucide paths, 1.5px stroke) — the console uses line icons, not emoji.
@@ -2133,7 +2133,7 @@ const ICONS = {
   receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>',
 };
 function icon(name, cls) { return `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`; }
-const CAT_ICONS = {"Accounts": "building", "Sites": "pin", "Agents": "monitor", "Prompt EAP": "shield", "Prompt Security": "key", "Advanced": "flask", "XDR / Data Lake": "database", "Marketplace": "plug", "Usage & Billing": "receipt", "Churn": "trend"};
+const CAT_ICONS = {"Accounts": "building", "Sites": "pin", "Agents": "monitor", "Prompt Security": "shield", "Advanced": "flask", "XDR / Data Lake": "database", "Marketplace": "plug", "Usage & Billing": "receipt", "Churn": "trend"};
 let _catOrder = [];
 
 function _groups() {
@@ -2349,7 +2349,18 @@ function _tabsSave() { try { localStorage.setItem("s1amTabs", JSON.stringify({ta
 function _tabsRestore() {
   try {
     const s = JSON.parse(localStorage.getItem("s1amTabs") || "null");
-    if (s && Array.isArray(s.tabs)) { _tabs = s.tabs.filter(t => t && COMMANDS.some(c => c.id === t.cmdId && c.category === t.cat)); return s.active; }
+    if (s && Array.isArray(s.tabs)) {
+      // A page that moved to another category (Prompt EAP → Prompt Security) keeps its tab, under the new category.
+      const moved = {};
+      _tabs = [];
+      for (const t of s.tabs) {
+        const cmd = t && COMMANDS.find(c => c.id === t.cmdId);
+        if (!cmd) continue;
+        if (cmd.category !== t.cat) moved[t.cat] = cmd.category;
+        if (!_tabs.some(x => x.cat === cmd.category)) _tabs.push({cat: cmd.category, cmdId: cmd.id});
+      }
+      return moved[s.active] || s.active;
+    }
   } catch (e) {}
   return null;
 }

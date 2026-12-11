@@ -258,6 +258,21 @@ COMMANDS = [
         "build_args": lambda f: [],
     },
     {
+        "id": "eap-tracker",
+        "category": "Prompt Security",
+        "icon": "🧭",
+        "label": "EAP Request Tracker",
+        "description": (
+            "Prompt Security early-access requests from the Microsoft Forms workbook, enriched from "
+            "Salesforce (account, country, contract tenant, agents) and cross-checked on the SentinelOne "
+            "console (is Prompt enabled, tenant name, first users)."
+        ),
+        "requires": "none",
+        "type": "eap-tracker",
+        "fields": [],
+        "build_args": lambda f: [],
+    },
+    {
         "id": "prompt-tenants",
         "category": "Prompt Security",
         "icon": "🛡️",
@@ -268,21 +283,6 @@ COMMANDS = [
         ),
         "requires": "none",
         "type": "prompt-tenants",
-        "fields": [],
-        "build_args": lambda f: [],
-    },
-    {
-        "id": "eap-tracker",
-        "category": "Prompt EAP",
-        "icon": "🧭",
-        "label": "EAP Request Tracker",
-        "description": (
-            "Prompt Security early-access requests from the Microsoft Forms workbook, enriched from "
-            "Salesforce (account, country, contract tenant, agents) and cross-checked on the SentinelOne "
-            "console (is Prompt enabled, tenant name, first users)."
-        ),
-        "requires": "none",
-        "type": "eap-tracker",
         "fields": [],
         "build_args": lambda f: [],
     },
