@@ -639,6 +639,15 @@
     .mp-banner .ico { stroke: var(--error); }
     .mp-banner span.msg { font-weight: 400; }
     .mp-table { font-size: 13px; width: 100%; }
+    /* ── Latest GA versions ── */
+    .gv-tile .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 22px; }
+    .gv-tile .m { font-size: 11px; color: var(--text-muted); }
+    .gv-ver { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+    .gv-ver .m { font-family: inherit; font-size: 11px; color: var(--text-muted); margin-left: 6px; }
+    #gv-table td.behind { background: var(--warn-a); }
+    #gv-table td.behind .gv-ver { color: var(--warn); font-weight: 600; }
+    #gv-table td.behind .gv-ver::before { content: "▼ "; font-size: 10px; }
+    #gv-table tr.unreach td { color: var(--text-muted); }
     .mp-table tr.mp-drill > td { padding: 0 0 0 28px; background: var(--bg); height: auto; }
     .mp-sub { width: 100%; border-collapse: collapse; }
     .mp-sub th { background: var(--bg); color: var(--text-muted); font-size: 11px; font-weight: 700; text-align: left; padding: 0 8px; height: 28px; border-bottom: 1px solid var(--border-soft); position: static; }
@@ -757,7 +766,13 @@
     .us-table td.num, .us-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
     .us-table th.num { width: 130px; } .us-table th .eap-sub { max-width: none; }
     /* Prompt Security view: Prompt Console · Tenant · Admins sit between Salesforce ID and State */
-    .us-table.pv thead th:nth-child(5) { width: 180px; } .us-table.pv thead th:nth-child(6) { width: 170px; } .us-table.pv thead th:nth-child(7) { width: 280px; } .us-table.pv thead th:nth-child(8) { width: 72px; }
+    .us-table.pv thead th:nth-child(5) { width: 180px; } .us-table.pv thead th:nth-child(6) { width: 170px; } .us-table.pv thead th:nth-child(7) { width: 280px; }
+    .us-table.pv thead th:nth-child(8) { width: 220px; } .us-table.pv thead th:nth-child(9) { width: 110px; } .us-table.pv thead th:nth-child(10) { width: 72px; }
+    .us-sf-st { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; background: var(--surface-2); color: var(--text-muted); }
+    .us-sf-st.contract { background: rgba(34,197,94,.14); color: var(--success); } .us-sf-st.trial { background: var(--warn-a); color: var(--warn); }
+    .us-sf-st.gone { background: rgba(239,68,68,.12); color: var(--error); }
+    .us-sf-svc { width: 100%; border-collapse: collapse; font-size: 12px; } .us-sf-svc th, .us-sf-svc td { padding: 4px 6px; border-bottom: 1px solid var(--border-soft); text-align: right; white-space: nowrap; }
+    .us-sf-svc th:first-child, .us-sf-svc td:first-child { text-align: left; } .us-sf-svc th { color: var(--text-muted); font-weight: 600; font-size: 11px; }
     .us-table.pv tbody td:nth-child(6) { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .us-admin { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; line-height: 1.5; } .us-admin .eap-muted { font-size: 11px; }
     .us-tenant-missing { color: var(--text-muted); font-style: italic; }
@@ -1269,6 +1284,35 @@
             <tbody id="mp-rows"></tbody>
           </table>
           <div class="aeb-status" id="mp-status"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Latest GA agent versions -->
+    <div id="gv-page" style="display:none; flex-direction:column; gap:12px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Latest GA Agent Versions</div>
+            <div class="card-desc">Newest GA package per OS on every configured console (Agent management › Packages). Global packages only: account and site uploads are custom and do not count. SP releases are GA. Read-only.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
+            <span class="eap-muted" id="gv-synced"></span>
+            <button class="btn" id="gv-refresh" title="Bypass the 30-minute cache and query every console again"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg> Refresh</button>
+          </div>
+        </div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="mp-totals" id="gv-cards"></div>
+          <div class="ae-err" id="gv-err"></div>
+        </div>
+      </div>
+      <div class="card tbl-card">
+        <div class="eap-table-wrap">
+          <table class="rtable eap-table mp-table" id="gv-table">
+            <thead id="gv-head"></thead>
+            <tbody id="gv-rows"></tbody>
+          </table>
+          <div class="aeb-status" id="gv-status"></div>
         </div>
       </div>
     </div>
@@ -1791,6 +1835,21 @@
   };
 })();
 const _safeUrl = u => /^https:\/\//i.test(String(u || "")) ? String(u) : "";
+
+// Text in a clickable table row can be selected and copied: a click that ends a drag-selection (or a double/triple
+// click that selects a word or line) does not open the row. Runs in the capture phase, before the rows' own handlers.
+(() => {
+  let down = null;
+  document.addEventListener("mousedown", e => { down = {x: e.clientX, y: e.clientY}; }, true);
+  document.addEventListener("click", e => {
+    const row = e.target.closest && e.target.closest("tbody tr");
+    if (!row || e.target.closest("a, button, input, select, textarea, label")) return;
+    const sel = window.getSelection();
+    const selecting = (sel && !sel.isCollapsed && row.contains(sel.anchorNode) && String(sel).trim() !== "")
+      || (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) || e.detail > 1;
+    if (selecting) { e.stopPropagation(); e.stopImmediatePropagation(); }
+  }, true);
+})();
 "use strict";
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -2222,7 +2281,7 @@ function goHome() {
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active", el.dataset.cat === "__home__"));
   document.getElementById("page-header").style.display = "none";
-  ["command-area", "ae-browser", "eap-page", "mp-page", "usage-page", "churn-page", "acct-page", "af-page", "pt-page"].forEach(id => document.getElementById(id).style.display = "none");
+  ["command-area", "ae-browser", "eap-page", "mp-page", "gv-page", "usage-page", "churn-page", "acct-page", "af-page", "pt-page"].forEach(id => document.getElementById(id).style.display = "none");
   document.getElementById("eap-drawer").classList.add("hidden");
   document.getElementById("us-drawer").classList.add("hidden");
   document.getElementById("ch-drawer").classList.add("hidden");
@@ -2339,7 +2398,7 @@ const _tabSnap = {};     // generic command page snapshots, keyed by category
 const _tabScroll = {};   // scroll positions, keyed by category
 const _tabStale = new Set();   // tabs whose data belongs to a previous console
 const _tabRunning = new Set(); // categories with a generic command run in flight
-const _PAGE_IDS = {usage: "usage-page", churn: "churn-page", "accounts-table": "acct-page", "accounts-filter": "af-page", "prompt-tenants": "pt-page", "eap-tracker": "eap-page", marketplace: "mp-page", "account-editor": "ae-browser"};
+const _PAGE_IDS = {usage: "usage-page", churn: "churn-page", "accounts-table": "acct-page", "accounts-filter": "af-page", "prompt-tenants": "pt-page", "eap-tracker": "eap-page", marketplace: "mp-page", "ga-versions": "gv-page", "account-editor": "ae-browser"};
 const _pageId = cmd => _PAGE_IDS[cmd.type] || "command-area";
 const _isGeneric = cmd => !_PAGE_IDS[cmd.type];
 const _tabOf = cat => _tabs.find(t => t.cat === cat);
@@ -2440,6 +2499,7 @@ function _tabBusy(cat) {
     case "accounts-filter": return afBusy;
     case "prompt-tenants": return ptBusy;
     case "marketplace": return mpBusy;
+    case "ga-versions": return gvBusy;
     case "eap-tracker": return _eapLoading;
     case "account-editor": return aeb.loading;
     default: return _tabRunning.has(cat);
@@ -2619,6 +2679,17 @@ function _selectCommandPage(cmd, resume) {
   afPage.style.display = "none";
   const ptPage = document.getElementById("pt-page");
   ptPage.style.display = "none";
+  const gvPage = document.getElementById("gv-page");
+  gvPage.style.display = "none";
+  if (cmd.type === "ga-versions") {
+    activeCmd = cmd;
+    ["welcome", "command-area", "ae-browser", "eap-page", "mp-page"].forEach(id => document.getElementById(id).style.display = "none");
+    document.getElementById("eap-drawer").classList.add("hidden");
+    gvPage.style.display = "flex";
+    gvInit();
+    if (!resume || !gvData) gvLoad();
+    return;
+  }
   if (cmd.type === "prompt-tenants") {
     activeCmd = cmd;
     ["welcome", "command-area", "ae-browser", "eap-page", "mp-page"].forEach(id => document.getElementById(id).style.display = "none");
@@ -5865,6 +5936,95 @@ async function eapSetBlocked(r, blocked, reason) {
 // ═══════════════════════════════════════════════════════════════════════════
 // Marketplace connectors tracker
 // ═══════════════════════════════════════════════════════════════════════════
+// ── Latest GA agent versions ──────────────────────────────────────────────────
+let gvData = null, gvInited = false, gvBusy = false;
+const GV_OS_LABELS = {windows: "Windows", windows_legacy: "Windows Legacy", macos: "macOS", linux: "Linux", linux_k8s: "Linux (Kubernetes)"};
+const _gvOs = o => GV_OS_LABELS[o] || o;
+// Numeric, segment by segment (same rule as the server): 26.3.1.10 > 26.3.1.9.
+function _gvCmp(a, b) {
+  const x = String(a || "").split(".").map(Number), y = String(b || "").split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
+  return 0;
+}
+// An EA is worth showing only when it is ahead of the GA it sits next to.
+const _gvEaAhead = (ea, ga) => ea && ea.version && (!ga || _gvCmp(ea.version, ga) > 0) ? ea : null;
+function gvInit() {
+  if (gvInited) return;
+  gvInited = true;
+  document.getElementById("gv-refresh").onclick = () => gvLoad(true);
+}
+function _gvAgo(iso) {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+}
+function gvSkeleton() {
+  document.getElementById("gv-cards").innerHTML = ["Windows", "Windows Legacy", "macOS", "Linux", "Linux (Kubernetes)"].map(k =>
+    `<div class="mp-tile gv-tile"><span class="v"><span class="skel" style="width:110px;height:22px"></span></span><span class="k">${k}</span></div>`).join("");
+  document.getElementById("gv-head").innerHTML = "";
+  document.getElementById("gv-rows").innerHTML = Array.from({length: 6}, () =>
+    `<tr>${Array.from({length: 6}, (_, i) => `<td><span class="skel" style="width:${[50, 70, 70, 70, 70, 70][i]}%"></span></td>`).join("")}</tr>`).join("");
+  document.getElementById("gv-status").textContent = "Querying every console in parallel (up to 30 s per console)…";
+}
+async function gvLoad(force) {
+  if (gvBusy) return;
+  gvBusy = true;
+  const btn = document.getElementById("gv-refresh"); btn.disabled = true;
+  document.getElementById("gv-err").textContent = "";
+  if (!gvData) gvSkeleton();
+  else if (force) document.getElementById("gv-synced").textContent = "Querying every console…";
+  try {
+    const res = await fetch("/api/ga-versions" + (force ? "?refresh=true" : ""));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    gvData = data;
+    gvRender();
+  } catch (e) {
+    document.getElementById("gv-err").textContent = e.message;
+    if (!gvData) { document.getElementById("gv-rows").innerHTML = ""; document.getElementById("gv-cards").innerHTML = ""; }
+    document.getElementById("gv-status").textContent = "Could not load: " + e.message;
+    if (gvData) gvRenderSynced();
+  } finally { gvBusy = false; btn.disabled = false; }
+}
+function gvRenderSynced() {
+  const d = gvData;
+  const el = document.getElementById("gv-synced");
+  el.textContent = `Last fetched ${new Date(d.fetchedAt).toLocaleString()} (${_gvAgo(d.fetchedAt)})${d.fromCache ? " · from cache" : ""}`;
+  el.title = d.fetchedAt + (d.fromCache ? " · cached results are kept for 30 minutes; Refresh queries the consoles again" : "");
+}
+function gvRender() {
+  const d = gvData, os = d.osTypes || [];
+  gvRenderSynced();
+  document.getElementById("gv-cards").innerHTML = os.map(o => {
+    const ea = _gvEaAhead(d.overallEa && d.overallEa[o], d.overall[o]);
+    const n = d.consoles.filter(c => c.ga[o] && _gvCmp(c.ga[o], d.overall[o]) === 0).length;
+    return `<div class="mp-tile gv-tile"><span class="v">${escHtml(d.overall[o] || "—")}</span>`
+      + `<span class="k">${escHtml(_gvOs(o))}${d.overallMinor && d.overallMinor[o] ? ` · ${escHtml(d.overallMinor[o])}` : ""}</span>`
+      + `<span class="m">On ${n} of ${d.consoles.filter(c => !c.error).length} consoles${ea ? ` · EA ahead: ${escHtml(ea.version)}${ea.minorVersion ? " " + escHtml(ea.minorVersion) : ""}` : ""}</span></div>`;
+  }).join("") || '<span class="eap-muted">No global GA packages found on any console.</span>';
+
+  document.getElementById("gv-head").innerHTML = "<tr><th>Console</th>" + os.map(o => `<th>${escHtml(_gvOs(o))}</th>`).join("") + "<th>Status</th></tr>";
+  document.getElementById("gv-rows").innerHTML = d.consoles.map(c => {
+    if (c.error) {
+      return `<tr class="unreach" title="${escHtml(c.error)}"><td><b>${escHtml(c.name)}</b></td>`
+        + os.map(() => `<td><span class="eap-muted">—</span></td>`).join("")
+        + `<td style="white-space:nowrap" title="${escHtml(c.error)}"><span class="badge-err">unreachable</span> <span class="eap-sub" style="display:inline">${escHtml(c.error.split(" for ")[0].slice(0, 40))}</span></td></tr>`;
+    }
+    const cells = os.map(o => {
+      const v = c.ga[o];
+      if (!v) return `<td title="No global GA package for ${escHtml(_gvOs(o))} on this console"><span class="eap-muted">—</span></td>`;
+      const behind = c.behind.includes(o);
+      const ea = _gvEaAhead(c.ea && c.ea[o], v);
+      const tip = (behind ? `Behind: the newest GA on any console is ${d.overall[o]}` : "Newest GA") + (ea ? ` · EA ahead on this console: ${ea.version}${ea.minorVersion ? " (" + ea.minorVersion + ")" : ""}` : "");
+      return `<td class="${behind ? "behind" : ""}" title="${escHtml(tip)}"><span class="gv-ver">${escHtml(v)}<span class="m">${escHtml(c.gaMinor[o] || "")}</span></span></td>`;
+    }).join("");
+    const status = c.behind.length ? `<span class="badge-partial">behind on ${c.behind.length}</span>` : '<span class="badge-ok">up to date</span>';
+    return `<tr><td><b>${escHtml(c.name)}</b></td>${cells}<td>${status}</td></tr>`;
+  }).join("");
+  const bad = d.consoles.filter(c => c.error).length, behind = d.consoles.filter(c => c.behind && c.behind.length).length;
+  document.getElementById("gv-status").textContent = `${d.consoles.length} consoles · ${behind} behind on at least one OS`
+    + (bad ? ` · ${bad} unreachable (hover the row for the error)` : "") + " · highlighted cells are lower than the newest GA for that OS";
+}
+
 let mpData = null, mpInited = false, mpBusy = false;
 const mpState = {view: "accounts", console: [], connector: "", status: "", retention: "", q: "", sort: {key: "", dir: 1}, open: new Set(), openInst: new Set(), account: ""};
 // Effective retention = site value when exposed, else the account's (mirrors the server's export filter).
@@ -6281,7 +6441,7 @@ function usSyncHash() {
   const allFinal = usData && usData.accounts.length && usData.accounts.every(a => a.state === "final");
   const menu = document.getElementById("us-export-menu");
   if (_usPv()) {
-    menu.innerHTML = `<a href="#" id="us-prompt-csv">CSV — Prompt Security table (consoles, tenants, admins, meters)</a>`;
+    menu.innerHTML = `<a href="#" id="us-prompt-csv">CSV — Prompt Security table (consoles, tenants, admins, Salesforce, meters)</a>`;
     document.getElementById("us-prompt-csv").onclick = e => { e.preventDefault(); usPromptCsv(); };
     return;
   }
@@ -6367,14 +6527,16 @@ function usInventoryNote(prods) {
 }
 function usFiltered() {
   const q = usState.q.trim().toLowerCase();
-  const text = a => [a.account, a.account_id, a.salesforce_id, a.console, ...(a.prompt ? [a.prompt.tenant, a.prompt.console_url, ...(a.prompt.users || []).flatMap(u => [u.name, u.email])] : [])].join(" ").toLowerCase();
+  const text = a => [a.account, a.account_id, a.salesforce_id, a.console, ...(a.prompt ? [a.prompt.tenant, a.prompt.console_url, ...(a.prompt.users || []).flatMap(u => [u.name, u.email])] : []),
+    ...(a.sf && a.sf.matched ? [a.sf.account, a.sf.customer_id, a.sf.status, a.sf.tenant_name] : [])].join(" ").toLowerCase();
   return usData.accounts.filter(a => !q || text(a).includes(q));
 }
 function usSort(rows) {
   const key = usState.sort.key || "console", dir = usState.sort.key ? usState.sort.dir : 1;
   return rows.sort((a, b) => {
     const get = r => key.startsWith("p:") ? (r.products[key.slice(2)] ? r.products[key.slice(2)].value : null)
-      : key.startsWith("pr:") ? (r.prompt ? (key === "pr:admins" ? (r.prompt.users || []).map(u => u.name || u.email).join(", ") || null : r.prompt[key.slice(3)]) : null) : r[key];
+      : key.startsWith("pr:") ? (r.prompt ? (key === "pr:admins" ? (r.prompt.users || []).map(u => u.name || u.email).join(", ") || null : r.prompt[key.slice(3)]) : null)
+      : key.startsWith("sf:") ? (r.sf && r.sf.matched ? r.sf[key.slice(3)] : null) : r[key];
     let x = get(a), y = get(b);
     if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
     const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, {sensitivity: "base", numeric: true});
@@ -6389,7 +6551,9 @@ function usRender() {
   const prods = usProductsShown();
   const th = (label, key, cls) => `<th ${key ? `data-key="${key}"` : ""} class="${cls || ""}">${label}${key && usState.sort.key === key ? `<span class="arrow">${usState.sort.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`;
   const pv = _usPv();
-  const promptHead = pv ? th("Prompt Console", "pr:console_url") + th("Tenant", "pr:tenant") + th("Admins", "pr:admins") : "";
+  const promptHead = pv ? th("Prompt Console", "pr:console_url") + th("Tenant", "pr:tenant") + th("Admins", "pr:admins")
+    + th('Salesforce tenant<span class="eap-sub" style="font-weight:400">status · account</span>', "sf:status")
+    + th('Prompt billable<span class="eap-sub" style="font-weight:400">Salesforce qty</span>', "sf:billable_qty", "num") : "";
   document.getElementById("us-head").innerHTML = "<tr>" + th("Console", "console") + th("Account", "account") + th("Account ID", "account_id") + th("Salesforce ID", "salesforce_id") + promptHead + th("State", "state") +
     prods.map(p => th(`${_usEsc(p.short)}<span class="eap-sub" style="font-weight:400">${_usEsc(p.unit)}</span>` +
       (p.alt_rollups.length ? `<select data-rule="${p.key}" title="Rollup rule for ${_usEsc(p.label)}" onclick="event.stopPropagation()">${[p.rollup, ...p.alt_rollups].map(r => `<option value="${r}" ${(usData.rules[p.key] || p.rollup) === r ? "selected" : ""}>${US_RULE[r]}</option>`).join("")}</select>` : `<span class="us-rule">${US_RULE[p.rollup]}</span>`), "p:" + p.key, "num")).join("") + '<th class="us-fill"></th></tr>';
@@ -6397,19 +6561,19 @@ function usRender() {
   document.querySelectorAll("#us-head select[data-rule]").forEach(sel => sel.onchange = () => { usState.rules[sel.dataset.rule] = sel.value; usLoad(); });
   const rows = usSort(usFiltered());
   document.getElementById("us-rows").innerHTML = rows.map(a => `<tr data-acc="${_usEsc(a.console)}:${_usEsc(a.account_id)}" class="${usState.account === `${a.console}:${a.account_id}` ? "sel" : ""}">
-      <td>${_usLink(a.console)}</td><td>${_usEsc(a.account)}</td><td class="eap-muted">${_usEsc(a.account_id)}</td><td class="eap-muted">${_usEsc(a.salesforce_id || "")}</td>${pv ? usPromptCells(a) : ""}
-      <td>${a.state === "final" ? '<span class="us-badge-final">final</span>' : '<span class="us-badge-prov" title="Some days are still live and can change">provisional</span>'}</td>
+      <td>${_usLink(a.console)}</td><td>${_usEsc(a.account)}</td><td class="eap-muted">${_usEsc(a.account_id)}</td><td class="eap-muted">${_usEsc(a.salesforce_id || "")}</td>${pv ? usPromptCells(a) + usSfCells(a) : ""}
+      <td>${a.state === "no_usage" ? '<span class="us-sf-st" title="Salesforce has a Prompt Security line for this account, but there is no Prompt usage this month">no usage</span>' : a.state === "final" ? '<span class="us-badge-final">final</span>' : '<span class="us-badge-prov" title="Some days are still live and can change">provisional</span>'}</td>
       ${prods.map(p => { const c = a.products[p.key]; return `<td class="num" title="${c ? `${c.days} days, ${c.live_days} live · ${US_RULE[c.rule]}` : "no data"}">${c ? _usEsc(c.display) + (c.state === "provisional" ? ' <span class="us-badge-prov" style="padding:0 4px">p</span>' : "") : '<span class="eap-muted">—</span>'}</td>`; }).join("")}<td class="us-fill"></td>
     </tr>`).join("");
   const tot = usData.totals || {};
-  document.getElementById("us-foot").innerHTML = rows.length ? `<tr><td colspan="${pv ? 8 : 5}">Total · ${rows.length} account${rows.length === 1 ? "" : "s"}${usState.q ? " (filtered rows summed)" : ""}</td>` +
+  document.getElementById("us-foot").innerHTML = rows.length ? `<tr><td colspan="${pv ? 10 : 5}">Total · ${rows.length} account${rows.length === 1 ? "" : "s"}${usState.q ? " (filtered rows summed)" : ""}</td>` +
     prods.map(p => { const vals = rows.map(a => a.products[p.key] ? a.products[p.key].value : null).filter(v => v != null); const sum = vals.length ? vals.reduce((x, y) => x + y, 0) : null;
       const disp = sum == null ? "—" : (p.unit === "bytes" ? _usBytes(sum) : (usData.rules[p.key] === "average" ? sum.toLocaleString(undefined, {maximumFractionDigits: 2}) : Math.round(sum).toLocaleString())); return `<td class="num">${disp}</td>`; }).join("") + '<td class="us-fill"></td></tr>' : "";
   document.querySelectorAll("#us-rows tr").forEach(tr => tr.onclick = () => { const [c, id] = tr.dataset.acc.split(":"); usOpenAccount(c, id); });
   const synced = usData.health.some(h => h.state === "ok");
   document.getElementById("us-status").textContent = !usData.accounts.length
     ? (synced ? `No usage stored for ${usState.month}. Click “Sync month” to fetch it.` : "No console has been synced yet — click “Sync month”.")
-    : `${rows.length} of ${usData.accounts.length} accounts${pv && usData.tenants_missing ? ` · ${usData.tenants_missing} without tenant details` : ""}${pv && usData.tenants_checked ? ` · tenants read ${usData.tenants_checked}` : ""} · rules: ${prods.map(p => `${p.short} = ${US_RULE[usData.rules[p.key]]}`).join(", ")}${usInventoryNote(prods)}`;
+    : `${rows.length} of ${usData.accounts.length} accounts${pv && usData.tenants_missing ? ` · ${usData.tenants_missing} without tenant details` : ""}${pv && usData.tenants_checked ? ` · tenants read ${usData.tenants_checked}` : ""}${pv && usData.salesforce_only ? ` · ${usData.salesforce_only} listed from Salesforce with no Prompt usage` : ""}${pv ? (usData.salesforce_checked ? ` · Salesforce read ${usData.salesforce_checked}` : " · Salesforce not read yet") : ""} · rules: ${prods.map(p => `${p.short} = ${US_RULE[usData.rules[p.key]]}`).join(", ")}${usInventoryNote(prods)}`;
 }
 // Prompt Security view: the three tenant cells of one account row.
 function usPromptCells(a) {
@@ -6423,7 +6587,54 @@ function usPromptCells(a) {
   const admins = (t.users || []).length ? t.users.map(u => `<span class="us-admin" title="${_usEsc(u.email || "")}">${_usEsc(u.name || u.email || "")}${u.name && u.email ? ` <span class="eap-muted">${_usEsc(u.email)}</span>` : ""}</span>`).join("") : '<span class="eap-muted">—</span>';
   return `<td>${url}</td><td>${tenant}</td><td>${admins}</td>`;
 }
+// Prompt Security view: Salesforce tenant + billable Prompt quantity (s1am.salesforce.prompt_queries).
+const _usSfClass = st => /^contract$|^contract-pending$/i.test(st || "") ? "contract" : /^trial$/i.test(st || "") ? "trial" : /expired|removed|suspended|churn/i.test(st || "") ? "gone" : "";
+const _usQty = v => v == null ? "—" : Number(v).toLocaleString();
+function usSfCells(a) {
+  const s = a.sf;
+  if (!s) return `<td colspan="2" class="us-tenant-missing">${_usPromptBusy ? "reading from Salesforce…" : "not read yet — click “Refresh tenant details”"}</td>`;
+  if (!s.matched) return `<td colspan="2" class="us-tenant-missing" title="No Salesforce tenant named ${_usEsc(s.tenant_name)}">no Salesforce tenant</td>`;
+  const st = `<span class="us-admin"><span class="us-sf-st ${_usSfClass(s.status)}">${_usEsc(s.status || "no status")}</span></span>`
+    + `<span class="us-admin" title="${_usEsc([s.account, s.customer_id ? "Customer ID " + s.customer_id : "", s.owner ? "owner " + s.owner : ""].filter(Boolean).join(" · "))}">${_usEsc(s.account || "—")}${s.customer_id ? ` <span class="eap-muted">${_usEsc(s.customer_id)}</span>` : ""}</span>`;
+  const b = s.prompt && s.prompt.billable;
+  const qty = b && b.current == null ? `<td class="num" title="Salesforce has the Prompt Security line on this tenant, but no quantity on it"><span class="eap-muted">blank in SF</span></td>`
+    : b ? `<td class="num" title="${_usEsc(`Prompt Security (billable) · current ${_usQty(b.current)} · this month max ${_usQty(b.month_max)} · last month max ${_usQty(b.prior_month_max)} · purchased ${_usQty(b.purchased)} · trial ${_usQty(b.trial)}`)}">${_usQty(b.current)}</td>`
+    : `<td class="num" title="The Salesforce tenant has no Prompt Security service line"><span class="eap-muted">not in SF</span></td>`;
+  return `<td>${st}</td>${qty}`;
+}
+function usSfSection(s) {
+  if (!s) return `<div class="eap-sec"><h4>Salesforce</h4><div class="us-tenant-missing">Not read yet — click “Refresh tenant details”.</div></div>`;
+  if (!s.matched) return `<div class="eap-sec"><h4>Salesforce</h4><div class="us-tenant-missing">No Salesforce tenant named ${_usEsc(s.tenant_name)}.</div></div>`;
+  const kv = (k, v) => `<div class="k">${k}</div><div>${v || "—"}</div>`;
+  const svcs = ["billable", "employees", "developers"].map(k => s.prompt && s.prompt[k]).filter(Boolean);
+  const svcTable = svcs.length ? `<table class="us-sf-svc"><thead><tr><th>Service line</th><th>Current</th><th>Month max</th><th>Last month max</th><th>Purchased</th><th>Overage</th><th>Trial</th></tr></thead><tbody>${svcs.map(v =>
+      `<tr><td>${_usEsc(v.service)}${v.billable ? ' <span class="badge-ok">billable</span>' : ' <span class="eap-muted">info</span>'}</td>${["current", "month_max", "prior_month_max", "purchased", "overage", "trial"].map(k => `<td>${_usQty(v[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+      + (svcs[0].start || svcs[0].last_login ? `<div class="eap-muted" style="font-size:12px;margin-top:4px">${svcs[0].start ? `Service start ${_usEsc(svcs[0].start)}` : ""}${svcs[0].last_login ? ` · last login ${_usEsc(svcs[0].last_login.slice(0, 10))}` : ""}</div>` : "")
+    : '<div class="us-tenant-missing">The Salesforce tenant has no Prompt service lines.</div>';
+  return `<div class="eap-sec"><h4>Salesforce</h4><div class="eap-kv">
+      ${kv("Tenant", _usEsc(s.tenant_name) + (s.matched_by !== "name" ? ' <span class="eap-muted">(matched by account id)</span>' : ""))}
+      ${kv("Status", `<span class="us-sf-st ${_usSfClass(s.status)}">${_usEsc(s.status || "—")}</span>${s.contract_status ? ` <span class="eap-muted">· contract ${_usEsc(s.contract_status)}</span>` : ""}`)}
+      ${kv("Account", _usEsc(s.account) + (s.customer_id ? ` <span class="eap-muted">· Customer ID ${_usEsc(s.customer_id)}</span>` : ""))}
+      ${kv("Owner", _usEsc(s.owner))}
+      ${kv("EDR product", _usEsc(s.product))}
+      ${kv("Term end", _usEsc(s.term_end))}
+      ${kv("Read", `<span class="eap-muted">${_usEsc(s.checked_at || "")}</span>`)}
+    </div><h4 style="margin-top:10px">Prompt quantities</h4>${svcTable}</div>`;
+}
 let _usPromptBusy = false;
+function usSfError(sfr) {
+  const el = document.getElementById("us-err");
+  el.innerHTML = `${_usEsc(sfr.error)} Salesforce details were not updated.${sfr.signin ? ' <button class="btn" id="us-sf-login" style="margin-left:6px">Sign in to Salesforce</button>' : ""}`;
+  const b = document.getElementById("us-sf-login");
+  if (b) b.onclick = async () => {
+    b.disabled = true; b.textContent = "Waiting for the browser sign-in…";
+    try {
+      const res = await fetch("/api/eap/sf-login", {method: "POST"}); const d = await res.json();
+      if (!res.ok || !d.connected) throw new Error(d.detail || d.error || "sign-in did not complete");
+      el.textContent = ""; usPromptRefresh(true);
+    } catch (e) { el.textContent = "Salesforce sign-in: " + e.message; }
+  };
+}
 const _usPromptTried = new Set();
 async function usPromptRefresh(force) {
   const key = `${usState.month}|${usState.console.join(",")}`;
@@ -6438,17 +6649,26 @@ async function usPromptRefresh(force) {
     _usPromptBusy = false;
     await usLoad();
     document.getElementById("us-status").textContent += ` · tenant details: ${r.checked} read${r.skipped ? `, ${r.skipped} kept` : ""}${r.errors ? `, ${r.errors} failed` : ""}`;
+    const sfr = r.salesforce || {};
+    if (sfr.error) usSfError(sfr);
+    else document.getElementById("us-status").textContent += ` · Salesforce: ${sfr.matched} of ${sfr.accounts} accounts matched, ${sfr.with_prompt} with a Prompt line${sfr.salesforce_only ? ` (${sfr.salesforce_only} of them have no Prompt usage)` : ""}`;
   } catch (e) { document.getElementById("us-err").textContent = "Tenant details: " + e.message; }
   finally { _usPromptBusy = false; btn.disabled = false; }
 }
 function usPromptCsv() {
   const prods = usProductsShown(), rows = usSort(usFiltered());
-  const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
-  const head = ["Console", "Account", "Account ID", "Salesforce ID", "Prompt Console", "Tenant", "Admins", "Admin emails", "State", ...prods.map(p => `${p.label} (${US_RULE[usData.rules[p.key]]})`)];
+  // Same rule as the server's _csv_safe: text a spreadsheet would read as a formula gets a leading '.
+  const safe = v => typeof v === "string" && (/^[=+@\t\r]/.test(v) || /^-(?![\d.])/.test(v)) ? "'" + v : v;
+  const q = v => `"${String(v == null ? "" : safe(v)).replace(/"/g, '""')}"`;
+  const head = ["Console", "Account", "Account ID", "Salesforce ID", "Prompt Console", "Tenant", "Admins", "Admin emails",
+    "SF tenant", "SF tenant status", "SF account", "SF Customer ID", "SF owner", "Prompt Security billable qty (SF current)", "Prompt Security month max (SF)",
+    "Prompt Security purchased (SF)", "Prompt Security trial qty (SF)", "State", ...prods.map(p => `${p.label} (${US_RULE[usData.rules[p.key]]})`)];
   const lines = [head.map(q).join(",")];
   for (const a of rows) {
     const t = a.prompt || {};
-    lines.push([a.console, a.account, a.account_id, a.salesforce_id || "", t.console_url || "", t.tenant || "", (t.users || []).map(u => u.name || "").join("; "), (t.users || []).map(u => u.email || "").join("; "), a.state,
+    const s = a.sf && a.sf.matched ? a.sf : {}, b = (s.prompt || {}).billable || {};
+    lines.push([a.console, a.account, a.account_id, a.salesforce_id || "", t.console_url || "", t.tenant || "", (t.users || []).map(u => u.name || "").join("; "), (t.users || []).map(u => u.email || "").join("; "),
+      s.tenant_name || (a.sf ? "no Salesforce tenant" : ""), s.status || "", s.account || "", s.customer_id || "", s.owner || "", b.current ?? "", b.month_max ?? "", b.purchased ?? "", b.trial ?? "", a.state,
       ...prods.map(p => a.products[p.key] && a.products[p.key].value != null ? a.products[p.key].value : "")].map(q).join(","));
   }
   const blob = new Blob([lines.join("\n")], {type: "text/csv"});
@@ -6517,9 +6737,29 @@ function usOpenDrawer(title, sub, body) {
   document.getElementById("us-drawer").classList.remove("hidden");
 }
 function usCloseDrawer() { document.getElementById("us-drawer").classList.add("hidden"); usState.account = ""; usState.site = ""; usRender(); }
+// Prompt view drawer: the account's Prompt tenant as read from its SentinelOne console.
+function usTenantSection(t) {
+  return !t ? `<div class="eap-sec"><h4>Prompt Security tenant</h4><div class="us-tenant-missing">Not read yet — click “Refresh tenant details”.</div></div>`
+      : t.error ? `<div class="eap-sec"><h4>Prompt Security tenant</h4><div class="ae-err" style="display:block">${_usEsc(t.error)}</div></div>`
+      : `<div class="eap-sec"><h4>Prompt Security tenant</h4><div class="eap-kv">
+          <div class="k">Prompt console</div><div>${t.console_url ? `<a class="console-link" href="${_usEsc(t.console_url)}" target="_blank" rel="noopener">${_usEsc(t.console_url)}</a>` : "—"}${t.region ? ` <span class="eap-muted">· region ${_usEsc(t.region)}</span>` : ""}</div>
+          <div class="k">Tenant name</div><div>${t.tenant ? _usEsc(t.tenant) : '<span class="us-tenant-missing">none on the account</span>'}</div>
+          <div class="k">Admins</div><div>${(t.users || []).length ? t.users.map(u => `${_usEsc(u.name || "")}${u.email ? ` <span class="eap-muted">${_usEsc(u.email)}</span>` : ""}`).join("<br>") : "—"}</div>
+          <div class="k">Prompt SKUs</div><div>${(t.bundles || []).length ? _usEsc(t.bundles.join(", ")) : "—"}</div>
+          <div class="k">Account type</div><div>${_usEsc(t.usage_type || "—")}</div>
+          <div class="k">Read</div><div class="eap-muted">${_usEsc(t.checked_at || "")}</div></div></div>`;
+}
 async function usOpenAccount(console, accountId, silent) {
   usState.account = `${console}:${accountId}`; usState.site = "";
   if (!silent) usRender();
+  // Listed only because Salesforce has a Prompt Security line: there is no usage to read, show what is known.
+  const listed = (usData.accounts || []).find(a => a.console === console && String(a.account_id) === String(accountId));
+  if (_usPv() && listed && listed.state === "no_usage") {
+    usOpenDrawer(listed.account || accountId, `${_usLink(console)} · account ${_usEsc(accountId)} · ${_usEsc(usState.month)}`,
+      usTenantSection(listed.prompt) + usSfSection(listed.sf)
+      + `<div class="eap-sec"><h4>Billable this month</h4><div class="us-tenant-missing">No Prompt usage in ${_usEsc(usState.month)}. The account is listed because Salesforce has a Prompt Security line for it.</div></div>`);
+    return;
+  }
   usOpenDrawer("Account", `${_usLink(console)} · ${_usEsc(accountId)}`, '<div class="eap-muted">Loading…</div>');
   try {
     const res = await fetch(`/api/usage/accounts/${encodeURIComponent(console)}/${encodeURIComponent(accountId)}?${usQuery().toString()}`);
@@ -6529,17 +6769,9 @@ async function usOpenAccount(console, accountId, silent) {
       list.map(s => `<tr data-site="${_usEsc(s.site_id)}"><td>${_usEsc(s.site)}</td><td class="eap-muted">${_usEsc(s.site_id || "—")}</td>${prods.map(p => { const c = s.products[p.key]; return `<td class="num">${c ? _usEsc(c.display) + (c.state === "provisional" ? ' <span class="us-badge-prov" style="padding:0 4px">p</span>' : "") : '<span class="eap-muted">—</span>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`; };
     const row = (usData.accounts || []).find(a => a.console === console && String(a.account_id) === String(accountId));
     const t = _usPv() && row ? row.prompt : null;
-    const tenantSec = !_usPv() ? "" : !t ? `<div class="eap-sec"><h4>Prompt Security tenant</h4><div class="us-tenant-missing">Not read yet — click “Refresh tenant details”.</div></div>`
-      : t.error ? `<div class="eap-sec"><h4>Prompt Security tenant</h4><div class="ae-err" style="display:block">${_usEsc(t.error)}</div></div>`
-      : `<div class="eap-sec"><h4>Prompt Security tenant</h4><div class="eap-kv">
-          <div class="k">Prompt console</div><div>${t.console_url ? `<a class="console-link" href="${_usEsc(t.console_url)}" target="_blank" rel="noopener">${_usEsc(t.console_url)}</a>` : "—"}${t.region ? ` <span class="eap-muted">· region ${_usEsc(t.region)}</span>` : ""}</div>
-          <div class="k">Tenant name</div><div>${t.tenant ? _usEsc(t.tenant) : '<span class="us-tenant-missing">none on the account</span>'}</div>
-          <div class="k">Admins</div><div>${(t.users || []).length ? t.users.map(u => `${_usEsc(u.name || "")}${u.email ? ` <span class="eap-muted">${_usEsc(u.email)}</span>` : ""}`).join("<br>") : "—"}</div>
-          <div class="k">Prompt SKUs</div><div>${(t.bundles || []).length ? _usEsc(t.bundles.join(", ")) : "—"}</div>
-          <div class="k">Account type</div><div>${_usEsc(t.usage_type || "—")}</div>
-          <div class="k">Read</div><div class="eap-muted">${_usEsc(t.checked_at || "")}</div></div></div>`;
+    const tenantSec = !_usPv() ? "" : usTenantSection(t);
     usOpenDrawer(d.account || accountId, `${_usLink(console)} · account ${_usEsc(accountId)}${d.salesforce_id ? ` · Salesforce ${_usEsc(d.salesforce_id)}` : ""} · ${_usEsc(d.month)}`,
-      tenantSec + `<div class="eap-sec"><h4>Billable this month</h4>${usProductCards(d)}</div>
+      tenantSec + (_usPv() && row ? usSfSection(row.sf) : "") + `<div class="eap-sec"><h4>Billable this month</h4>${usProductCards(d)}</div>
        <div class="eap-sec" id="us-sites-sec"><h4>Sites</h4><div class="eap-muted">Reading this account’s sites from ${_usEsc(console)}…</div></div>`);
     usLoadSites(console, accountId, siteTable, false);
   } catch (e) { usOpenDrawer("Account", _usEsc(accountId), `<div class="ae-err" style="display:block">${_usEsc(e.message)}</div>`); }

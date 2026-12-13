@@ -314,6 +314,10 @@ CREATE TABLE IF NOT EXISTS prompt_tenants (
   tenant TEXT, users TEXT, region TEXT, console_url TEXT, bundles TEXT, error TEXT, checked_at TEXT NOT NULL,
   PRIMARY KEY (console, account_id)
 );
+CREATE TABLE IF NOT EXISTS prompt_salesforce (
+  console TEXT NOT NULL, account_id TEXT NOT NULL, data TEXT NOT NULL, checked_at TEXT NOT NULL,
+  PRIMARY KEY (console, account_id)
+);
 """
 PROMPT_TENANT_TTL = 24 * 3600    # re-read an account's Prompt tenant details after a day (they rarely change)
 
@@ -445,6 +449,20 @@ class Store:
                 (console, str(account_id), info.get("account_name"), info.get("state"), info.get("usage_type"),
                  info.get("tenant"), json.dumps(info.get("users") or []), info.get("region"), info.get("console_url"),
                  json.dumps(info.get("bundles") or []), info.get("error"), _now()))
+
+    # Salesforce tenant + Prompt quantities per account (s1am.salesforce.prompt_queries), replaced on every read
+    def prompt_salesforce(self, consoles=None):
+        sql, args = "SELECT * FROM prompt_salesforce", []
+        if consoles:
+            sql += f" WHERE console IN ({','.join('?' * len(consoles))})"; args = list(consoles)
+        return {(r["console"], r["account_id"]): dict(json.loads(r["data"]), checked_at=r["checked_at"]) for r in self._q(sql, args)}
+
+    def save_prompt_salesforce(self, records):
+        now = _now()
+        with self._lock:
+            self.conn.executemany("INSERT OR REPLACE INTO prompt_salesforce VALUES (?,?,?,?)",
+                                  [(c, str(a), json.dumps(rec), now) for (c, a), rec in records.items()])
+            self.conn.commit()
 
     def set_meta(self, k, v):
         self._x("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
@@ -946,7 +964,43 @@ def prompt_summary(store, month, products, consoles=None, rules=None, bytes_base
         if not t or t.get("error"):
             missing += 1
     s["tenants_missing"] = missing
+    sf_rows = store.prompt_salesforce(consoles)
+    shown = set()
+    for a in s["accounts"]:
+        a["sf"] = sf_rows.get((a["console"], str(a["account_id"])))
+        shown.add((a["console"], str(a["account_id"])))
+    # Accounts Salesforce has a Prompt Security line for are listed even with no Prompt usage in the month (most are new
+    # and have none yet), as long as the line existed by the month's end.
+    names, last_day = store.names(), month_bounds(month)[1]
+    extra = []
+    for (console, account_id), rec in sf_rows.items():
+        line = (rec.get("prompt") or {}).get("billable")
+        if (console, account_id) in shown or not line or (line.get("created") or "") > last_day:
+            continue
+        t = tenants.get((console, account_id))
+        extra.append({"console": console, "account_id": account_id,
+                      "account": _name(names, console, account_id, (t or {}).get("account_name") or rec.get("account")),
+                      "salesforce_id": _sf(names, console, account_id), "products": {}, "state": "no_usage", "sites": 0,
+                      "prompt": {k: t.get(k) for k in ("tenant", "users", "region", "console_url", "bundles", "usage_type", "error", "checked_at")} if t else None,
+                      "sf": rec})
+    s["accounts"] = sorted(s["accounts"] + extra, key=lambda a: (a["console"], (a["account"] or "").lower()))
+    s["salesforce_only"] = len(extra)
+    s["tenants_missing"] += sum(1 for a in extra if not a["prompt"] or a["prompt"].get("error"))
+    s["salesforce_checked"] = store.get_meta("prompt_salesforce_checked")
     return s
+
+
+def refresh_prompt_salesforce(store, targets, lookup=None):
+    """Read the Salesforce tenant and Prompt quantities of every (console, account_id) target in one batched lookup and
+    store them. Raises if Salesforce cannot be reached; the stored rows are then left as they were."""
+    if lookup is None:
+        from ..salesforce.prompt_queries import lookup
+    records = lookup(targets) if targets else {}
+    store.save_prompt_salesforce(records)
+    store.set_meta("prompt_salesforce_checked", _now())
+    vals = list(records.values())
+    return {"accounts": len(vals), "matched": sum(1 for r in vals if r.get("matched")),
+            "with_prompt": sum(1 for r in vals if r.get("prompt")), "billable_qty": sum(r.get("billable_qty") or 0 for r in vals)}
 
 
 def _series(rows):

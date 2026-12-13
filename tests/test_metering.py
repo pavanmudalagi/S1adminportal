@@ -462,8 +462,10 @@ def test_prompt_routes(api, monkeypatch):
     s = client.get("/api/usage/prompt?month=2026-10").json
     assert s["view"] == "prompt" and s["tenants_missing"] == 1 and s["accounts"][0]["prompt"] is None
     assert [p["key"] for p in s["all_products"]] == ["prompt_employees", "prompt_developers", "prompt_homegrown", "prompt_agentic", "prompt_redteam"]
+    from s1am.salesforce import client as sf
+    monkeypatch.setattr(sf, "is_connected", lambda: False)   # never reach the real Salesforce from a test
     r = client.post("/api/usage/prompt/refresh", json={"month": "2026-10"}).json
-    assert r == {"accounts": 1, "checked": 1, "skipped": 0, "errors": 0}
+    assert r == {"accounts": 1, "checked": 1, "skipped": 0, "errors": 0, "salesforce": {"error": "Not signed in to Salesforce.", "signin": True}}
     s = client.get("/api/usage/prompt?month=2026-10&products=prompt_employees").json
     p = s["accounts"][0]["prompt"]
     assert p["tenant"] == "acme_ltd" and p["console_url"] == "https://uswest.prompt.security" and p["users"][0]["name"] == "Alex Admin"

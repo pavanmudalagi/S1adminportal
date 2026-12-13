@@ -553,6 +553,20 @@ COMMANDS = [
         ],
         "build_args": lambda f: [],
     },
+    {
+        "id": "ga-versions",
+        "category": "Agents",
+        "icon": "🏷️",
+        "label": "Latest GA Versions",
+        "description": (
+            "Latest GA agent version per OS (global packages only, SP releases included) on every configured console, "
+            "with the consoles that are behind the newest. Read-only."
+        ),
+        "requires": "none",
+        "type": "ga-versions",
+        "fields": [],
+        "build_args": lambda f: [],
+    },
     # XDR / Data Lake
     {
         "id": "third-party-ingest",
@@ -2698,6 +2712,22 @@ def agent_versions_export():
     )
 
 
+@app.route("/api/ga-versions")
+def ga_versions():
+    """Latest GA agent version per OS on every configured console, in parallel (30 s per console).
+    Served from memory for 30 minutes; ?refresh=true queries the consoles again. Read-only."""
+    from s1am.agents import ga_versions as gv
+    from s1am.api.config import Config
+    force = (request.args.get("refresh") or "").lower() in ("1", "true", "yes")
+    consoles = Config.list_consoles()
+    if not consoles:
+        return jsonify({"error": "No consoles configured. Add one in Settings first."}), 400
+    result = gv.cached_scan(_build_client_for_console, consoles, labels=_load_labels(), force=force)
+    bad = [c["console"] for c in result["consoles"] if c.get("error")]
+    _log.info("[ga-versions] consoles=%d unreachable=%s cache=%s", len(consoles), ",".join(bad) or "-", result["fromCache"])
+    return jsonify(result)
+
+
 @app.route("/api/bulk-lookup-file", methods=["POST"])
 def bulk_lookup_file():
     uploaded = request.files.get("excel_file")
@@ -3254,9 +3284,44 @@ def usage_prompt_refresh():
     consoles = [c for c in (body.get("consoles") or []) if c] or None
     from s1am.eap import service as eap_service
     targets = svc.prompt_accounts(store, month, cfg["products"], consoles)
-    result = svc.refresh_prompt_tenants(store, targets, _build_client_for_console, eap_service.profiles(), force=bool(body.get("force")))
+    profiles = eap_service.profiles()
+    # Salesforce's own list of Prompt Security accounts joins the ones with usage: most have no Prompt usage yet.
+    sf_extra, sf_err = _prompt_salesforce_accounts(consoles, profiles)
+    every = sorted(set(targets) | set(sf_extra))
+    result = svc.refresh_prompt_tenants(store, every, _build_client_for_console, profiles, force=bool(body.get("force")))
     store.set_meta("prompt_tenants_checked", svc._now())
-    return jsonify({**result, "accounts": len(targets)})
+    sf_result = sf_err or _prompt_salesforce_refresh(svc, store, every)
+    if not sf_err:
+        sf_result["salesforce_only"] = len(set(sf_extra) - set(targets))
+    return jsonify({**result, "accounts": len(every), "salesforce": sf_result})
+
+
+def _sf_error(exc):
+    from s1am.salesforce import client as sf
+    _log.warning("[prompt-salesforce] %s", exc)
+    return {"error": f"Salesforce: {str(exc)[:200]}", "signin": sf._looks_like_auth_error(exc)}
+
+
+def _prompt_salesforce_accounts(consoles, profiles):
+    """([(console, account_id)] with a Prompt Security line in Salesforce, error | None). Only configured consoles."""
+    from s1am.salesforce import client as sf
+    from s1am.salesforce import prompt_queries as pq
+    try:
+        if not sf.is_connected():
+            return [], {"error": "Not signed in to Salesforce.", "signin": True}
+        known = {c.lower(): c for c in profiles}
+        pairs = [(known[c.lower()], a) for c, a in pq.service_accounts() if c.lower() in known]
+        return [p for p in pairs if not consoles or p[0] in consoles], None
+    except Exception as exc:
+        return [], _sf_error(exc)
+
+
+def _prompt_salesforce_refresh(svc, store, targets):
+    """Salesforce tenant + Prompt quantities for the targets (read-only SOQL). Never raises: a failure is returned."""
+    try:
+        return svc.refresh_prompt_salesforce(store, targets)
+    except Exception as exc:
+        return _sf_error(exc)
 
 
 @app.route("/api/usage/accounts/<console>/<account_id>")
