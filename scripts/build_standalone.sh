@@ -123,6 +123,7 @@ EOF
 # ── Optional zip ─────────────────────────────────────────────────────────────
 ZIPNAME="s1am-${PLATFORM}.zip"
 rm -f "$OUTPUT_DIR"/*.zip "$ZIPNAME"   # never pack an older zip into the new one
-(cd "$OUTPUT_DIR" && zip -qr "../$ZIPNAME" .)
+# Pack one binary only: s1am (s1am.exe), which the docs and QUICKSTART use; the platform-named copy stays in $OUTPUT_DIR.
+(cd "$OUTPUT_DIR" && zip -qr "../$ZIPNAME" . -x "$BIN_NAME")
 echo "==> Zip: $ROOT_DIR/$ZIPNAME"
 echo "==> Done. Binary: $OUTPUT_DIR/$BIN_NAME"
