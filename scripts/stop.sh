@@ -51,6 +51,8 @@ if [[ -n "$PORT" ]]; then
     exit 0
   fi
 fi
+# The watcher and the server share the listening socket, so a watcher can be picked up twice.
+TARGETS="$(echo $TARGETS | tr ' ' '\n' | sort -un | tr '\n' ' ')"
 
 # Commands the UI started (python -m s1am …) are children of the server.
 CHILDREN=""
@@ -79,7 +81,11 @@ fi
 
 for p in $PORTS; do echo "Stopping s1am web UI on http://127.0.0.1:$p"; done
 for pid in $CHILDREN; do echo "  command  $pid  $(ps -o args= -p "$pid" | sed 's/^[^ ]* //' | cut -c1-80)"; done
-for pid in $TARGETS;  do echo "  server   $pid"; done
+for pid in $TARGETS; do
+  role="server"
+  for c in $(pgrep -P "$pid" 2>/dev/null); do [[ " $TARGETS " == *" $c "* ]] && role="watcher"; done
+  printf '  %-8s %s\n' "$role" "$pid"
+done
 
 # Watcher first so it cannot restart the server, then the server, then the commands.
 kill -TERM $TARGETS $CHILDREN 2>/dev/null
