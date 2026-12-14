@@ -394,6 +394,7 @@
     /* Status badges */
     .badge-ok  { display: inline-block; padding: 1px 8px; border-radius: 3px; background: var(--success-a); color: var(--success); font-size: 11px; font-weight: 500; }
     .badge-err { display: inline-block; padding: 1px 8px; border-radius: 3px; background: var(--error-a); color: var(--error); font-size: 11px; font-weight: 500; }
+    .res-time { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
     .badge-dry { display: inline-block; padding: 1px 8px; border-radius: 3px; background: var(--warn-a); color: var(--warn); font-size: 11px; font-weight: 500; }
 
     /* CLI hint */
@@ -532,6 +533,8 @@
     .aeb-search input { flex: 1; }
     .aeb-table-wrap { max-height: calc(100vh - 290px); overflow-y: auto; }
     .aeb-table { width: 100%; }
+    .aeb-exact { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); white-space: nowrap; cursor: pointer; }
+    .aeb-more { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
     .aeb-table tbody tr { cursor: pointer; }
     .aeb-table td.aeb-skus { color: var(--text-dim); font-size: 12px; max-width: 420px; }
     .aeb-status { padding: 14px; text-align: center; font-size: 12px; color: var(--text-muted); display: flex; justify-content: center; align-items: center; gap: 8px; }
@@ -703,6 +706,12 @@
     .acct-table th.num, .acct-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
     .acct-table th.acct-cb, .acct-table td.acct-cb { width: 32px; padding: 0 8px; text-align: center; } .acct-table td.acct-cb input, .acct-table th.acct-cb input { width: 14px; height: 14px; vertical-align: middle; cursor: pointer; }
     .acct-table tr:hover td { background: var(--surface-2); } .acct-table tr.sel td { background: var(--primary-a); }
+    .acct-table tbody tr[data-id] { cursor: pointer; }
+    .acct-adv summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+    .acct-adv-body { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .acct-adv-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+    .acct-pre { white-space: pre-wrap; word-break: break-word; font-size: 11.5px; background: var(--input-bg); padding: 8px; border-radius: var(--radius); max-height: 360px; overflow: auto; margin: 0; }
+    .acct-pol-ta { width: 100%; min-height: 260px; font-family: var(--mono, monospace); font-size: 12px; }
     .acct-name { color: var(--primary); text-decoration: underline; cursor: pointer; } .acct-name:hover { color: var(--primary-h); }
     .acct-empty { text-align: center; color: var(--text-muted); padding: 40px 0 !important; height: auto !important; white-space: normal !important; }
     .acct-skel { display: inline-block; height: 10px; width: 70%; border-radius: 3px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: acct-shimmer 1.2s infinite; }
@@ -905,6 +914,16 @@
     /* Footer */
     .ae-footer { display: flex; align-items: center; padding: 14px 24px; border-top: 1px solid var(--border); gap: 10px; flex-shrink: 0; }
     .ae-save-err { flex: 1; font-size: 12px; color: var(--error); }
+    .ae-dry { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+    .ae-dry.locked { cursor: help; opacity: .8; }
+    .ae-preview { border-top: 1px solid var(--border); padding: 12px 24px; max-height: 38vh; overflow: auto; font-size: 12.5px; flex-shrink: 0; }
+    .ae-preview h4 { margin: 0 0 8px; font-size: 13px; }
+    .ae-preview table { width: 100%; }
+    .ae-preview td.b { color: var(--text-muted); text-decoration: line-through; }
+    .ae-preview td.a { color: var(--success, #4ade80); }
+    .ae-preview details { margin-top: 8px; }
+    .ae-preview summary { cursor: pointer; color: var(--text-dim); }
+    .ae-preview pre { white-space: pre-wrap; word-break: break-word; font-size: 11.5px; background: var(--input-bg); padding: 8px; border-radius: var(--radius); max-height: 240px; overflow: auto; }
   </style>
 </head>
 <body>
@@ -1228,6 +1247,7 @@
           <div class="aeb-search">
             <input type="text" id="aeb-query" placeholder="Account name, account ID, or 1000_USEA1_2498094131181849447">
             <button class="btn btn-primary" id="aeb-search-btn">Search</button>
+            <label class="aeb-exact" title="Name search only: list accounts whose name is exactly this text (case ignored). Account IDs and tenants always match exactly."><input type="checkbox" id="aeb-exact"> Exact match</label>
             <button class="btn" id="aeb-clear-btn">Clear</button>
           </div>
           <div class="ae-err" id="aeb-err" style="margin-top:10px;"></div>
@@ -1241,6 +1261,11 @@
           </table>
           <div class="aeb-status" id="aeb-status"></div>
           <div id="aeb-sentinel" style="height:1px;"></div>
+        </div>
+        <div class="aeb-more" id="aeb-more" style="display:none;">
+          <span id="aeb-more-text"></span>
+          <button class="btn btn-sm" id="aeb-more-btn">Load 50 more</button>
+          <button class="btn btn-sm" id="aeb-all-btn">Load all</button>
         </div>
       </div>
     </div>
@@ -1386,9 +1411,9 @@
           <div class="acct-actions">
             <div class="us-dd" id="acct-actions"><button class="btn btn-sm" id="acct-actions-btn" disabled>Actions ▾</button><div class="us-dd-menu" id="acct-actions-menu" style="left:0;right:auto"></div></div>
             <button class="btn btn-sm btn-outline" id="acct-new">New Account</button>
-            <span class="acct-count" id="acct-count"></span>
+            <span id="acct-badge"></span><span class="acct-count" id="acct-count"></span>
             <span style="flex:1"></span>
-            <label class="eap-muted" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">Rows per page <select id="acct-pp" style="height:28px;width:auto;font-size:12px"><option>20</option><option>50</option><option>100</option></select></label>
+            <label class="eap-muted" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">Rows per page <select id="acct-pp" style="height:28px;width:auto;font-size:12px"><option>20</option><option>50</option><option>100</option><option>500</option><option value="100000">All</option></select></label>
             <button class="btn btn-sm" id="acct-export" title="Export the filtered rows as CSV">Export</button>
             <div class="us-dd" id="acct-cols"><button class="btn icon-btn btn-sm" id="acct-cols-btn" title="Choose columns"><svg class="ico" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16M15 4v16"/></svg></button><div class="us-dd-menu acct-checklist" id="acct-cols-menu"></div></div>
           </div>
@@ -1430,7 +1455,7 @@
         <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
           <div class="af-chips" id="af-chips"></div>
           <div class="acct-actions">
-            <span class="acct-count" id="af-count"></span>
+            <span id="af-badge"></span><span class="acct-count" id="af-count"></span>
             <span style="flex:1"></span>
             <div class="result-tabs af-views" id="af-views"><button class="result-tab active" data-view="table">Table</button><button class="result-tab" data-view="json">JSON</button><button class="result-tab" data-view="raw">Raw</button></div>
             <label class="eap-muted" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">Rows per page <select id="af-pp" style="height:28px;width:auto;font-size:12px"><option>50</option><option>100</option><option>500</option></select></label>
@@ -1809,8 +1834,10 @@
     <!-- Edit form (shown after fetch) -->
     <div id="ae-form" style="display:none; flex-direction:column; flex:1; min-height:0;">
       <div class="ae-body" id="ae-body"></div>
+      <div class="ae-preview" id="ae-preview" style="display:none;"></div>
       <div class="ae-footer">
         <div class="ae-save-err" id="ae-save-err"></div>
+        <label class="ae-dry" id="ae-dry-wrap"><input type="checkbox" id="ae-dry" checked> Dry run</label>
         <button class="btn" id="ae-cancel-btn">Cancel</button>
         <div class="spinner" id="ae-save-spinner" style="display:none;"></div>
         <button class="btn btn-primary" id="ae-save-btn">Save Changes</button>
@@ -1878,7 +1905,7 @@ let currentTab = "json";
     const savedActive = _tabsRestore();   // tabs come back from the last visit; their data loads when shown
     const [deep, deepQs] = location.hash.replace(/^#/, "").split("?");
     _deepQs = deepQs || "";
-    if (deep && COMMANDS.some(c => c.id === deep)) selectCommand(deep);
+    if (deep && COMMANDS.some(c => c.id === _cmdId(deep))) selectCommand(_cmdId(deep));
     else if (savedActive && _tabOf(savedActive)) activateTab(savedActive);
     else goHome();
 
@@ -1900,6 +1927,12 @@ function updateStatus(s) {
     ? "MGMT" : "MGMT — no token";
   document.getElementById("pq-label").textContent = s.pq_configured
     ? "Metering" : "Metering — no token";
+  const pqTip = "Metering (PowerQuery) token of the active console. Used by XDR / Data Lake › Third-Party Data Ingest Check "
+    + "(consoles without one are skipped) and preferred by Usage & Billing, which falls back to the MGMT token.";
+  const mgmtTip = "MGMT API token of the active console: every Accounts, Sites, Agents and Advanced command uses it.";
+  const pqEl = document.getElementById("pq-label"), mgEl = document.getElementById("mgmt-label");
+  pqEl.closest(".status-chip").title = (s.pq_configured ? "" : "No token. ") + pqTip;
+  mgEl.closest(".status-chip").title = (s.mgmt_configured ? "" : "No token. ") + mgmtTip;
   if (typeof _updateRunGate === "function") _updateRunGate();
 }
 
@@ -2403,6 +2436,10 @@ const _pageId = cmd => _PAGE_IDS[cmd.type] || "command-area";
 const _isGeneric = cmd => !_PAGE_IDS[cmd.type];
 const _tabOf = cat => _tabs.find(t => t.cat === cat);
 const _tabCmd = cat => { const t = _tabOf(cat); return t ? COMMANDS.find(c => c.id === t.cmdId) : null; };
+// Tabs merged into others (Accounts cleanup): old deep links and saved tabs open the page that took them over.
+const _RETIRED = {"list-accounts": "accounts", "get-account": "accounts", "account-policy": "accounts",
+                  "lookup-account-id": "edit-account", "update-account": "edit-account"};
+const _cmdId = id => _RETIRED[id] || id;
 
 function _tabsSave() { try { localStorage.setItem("s1amTabs", JSON.stringify({tabs: _tabs.map(t => ({cat: t.cat, cmdId: t.cmdId})), active: _activeTab})); } catch (e) {} }
 function _tabsRestore() {
@@ -2413,7 +2450,7 @@ function _tabsRestore() {
       const moved = {};
       _tabs = [];
       for (const t of s.tabs) {
-        const cmd = t && COMMANDS.find(c => c.id === t.cmdId);
+        const cmd = t && COMMANDS.find(c => c.id === _cmdId(t.cmdId));
         if (!cmd) continue;
         if (cmd.category !== t.cat) moved[t.cat] = cmd.category;
         if (!_tabs.some(x => x.cat === cmd.category)) _tabs.push({cat: cmd.category, cmdId: cmd.id});
@@ -2619,6 +2656,7 @@ function _applyConsoleSelection(cmd, sel) {
     const checked = document.querySelectorAll(`.cs-cb-${fid}:checked`).length;
     allBox.checked = boxes.length > 0 && checked === boxes.length;
     allBox.indeterminate = checked > 0 && checked < boxes.length;
+    _updateRunGate();
   });
 }
 function setFormValues(cmd, values) {
@@ -2853,7 +2891,7 @@ function renderForm(cmd) {
           <div class="file-drop-icon">📂</div>
           <div class="file-drop-text">Drop <b>.xlsx</b>, <b>.xls</b>, or <b>.csv</b> here — or <b>click to browse</b></div>
           <div class="file-drop-chosen" id="f_${field.id}_name"></div>
-        </div>`;
+        </div>${cmd.id === "lookup-accounts-bulk" ? `<div style="margin-top:8px;font-size:12px;color:var(--text-muted)">Need the layout? Download the template: <a class="acct-clear" href="/api/bulk-lookup-template" download>Excel (.xlsx)</a> · <a class="acct-clear" href="/api/bulk-lookup-template?format=csv" download>CSV</a> — column A: Console URL, column B: Account Name.</div>` : ""}`;
     } else {
       const ph = field.placeholder || "";
       const val = field.default || "";
@@ -2898,6 +2936,7 @@ function renderForm(cmd) {
     const showFile = (file) => {
       nameEl.textContent = `✓  ${file.name}  (${(file.size / 1024).toFixed(1)} KB)`;
       nameEl.classList.add("visible");
+      _updateRunGate();
     };
 
     zone.addEventListener("click", () => input.click());
@@ -2997,9 +3036,16 @@ async function _populateConsolePicker(fieldId) {
 
     countEl.textContent = `${profiles.length} console${profiles.length !== 1 ? "s" : ""}`;
 
+    // Start with the console picked in the top bar ticked.
+    const active = activeCmd && activeCmd.id === "list-console-modules" && _status && _status.active_profile;
+    const activeCb = active && [...document.querySelectorAll(`.cs-cb-${fieldId}`)].find(cb => cb.value === active);
+    if (activeCb) { activeCb.checked = true; allBox.indeterminate = profiles.length > 1; allBox.checked = profiles.length === 1; }
+    _updateRunGate();
+
     // "All" checkbox: toggles every item
     allBox.addEventListener("change", () => {
       document.querySelectorAll(`.cs-cb-${fieldId}`).forEach(cb => cb.checked = allBox.checked);
+      _updateRunGate();
     });
 
     // Individual items: update "All" indeterminate/checked state
@@ -3008,6 +3054,7 @@ async function _populateConsolePicker(fieldId) {
       const checked = document.querySelectorAll(`.cs-cb-${fieldId}:checked`);
       allBox.indeterminate = checked.length > 0 && checked.length < all.length;
       allBox.checked       = checked.length === all.length && all.length > 0;
+      _updateRunGate();
     });
   } catch (e) {
     list.innerHTML = '<div class="console-sel-empty">Failed to load consoles.</div>';
@@ -3098,7 +3145,7 @@ async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, s
         if (payload.__done__) {
           const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
           meta.textContent = `${elapsed}s`;
-          statusEl.innerHTML = `<span class="badge-ok">✓ Success</span>`;
+          statusEl.innerHTML = `<span class="badge-ok">✓ Success</span> <span class="res-time" title="Run time">${elapsed}s</span>`;
           // Hand off to the normal tab/switch infrastructure
           lastResult = { success: true, data: view(), preferred_view: "table" };
           if (tv) Object.assign(lastResult, {columnOrder: tv.order, wrapCells: tv.wrap});
@@ -3123,17 +3170,29 @@ async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, s
 }
 
 // ── Run gate: what a command needs (its `requires` from /api/commands) against the active console's tokens ──
+// Why a command that needs the active console cannot run, from the one status the server sends (/api/status and
+// every console switch return the same payload). "" = it can run.
 function _gateReason(req) {
   req = req || "none";
   if (req === "none") return "";
-  if (!_status.base_url) return "Select a console";
-  if ((req === "mgmt" || req === "both") && !_status.mgmt_configured) return "Needs MGMT token";
-  if ((req === "pq" || req === "both") && !_status.pq_configured) return "Needs Metering token";
+  const c = _status.active_profile ? (_allProfiles.find(p => p.id === _status.active_profile) || {}).name || _status.active_profile : "";
+  if (!_status.base_url) return c ? `No credentials saved for ${c} — add its URL and MGMT token in Credentials` : "No console picked — choose one in the console picker";
+  if ((req === "mgmt" || req === "both") && !_status.mgmt_configured) return `${c || "This console"} has no MGMT API token — add it in Credentials`;
+  if ((req === "pq" || req === "both") && !_status.pq_configured) return `${c || "This console"} has no Metering (PowerQuery) token — add it in Credentials`;
   return "";
 }
 function _cmdGateReason(cmd) {
+  if (!cmd) return "";
   // multi-console commands pick their consoles in the form and use each console's saved token
-  return !cmd || cmd.console_field ? "" : _gateReason(cmd.requires);
+  if (cmd.console_field) {
+    const sel = _consoleSelection(cmd);
+    return sel !== null && sel !== "__all__" && sel.length === 0 ? "Tick at least one console to query" : "";
+  }
+  if (cmd.file_field) {
+    const f = document.getElementById("f_" + cmd.file_field);
+    return f && !(f.files && f.files.length) ? "Choose an Excel or CSV file first" : "";
+  }
+  return _gateReason(cmd.requires);
 }
 function _updateRunGate() {
   const btn = document.getElementById("run-btn");
@@ -3142,9 +3201,10 @@ function _updateRunGate() {
   const reqEl = document.getElementById("cmd-requires");
   if (reqEl && activeCmd) {
     const reqMap = { mgmt: "Requires MGMT token", pq: "Requires Metering token", both: "Requires both tokens", none: "" };
-    reqEl.textContent = reason ? `${reason} — use the console picker or Credentials in the top bar` : (reqMap[activeCmd.requires] || "");
+    reqEl.textContent = reason || (reqMap[activeCmd.requires] || "");
     reqEl.style.color = reason ? "var(--warn)" : "";
   }
+  _aebGate();
   const newReason = _gateReason("mgmt");      // creating an account writes to the active console
   ["aeb-new-btn", "acct-new"].forEach(id => { const b = document.getElementById(id); if (b) { b.disabled = !!newReason; b.title = newReason; } });
 }
@@ -3266,6 +3326,8 @@ function renderResult(result, opts) {
   } else {
     statusEl.innerHTML = '<span class="badge-ok">✓ Success</span>';
   }
+  const runTime = document.getElementById("run-meta").textContent;
+  if (/^\d+(\.\d+)?s$/.test(runTime)) statusEl.innerHTML += ` <span class="res-time" title="Run time">${escHtml(runTime)}</span>`;
 
   // CLI hint
   if (result.cli) {
@@ -3679,6 +3741,12 @@ document.addEventListener("keydown", e => {
 });
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+// Success/Error badge plus how long the request took, for every results panel.
+function resultBadge(ok, ms, label) {
+  const t = ms == null ? "" : ` <span class="res-time" title="Run time">${ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(2) + " s"}</span>`;
+  return (ok ? `<span class="badge-ok">✓ ${escHtml(label || "Success")}</span>` : `<span class="badge-err">✗ ${escHtml(label || "Error")}</span>`) + t;
+}
+
 function escHtml(s) {
   return String(s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -3995,32 +4063,71 @@ async function _avExcelExport(rows) {
 }
 
 // ── Edit Account landing page ───────────────────────────────────────────────
-// Lists accounts on the active console 50 at a time; more load as the list is scrolled.
+// Lists accounts on the active console 50 at a time; more load as the list is scrolled, or with Load more / Load all.
 // Search accepts an account name (contains), an account ID, or a Salesforce tenant.
-const aeb = { query: "", cursor: null, loading: false, done: false, seq: 0, total: null, count: 0 };
+const aeb = { query: "", exact: false, cursor: null, loading: false, done: false, seq: 0, total: null, count: 0, console: "", all: false };
 
 function aebReload() {
   aeb.query  = document.getElementById("aeb-query").value.trim();
-  aeb.cursor = null; aeb.done = false; aeb.total = null; aeb.count = 0;
+  aeb.exact  = document.getElementById("aeb-exact").checked;
+  aeb.cursor = null; aeb.done = false; aeb.total = null; aeb.count = 0; aeb.all = false;
   aeb.seq++;
   aeb.loading = false;
   document.getElementById("aeb-rows").innerHTML = "";
   document.getElementById("aeb-err").style.display = "none";
   document.getElementById("aeb-count").textContent = "";
   document.getElementById("aeb-table-wrap").scrollTop = 0;
+  _aebFooter();
   aebLoadMore();
+}
+
+// Count and the Load more / Load all bar follow the rows actually in the table.
+// Search needs a console, unless the text is a Salesforce tenant (1000_CODE_<id>), which names its own console.
+function _aebGate() {
+  const btn = document.getElementById("aeb-search-btn"), q = document.getElementById("aeb-query");
+  if (!btn || !q) return;
+  const tenant = /^\d+_[A-Za-z0-9]+_\d+$/.test(q.value.trim());
+  const reason = tenant ? "" : _gateReason("mgmt");
+  btn.disabled = !!reason; btn.title = reason;
+}
+function _aebFooter() {
+  const rows = document.querySelectorAll("#aeb-rows tr").length;
+  const total = aeb.total != null ? aeb.total : null;
+  document.getElementById("aeb-count").textContent = aeb.console
+    ? `${aeb.console} · ${rows}${total != null && total !== rows ? " of " + total : ""} account${(total ?? rows) === 1 ? "" : "s"}${aeb.done ? "" : " loaded"}` : "";
+  const bar = document.getElementById("aeb-more");
+  bar.style.display = !aeb.done && rows ? "" : "none";
+  const left = total != null ? Math.max(total - rows, 0) : null;
+  document.getElementById("aeb-more-text").textContent = left != null ? `${rows} of ${total} shown · ${left} more` : `${rows} shown`;
+  const more = document.getElementById("aeb-more-btn"), all = document.getElementById("aeb-all-btn");
+  more.textContent = `Load ${left != null ? Math.min(50, left) : 50} more`;
+  more.disabled = all.disabled = aeb.loading;
+  more.title = all.title = aeb.loading ? "Loading — wait for this page to finish" : "";
+  all.textContent = aeb.all && aeb.loading ? "Loading all…" : "Load all";
+}
+
+async function aebLoadAll() {
+  if (aeb.done) return;
+  aeb.all = true;
+  const seq = aeb.seq;
+  while (seq === aeb.seq && !aeb.done) {
+    if (aeb.loading) { await new Promise(r => setTimeout(r, 150)); continue; }
+    await aebLoadMore();
+  }
+  if (seq === aeb.seq) { aeb.all = false; _aebFooter(); }
 }
 
 async function aebLoadMore() {
   if (aeb.loading || aeb.done) return;
   aeb.loading = true;
   const seq    = aeb.seq;
+  _aebFooter();
   const status = document.getElementById("aeb-status");
   status.innerHTML = `<div class="spinner" style="width:14px;height:14px;border-width:2px;"></div> Loading accounts…`;
   try {
     const resp = await fetch("/api/accounts-browse", {
       method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({query: aeb.query, cursor: aeb.cursor}),
+      body: JSON.stringify({query: aeb.query, cursor: aeb.cursor, exact: aeb.exact}),
     });
     const data = await resp.json();
     if (seq !== aeb.seq) return;            // a newer search replaced this one
@@ -4035,17 +4142,16 @@ async function aebLoadMore() {
     aeb.cursor = data.nextCursor || null;
     aeb.done   = !aeb.cursor;
     aeb.count += data.accounts.length;
+    aeb.console = data.console;
     _aebAppendRows(data.console, data.accounts);
-    document.getElementById("aeb-count").textContent =
-      `${data.console} · ${aeb.count}${aeb.total != null ? " of " + aeb.total : ""} accounts`;
-    status.textContent = aeb.count === 0 ? "No accounts found." : (aeb.done ? "" : "Scroll for more…");
+    status.textContent = aeb.count === 0 ? (aeb.exact && aeb.query ? "No account with exactly that name." : "No accounts found.") : "";
   } catch (e) {
     if (seq === aeb.seq) { aeb.done = true; status.textContent = "Network error: " + e.message; }
   } finally {
-    if (seq === aeb.seq) aeb.loading = false;
+    if (seq === aeb.seq) { aeb.loading = false; _aebFooter(); }
   }
   // Keep filling until the list is scrollable (IntersectionObserver won't re-fire otherwise)
-  if (seq === aeb.seq && !aeb.done && _aebSentinelVisible()) aebLoadMore();
+  if (seq === aeb.seq && !aeb.done && !aeb.all && _aebSentinelVisible()) aebLoadMore();
 }
 
 function _aebAppendRows(consoleCode, accounts) {
@@ -4077,8 +4183,12 @@ new IntersectionObserver(entries => {
   .observe(document.getElementById("aeb-sentinel"));
 
 document.getElementById("aeb-search-btn").addEventListener("click", aebReload);
+document.getElementById("aeb-more-btn").addEventListener("click", () => aebLoadMore());
+document.getElementById("aeb-all-btn").addEventListener("click", aebLoadAll);
+document.getElementById("aeb-exact").addEventListener("change", () => { if (document.getElementById("aeb-query").value.trim()) aebReload(); });
 document.getElementById("aeb-new-btn").addEventListener("click", openAccountCreator);
-document.getElementById("aeb-query").addEventListener("keydown", e => { if (e.key === "Enter") aebReload(); });
+document.getElementById("aeb-query").addEventListener("keydown", e => { if (e.key === "Enter" && !document.getElementById("aeb-search-btn").disabled) aebReload(); });
+document.getElementById("aeb-query").addEventListener("input", _aebGate);
 document.getElementById("aeb-clear-btn").addEventListener("click", () => {
   document.getElementById("aeb-query").value = "";
   aebReload();
@@ -4145,13 +4255,74 @@ const _aeSuggestTenantName = name =>
   (name || "").trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_-]/g, "").slice(0, 64);
 
 function _aeRefreshSave() {
-  document.getElementById("ae-save-btn").disabled =
-    !aeState || _aeFormErrors().length > 0 || !_aeHasChanges();
+  const btn = document.getElementById("ae-save-btn");
+  const errs = aeState ? _aeFormErrors() : [];
+  const reason = !aeState ? "The account is still loading"
+    : errs.length ? "Fix first: " + errs.join(" · ")
+    : !_aeHasChanges() ? "Nothing to save yet — change a field first" : "";
+  btn.disabled = !!reason;
+  btn.title = reason;
 }
 
 function _aeCheckRules() {
   document.getElementById("ae-save-err").textContent = aeState ? _aeFormErrors().join(" · ") : "";
+  _aePreviewHide();   // the preview belongs to the form as it was; any edit makes it stale
   _aeRefreshSave();
+}
+
+// Edits are a dry run by default. Real saves are possible on Staging only (the server enforces this too);
+// creating an account keeps its own flow and has no dry-run toggle here.
+const AE_STAGING_ONLY = "Real saves are allowed on the Staging console only. Here Save runs a dry run: it validates the change and shows the payload, and writes nothing.";
+function _aeDrySync(reset) {
+  const wrap = document.getElementById("ae-dry-wrap"), cb = document.getElementById("ae-dry");
+  const edit = aeState && aeState.mode === "edit";
+  wrap.style.display = edit ? "" : "none";
+  if (reset) cb.checked = true;
+  if (edit && !aeState.staging) cb.checked = true;
+  cb.disabled = edit && !aeState.staging;
+  wrap.classList.toggle("locked", cb.disabled);
+  wrap.title = !edit ? "" : aeState.staging ? "Untick to write this change to Staging. Ticked: validate and show the payload only." : AE_STAGING_ONLY;
+  if (edit) document.getElementById("ae-save-btn").textContent = cb.checked ? "Preview changes (dry run)" : "Save to Staging";
+  if (reset) _aePreviewHide();
+}
+function _aePreviewHide() { const p = document.getElementById("ae-preview"); p.style.display = "none"; p.innerHTML = ""; }
+
+// Before → after of a dry run, row per field. Removals sit in a collapsed section.
+function _aeRenderPreview(before, after, ms) {
+  const b = (before && before.data) || {}, a = (after && after.data) || {};
+  const rows = [], removed = [];
+  const txt = v => v == null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  for (const k of Object.keys(a)) {
+    if (k === "licenses" || k === "promptFields") continue;
+    if (txt(b[k]) !== txt(a[k])) rows.push([k, txt(b[k]), txt(a[k])]);
+  }
+  const bl = b.licenses || {}, al = a.licenses || {};
+  const surf = x => (x.surfaces || []).map(s => `${s.name}=${s.count == null ? "∞" : s.count}`).join(", ") || "—";
+  if (al.bundles) {
+    const bm = Object.fromEntries((bl.bundles || []).map(x => [x.name, x])), am = Object.fromEntries(al.bundles.map(x => [x.name, x]));
+    for (const n of Object.keys(am)) if (!bm[n]) rows.push([`SKU ${n}`, "—", "added · " + surf(am[n])]); else if (surf(bm[n]) !== surf(am[n])) rows.push([`SKU ${n}`, surf(bm[n]), surf(am[n])]);
+    for (const n of Object.keys(bm)) if (!am[n]) removed.push([`SKU ${n}`, surf(bm[n]), "removed"]);
+  }
+  if (al.modules) {
+    const bn = new Set((bl.modules || []).map(x => x.name)), an = new Set(al.modules.map(x => x.name));
+    for (const n of an) if (!bn.has(n)) rows.push([`Add-on ${n}`, "—", "added"]);
+    for (const n of bn) if (!an.has(n)) removed.push([`Add-on ${n}`, "on", "removed"]);
+  }
+  if (al.settings) {
+    const g = x => x.groupName || x.settingGroup;
+    const bs = Object.fromEntries((bl.settings || []).map(x => [g(x), x.setting])), as = Object.fromEntries(al.settings.map(x => [g(x), x.setting]));
+    for (const n of Object.keys(as)) if (bs[n] !== as[n]) rows.push([`Setting ${n}`, txt(bs[n]), txt(as[n])]);
+    for (const n of Object.keys(bs)) if (!(n in as)) removed.push([`Setting ${n}`, txt(bs[n]), "removed"]);
+  }
+  if (a.promptFields) rows.push(["Prompt Security tenant", "—", txt(a.promptFields.promptTenantName)]);
+  const table = list => `<table class="rtable"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>${list.map(([k, x, y]) => `<tr><td>${escHtml(k)}</td><td class="b">${escHtml(x)}</td><td class="a">${escHtml(y)}</td></tr>`).join("")}</tbody></table>`;
+  const p = document.getElementById("ae-preview");
+  p.innerHTML = `<h4>${resultBadge(true, ms)} Dry run — nothing was written. ${rows.length + removed.length} change${rows.length + removed.length === 1 ? "" : "s"}.</h4>
+    ${rows.length ? table(rows) : '<div class="eap-muted">No additions or changes.</div>'}
+    ${removed.length ? `<details><summary>Removed (${removed.length})</summary>${table(removed)}</details>` : ""}
+    <details><summary>Payload JSON (before / after)</summary><pre>${escHtml(JSON.stringify(before, null, 2))}</pre><pre>${escHtml(JSON.stringify(after, null, 2))}</pre></details>
+    ${aeState && !aeState.staging ? `<div class="eap-muted" style="margin-top:6px">${escHtml(AE_STAGING_ONLY)}</div>` : ""}`;
+  p.style.display = "";
 }
 
 const _aeLocked = key => (aeState.catalog.account.lockOnEdit || []).includes(key);
@@ -4249,6 +4420,7 @@ async function openAccountCreator() {
     document.getElementById("ae-account-id").textContent = "New account";
     document.getElementById("ae-subtitle").style.display = "";
     _aeRenderForm();
+    _aeDrySync(true);
     _aeShowForm();
   } catch (e) {
     _aeShowLoading("Network error: " + e.message);
@@ -4279,6 +4451,7 @@ document.getElementById("ae-backdrop").addEventListener("click", e => {
   if (e.target === document.getElementById("ae-backdrop")) closeAccountEditor();
 });
 document.getElementById("ae-save-btn").addEventListener("click", aeSaveAccount);
+document.getElementById("ae-dry").addEventListener("change", () => { _aeDrySync(false); _aePreviewHide(); });
 
 async function aeLoadAccount(target) {
   _aeShowLoading();
@@ -4300,6 +4473,7 @@ async function aeLoadAccount(target) {
       billingMode: acct.billingMode || "",
       promptFields: acct.promptFields || null,
       s1Region:    data.s1_region || null,
+      staging:     !!data.staging,
       stash: {},   // Prompt bundles unchecked in this session, so re-checking restores the count
       bundles:  JSON.parse(JSON.stringify(lic.bundles  || [])),
       modules:  JSON.parse(JSON.stringify(lic.modules  || [])),
@@ -4322,6 +4496,7 @@ async function aeLoadAccount(target) {
     document.getElementById("ae-account-id").textContent = "Account ID " + acct.id;
     document.getElementById("ae-subtitle").style.display = "";
     _aeRenderForm();
+    _aeDrySync(true);
     _aeShowForm();
   } catch (e) {
     _aeShowLoading("Network error: " + e.message);
@@ -4811,7 +4986,8 @@ async function aeSaveAccount() {
     } else {
       url = "/api/account-save";
       payload = {console: aeState.console, accountId: aeState.accountId,
-                 name: aeState.form.name.trim(), ..._aeDiff()};
+                 name: aeState.form.name.trim(), ..._aeDiff(),
+                 dry_run: document.getElementById("ae-dry").checked || !aeState.staging};
       if (_aePromptFormActive()) {
         const pf = aeState.promptForm;
         payload.promptFields = {promptTenantName: pf.tenantName.trim(),
@@ -4819,11 +4995,13 @@ async function aeSaveAccount() {
       }
     }
 
+    const t0 = performance.now();
     const resp = await fetch(url, {
       method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload),
     });
     const data = await resp.json();
-    if (!resp.ok || data.error) { errEl.textContent = data.error || `HTTP ${resp.status}`; return; }
+    if (!resp.ok || data.error) { errEl.innerHTML = resultBadge(false, performance.now() - t0) + " " + escHtml(data.error || `HTTP ${resp.status}`); return; }
+    if (data.dry_run && aeState.mode === "edit") { _aeRenderPreview(data.before, data.payload, performance.now() - t0); return; }
 
     const created = aeState.mode === "create" ? payload.name : null;
     const eapId = aeState.eapRequestId;
@@ -6950,6 +7128,7 @@ async function afRun() {
     }
   } catch (e) {
     $af("af-err").textContent = "Search failed: " + e.message;
+    afState.ran.failed = true;
   } finally {
     afBusy = false; afState.ran.done = true; afState.ran.secs = ((Date.now() - afState.ran.t0) / 1000).toFixed(1);
     $af("af-run").textContent = "Find accounts";
@@ -6994,7 +7173,10 @@ function afRender() {
   const rows = afVisible();
   $af("af-count").textContent = `${total.toLocaleString()} account${total === 1 ? "" : "s"} on ${doneN} of ${nCons} console${nCons === 1 ? "" : "s"}`
     + (errs ? ` · ${errs} failed` : "") + (afState.only ? ` · showing ${afLabel(afState.only)} (${rows.length.toLocaleString()})` : "")
-    + (afState.ran.done && afState.ran.secs ? ` · ${afState.ran.secs}s` : " · searching…");
+    + (afState.ran.done && afState.ran.secs ? "" : " · searching…");
+  const ms = afState.ran.secs ? afState.ran.secs * 1000 : null;
+  $af("af-badge").innerHTML = !afState.ran.done || !afState.ran.secs ? "" : afState.ran.failed || (errs && errs === doneN) ? resultBadge(false, ms)
+    : errs ? `<span class="badge-partial">◐ ${errs} console${errs === 1 ? "" : "s"} failed</span> <span class="res-time" title="Run time">${(ms / 1000).toFixed(2)} s</span>` : resultBadge(true, ms);
   $af("af-views").querySelectorAll(".result-tab").forEach(b => b.classList.toggle("active", b.dataset.view === afState.view));
   const table = afState.view === "table";
   $af("af-wrap").style.display = table ? "" : "none";
@@ -7214,6 +7396,8 @@ async function acctLoad(refresh) {
   acctBusy = true;
   document.getElementById("acct-err").textContent = "";
   acctSkeleton();
+  const t0 = performance.now();
+  document.getElementById("acct-badge").innerHTML = "";
   try {
     const qs = new URLSearchParams();
     if (refresh) qs.set("refresh", "1");
@@ -7225,7 +7409,9 @@ async function acctLoad(refresh) {
     document.getElementById("acct-src").innerHTML = `${consoleLink(d.console, d.label)} · ${d.total.toLocaleString()} accounts · read ${escHtml(d.fetched_at)}${d.cached ? ' <span class="eap-muted">(cached, Refresh re-reads)</span>' : ""}`;
     acctFillOptions();
     acctRender();
+    document.getElementById("acct-badge").innerHTML = resultBadge(true, d.cached ? null : performance.now() - t0, d.cached ? "Loaded (cached)" : "Success");
   } catch (e) {
+    document.getElementById("acct-badge").innerHTML = resultBadge(false, performance.now() - t0);
     document.getElementById("acct-err").textContent = e.message;
     document.getElementById("acct-rows").innerHTML = `<tr><td colspan="${acctState.cols.length + 1}" class="acct-empty">Could not load — ${escHtml(e.message)}</td></tr>`;
     document.getElementById("acct-count").textContent = ""; document.getElementById("acct-pager").innerHTML = "";
@@ -7367,6 +7553,8 @@ function acctRender() {
   const c2 = document.getElementById("acct-clear2"); if (c2) c2.onclick = acctClearFilters;
   body.querySelectorAll("td.acct-cb input").forEach(cb => cb.onchange = () => { const id = cb.closest("tr").dataset.id; cb.checked ? acctState.sel.add(id) : acctState.sel.delete(id); cb.closest("tr").classList.toggle("sel", cb.checked); acctRenderActions(); acctRenderHead(cols, pageRows); });
   body.querySelectorAll("a.acct-name").forEach(a => a.onclick = e => { e.stopPropagation(); acctOpen(a.dataset.id); });
+  // The whole row opens the details drawer (the checkbox cell keeps selecting).
+  body.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = e => { if (!e.target.closest("td.acct-cb, a, button, input, select")) acctOpen(tr.dataset.id); });
   document.getElementById("acct-count").textContent = `${total.toLocaleString()} Item${total === 1 ? "" : "s"}${total !== acctData.rows.length ? ` of ${acctData.rows.length.toLocaleString()}` : ""}`;
   const pager = document.getElementById("acct-pager");
   pager.innerHTML = acctPager(acctState.page, pages);
@@ -7419,9 +7607,98 @@ function acctOpen(id) {
       ["Salesforce ID", r.salesforceId ? escHtml(r.salesforceId) : '<span class="eap-muted">—</span>'], ["External ID", r.externalId ? escHtml(r.externalId) : '<span class="eap-muted">—</span>']])}</div>
     <div class="eap-sec"><h4>SKUs</h4>${r.skus.length ? `<table class="rtable us-table" style="font-size:12.5px"><thead><tr><th>Bundle</th><th class="num">Surfaces</th></tr></thead><tbody>${r.skus.map(x => `<tr><td>${escHtml(x.name)}</td><td class="num">${x.qty == null ? "Unlimited" : x.qty.toLocaleString()}</td></tr>`).join("")}</tbody></table>` : '<span class="eap-muted">none</span>'}</div>
     <div class="eap-sec"><h4>Modules</h4>${r.modules.length ? `<ul style="margin:0;padding-left:18px;font-size:13px">${r.modules.map(m => `<li>${escHtml(m)}</li>`).join("")}</ul>` : '<span class="eap-muted">none</span>'}</div>
-    <div class="eap-sec"><h4>Singularity Platform Settings</h4>${r.settings.length ? kv(r.settings.map(x => [x.label, escHtml(x.value)])) : '<span class="eap-muted">none</span>'}</div>`;
+    <div class="eap-sec"><h4>Singularity Platform Settings</h4>${r.settings.length ? kv(r.settings.map(x => [x.label, escHtml(x.value)])) : '<span class="eap-muted">none</span>'}</div>
+    <div class="eap-sec"><details class="acct-adv" id="acct-d-raw"><summary>Full account record (JSON)</summary><div id="acct-d-raw-body" class="acct-adv-body"></div></details></div>
+    <div class="eap-sec"><details class="acct-adv" id="acct-d-pol"><summary>Advanced · Account policy</summary><div id="acct-d-pol-body" class="acct-adv-body"></div></details></div>`;
+  const consoleCode = acctData.console;
+  document.getElementById("acct-d-raw").ontoggle = e => { if (e.target.open) acctRawLoad(consoleCode, r.id); };
+  document.getElementById("acct-d-pol").ontoggle = e => { if (e.target.open) acctPolLoad(consoleCode, r.id); };
   document.getElementById("acct-d-edit").onclick = () => openAccountEditor({console: acctData.console, accountId: r.id, name: r.name});
   document.getElementById("acct-drawer").classList.remove("hidden");
+}
+
+// Drawer › Full account record: GET accounts/{id} as the API returns it (read-only, credential-like keys hidden).
+async function acctRawLoad(consoleCode, id) {
+  const el = document.getElementById("acct-d-raw-body");
+  el.innerHTML = '<span class="badge-fetch"><span class="spinner"></span> Reading the account…</span>';
+  const t0 = performance.now();
+  try {
+    const res = await fetch(`/api/account-raw?console=${encodeURIComponent(consoleCode)}&accountId=${encodeURIComponent(id)}`);
+    const d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || `HTTP ${res.status}`);
+    const text = JSON.stringify(d.account, null, 2);
+    el.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, performance.now() - t0)}<span style="flex:1"></span><button class="btn btn-sm" id="acct-d-raw-copy">Copy JSON</button></div><pre class="acct-pre">${escHtml(text)}</pre>`;
+    document.getElementById("acct-d-raw-copy").onclick = async () => { try { await navigator.clipboard.writeText(text); } catch (e) {} };
+  } catch (e) {
+    el.innerHTML = `<div class="acct-adv-bar">${resultBadge(false, performance.now() - t0)} <span style="color:var(--error)">${escHtml(e.message)}</span></div>`;
+  }
+}
+
+// Drawer › Advanced · Account policy: read with GET; edit as JSON, checked as you type and again on the server.
+// Save is a dry run (before/after of the keys sent) unless the console is Staging and Dry run is unticked.
+async function acctPolLoad(consoleCode, id) {
+  const el = document.getElementById("acct-d-pol-body");
+  el.innerHTML = '<span class="badge-fetch"><span class="spinner"></span> Reading the policy…</span>';
+  const t0 = performance.now();
+  let d;
+  try {
+    const res = await fetch(`/api/account-policy?console=${encodeURIComponent(consoleCode)}&accountId=${encodeURIComponent(id)}`);
+    d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || `HTTP ${res.status}`);
+  } catch (e) {
+    el.innerHTML = `<div class="acct-adv-bar">${resultBadge(false, performance.now() - t0)} <span style="color:var(--error)">${escHtml(e.message)}</span></div>`;
+    return;
+  }
+  const staging = !!d.staging;
+  el.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, performance.now() - t0, "Policy read")}</div>
+    <textarea id="acct-pol-json" spellcheck="false" class="acct-pol-ta"></textarea>
+    <div class="acct-adv-bar"><span id="acct-pol-valid"></span><span style="flex:1"></span>
+      <label class="ae-dry${staging ? "" : " locked"}" id="acct-pol-dry-wrap" title="${escHtml(staging ? "Untick to write the policy to Staging. Ticked: validate and show the change only." : AE_STAGING_ONLY)}"><input type="checkbox" id="acct-pol-dry" checked ${staging ? "" : "disabled"}> Dry run</label>
+      <button class="btn btn-sm btn-primary" id="acct-pol-save">Preview (dry run)</button></div>
+    <div id="acct-pol-out"></div>`;
+  const ta = document.getElementById("acct-pol-json"), btn = document.getElementById("acct-pol-save"), dry = document.getElementById("acct-pol-dry");
+  ta.value = JSON.stringify(d.policy || {}, null, 2);
+  const original = ta.value;
+  const check = () => {
+    let err = "";
+    try { const v = JSON.parse(ta.value); if (!v || typeof v !== "object" || Array.isArray(v) || !Object.keys(v).length) err = "Must be a non-empty JSON object"; }
+    catch (e) { err = "Invalid JSON: " + e.message; }
+    document.getElementById("acct-pol-valid").innerHTML = err ? `<span class="badge-err">✗ ${escHtml(err)}</span>` : '<span class="badge-ok">✓ Valid JSON</span>';
+    const same = !err && ta.value === original;
+    btn.disabled = !!err || same;
+    btn.title = err ? "Fix the JSON first" : same ? "Nothing changed yet — edit the policy first" : "";
+    btn.textContent = dry.checked ? "Preview (dry run)" : "Save policy to Staging";
+    return !err;
+  };
+  ta.oninput = () => { check(); document.getElementById("acct-pol-out").innerHTML = ""; };
+  dry.onchange = check;
+  check();
+  btn.onclick = async () => {
+    if (!check()) return;
+    const real = staging && !dry.checked;
+    if (real && !confirm("Write this policy to the Staging account now?")) return;
+    const out = document.getElementById("acct-pol-out"), t1 = performance.now();
+    btn.disabled = true; out.innerHTML = '<span class="badge-fetch"><span class="spinner"></span> Working…</span>';
+    try {
+      const res = await fetch("/api/account-policy", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({console: consoleCode, accountId: id, policy: ta.value, dry_run: !real})});
+      const r = await res.json();
+      if (!res.ok || r.error) throw new Error(r.error || `HTTP ${res.status}`);
+      const ms = performance.now() - t1;
+      if (r.dry_run) {
+        const b = (r.before && r.before.data) || {}, a = (r.payload && r.payload.data) || {}, t = v => JSON.stringify(v);
+        const changed = Object.keys(a).filter(k => t(a[k]) !== t(b[k]));
+        out.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, ms, "Dry run")} <span class="eap-muted">Nothing was written. ${changed.length} key${changed.length === 1 ? "" : "s"} would change.</span></div>
+          ${changed.length ? `<table class="rtable" style="font-size:12px"><thead><tr><th>Key</th><th>Before</th><th>After</th></tr></thead><tbody>${changed.map(k => `<tr><td>${escHtml(k)}</td><td style="color:var(--text-muted)">${escHtml(t(b[k]) ?? "—")}</td><td>${escHtml(t(a[k]))}</td></tr>`).join("")}</tbody></table>` : ""}
+          <details><summary class="eap-muted">Payload JSON</summary><pre class="acct-pre">${escHtml(JSON.stringify(r.payload, null, 2))}</pre></details>
+          ${staging ? "" : `<div class="eap-muted" style="margin-top:6px">${escHtml(AE_STAGING_ONLY)}</div>`}`;
+      } else {
+        out.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, ms, "Saved to Staging")}</div>`;
+      }
+    } catch (e) {
+      out.innerHTML = `<div class="acct-adv-bar">${resultBadge(false, performance.now() - t1)} <span style="color:var(--error)">${escHtml(e.message)}</span></div>`;
+    } finally { check(); }
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

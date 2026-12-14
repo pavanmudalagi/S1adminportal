@@ -123,11 +123,6 @@ def _list_fields(search_label="Search", search_ph="Filter by name"):
 
 # ─── CLI Arg Builders ─────────────────────────────────────────────────────────
 
-def _join_lines(text):
-    """Join newline/comma-separated entries with commas (keeps spaces inside display names)."""
-    return ",".join(p.strip() for p in re.split(r"[,\n]+", text) if p.strip())
-
-
 def _out_args(f):
     # Always fetch JSON from the CLI; the browser handles table/csv rendering.
     # --columns is still forwarded because it filters the API response server-side.
@@ -171,7 +166,7 @@ COMMANDS = [
         "id": "accounts-filter",
         "category": "Accounts",
         "icon": "🔎",
-        "label": "Account Settings Filter",
+        "label": "Settings Filter",
         "description": (
             "Find every account on one, several or all consoles by account settings (Remote Shell, Marketplace Access, "
             "consolidation level, retention), SKUs and add-ons. Read-only."
@@ -180,71 +175,6 @@ COMMANDS = [
         "type": "accounts-filter",
         "fields": [],
         "build_args": lambda f: [],
-    },
-    {
-        "id": "list-accounts",
-        "category": "Accounts",
-        "icon": "🏢",
-        "label": "List Accounts",
-        "description": "List all accounts with optional filtering and pagination.",
-        "requires": "mgmt",
-        "fields": _list_fields("Search by Name"),
-        "build_args": lambda f: _list_args(["list-accounts"], f),
-    },
-    {
-        "id": "get-account",
-        "category": "Accounts",
-        "icon": "🏢",
-        "label": "Get Account",
-        "description": "Retrieve a single account by ID.",
-        "requires": "mgmt",
-        "fields": [
-            {"id": "account_id", "label": "Account ID", "type": "text", "placeholder": "Required"},
-        ] + _out_fields(include_columns=False),
-        "build_args": lambda f: ["get-account", f["account_id"]] + _out_args(f),
-    },
-    {
-        "id": "account-policy",
-        "category": "Accounts",
-        "icon": "🏢",
-        "label": "Account Policy",
-        "description": "Get or update an account's security policy.",
-        "requires": "mgmt",
-        "fields": [
-            {"id": "account_id", "label": "Account ID", "type": "text", "placeholder": "Required"},
-            {"id": "action", "label": "Action", "type": "select",
-             "options": ["get", "update"], "default": "get"},
-            {"id": "payload", "label": "JSON Payload (update only)", "type": "textarea",
-             "placeholder": '{"policy": {...}}', "optional": True},
-            {"id": "dry_run", "label": "Dry Run", "type": "checkbox"},
-        ] + _out_fields(include_columns=False),
-        "build_args": lambda f: (
-            ["account-policy", f["account_id"], f.get("action") or "get"]
-            + (["--payload", f["payload"]] if f.get("payload") else [])
-            + (["--dry-run"] if f.get("dry_run") else [])
-            + _out_args(f)
-        ),
-    },
-    {
-        "id": "lookup-account-id",
-        "category": "Accounts",
-        "icon": "🔍",
-        "label": "Lookup Account ID",
-        "description": (
-            "Enter an account name to search by name, or paste a Salesforce tenant "
-            "(e.g. 1000_USEA1_2498094131181849447) to fetch the account name, SKUs, and modules directly."
-        ),
-        "requires": "mgmt",
-        "fields": [
-            {"id": "account_name", "label": "Account Name or Salesforce Tenant", "type": "text",
-             "placeholder": "e.g. Acme Corp  or  1000_USEA1_2498094131181849447"},
-            {"id": "exact", "label": "Exact match (name search only)", "type": "checkbox"},
-        ] + _out_fields(include_columns=False),
-        "build_args": lambda f: (
-            ["lookup-account-id", f["account_name"]]
-            + (["--exact"] if f.get("exact") else [])
-            + _out_args(f)
-        ),
     },
     {
         "id": "edit-account",
@@ -346,85 +276,6 @@ COMMANDS = [
         "build_args": lambda f: [],
     },
     {
-        "id": "update-account",
-        "category": "Accounts",
-        "icon": "✏️",
-        "label": "Update Account",
-        "description": (
-            "Update an account's name, SKUs, add-ons and Deep Visibility retention using its Salesforce tenant name. "
-            "The API call is routed to the console matching the tenant's console code. "
-            "Changes are additive/subtractive: SKUs, add-ons and settings you don't mention are preserved. "
-            "Identity Security needs Complete or Control; Wayfinder MDR Essentials needs "
-            "Purple AI Foundations and Wayfinder Threat Hunting."
-        ),
-        "requires": "mgmt",
-        "fields": [
-            {
-                "id": "tenant",
-                "label": "Salesforce Tenant",
-                "type": "text",
-                "placeholder": "e.g. 1000_USEA1_2498094131181849447",
-            },
-            {
-                "id": "name",
-                "label": "New Account Name",
-                "type": "text",
-                "placeholder": "Leave blank to keep current name",
-                "optional": True,
-            },
-            {
-                "id": "add_skus",
-                "label": "SKUs to Add / Change Count",
-                "type": "textarea",
-                "placeholder": "unified_identity=500\nhyperautomation=unlimited\n(one per line or comma-separated: "
-                               + ", ".join(s["name"] for s in licenses.SKUS) + ")",
-                "optional": True,
-            },
-            {
-                "id": "remove_skus",
-                "label": "SKUs to Remove",
-                "type": "textarea",
-                "placeholder": "SKU_NAME\n(one per line or comma-separated — leave blank to make no change)",
-                "optional": True,
-            },
-            {
-                "id": "add_modules",
-                "label": "Add-ons to Add",
-                "type": "textarea",
-                "placeholder": "purple_ai\nwayfinder_threat_hunting\n(one per line or comma-separated: "
-                               + ", ".join(a["name"] for a in licenses.ADDONS) + ")",
-                "optional": True,
-            },
-            {
-                "id": "remove_modules",
-                "label": "Add-ons to Remove",
-                "type": "textarea",
-                "placeholder": "ADDON_NAME\n(one per line or comma-separated — leave blank to make no change)",
-                "optional": True,
-            },
-            {
-                "id": "dv_retention",
-                "label": "Deep Visibility Data Retention (blank = keep current)",
-                "type": "select",
-                "options": [""] + licenses.DV_RETENTION_OPTIONS,
-                "default": "",
-                "optional": True,
-            },
-            {"id": "dry_run", "label": "Dry Run (validate and show payload only)", "type": "checkbox"},
-        ] + _out_fields(include_columns=False),
-        "build_args": lambda f: (
-            ["update-account", f["tenant"]]
-            + (["--name", f["name"]] if f.get("name") else [])
-            + (["--add-skus", _join_lines(f["add_skus"])] if f.get("add_skus") else [])
-            + (["--remove-skus", _join_lines(f["remove_skus"])] if f.get("remove_skus") else [])
-            + (["--add-modules", _join_lines(f["add_modules"])] if f.get("add_modules") else [])
-            + (["--remove-modules", _join_lines(f["remove_modules"])] if f.get("remove_modules") else [])
-            + (["--dv-retention", f["dv_retention"]] if f.get("dv_retention") else [])
-            + (["--dry-run"] if f.get("dry_run") else [])
-            + _out_args(f)
-        ),
-    },
-    {
         "id": "list-console-modules",
         "category": "Accounts",
         "icon": "📦",
@@ -442,8 +293,8 @@ COMMANDS = [
         "id": "lookup-accounts-bulk",
         "category": "Accounts",
         "icon": "📋",
-        "label": "Bulk Account ID Lookup",
-        "description": "Upload an Excel or CSV file with two columns — Console URL and Account Name — to resolve Account IDs across multiple consoles.",
+        "label": "Bulk lookup (Excel/CSV)",
+        "description": "Upload an Excel or CSV file with two columns — Console URL and Account Name — to resolve Account IDs across multiple consoles. Download the template below for the exact layout.",
         "requires": "none",
         "file_field": "excel_file",
         "fields": [
@@ -719,19 +570,30 @@ def _any_profile_has_token() -> bool:
     return False
 
 
-@app.route("/api/status")
-def get_status():
+def _status_payload():
+    """The one console/credential state the page gates on (/api/status and every console switch return it).
+
+    console_state: "none" (no console picked and no URL), "no_credentials" (a console is picked but nothing is saved for
+    it), "no_token" (a URL but no MGMT token) or "ok". Never contains a token."""
     base_url, api_token, pq_token, _ = _resolved_creds()
+    profile = _active_profile()
     mgmt_ok = bool(base_url and api_token)
     pq_ok   = bool(base_url and pq_token)
-    return jsonify({
+    state = "ok" if mgmt_ok else "no_token" if base_url else "no_credentials" if profile else "none"
+    return {
         "mgmt_configured":   mgmt_ok,
         "pq_configured":     pq_ok,
         "base_url":          base_url,
-        "active_profile":    _active_profile(),
+        "active_profile":    profile,
+        "console_state":     state,
         "has_session_creds": bool(session.get("api_token") or session.get("pq_token")),
         "has_saved_tokens":  mgmt_ok or pq_ok or _any_profile_has_token(),
-    })
+    }
+
+
+@app.route("/api/status")
+def get_status():
+    return jsonify(_status_payload())
 
 
 _LABELS_FILE = Path.home() / ".config" / "s1am" / "web_labels.json"
@@ -800,13 +662,9 @@ def set_profile():
     # Clear any session credential overrides so the new profile's config is used cleanly
     for key in ("base_url", "api_token", "pq_token", "auth_prefix"):
         session.pop(key, None)
-    base_url, api_token, pq_token, _ = _resolved_creds()
-    return jsonify({
-        "success":        True,
-        "active_profile": _active_profile(),
-        "mgmt_configured": bool(base_url and api_token),
-        "pq_configured":   bool(base_url and pq_token),
-    })
+    # The same payload as /api/status: the page replaces its whole status with it (a partial one left base_url
+    # empty, so the plain command forms said "Select a console" while the custom pages worked).
+    return jsonify({"success": True, **_status_payload()})
 
 
 _SETTINGS_SECTIONS ={"salesforce", "eap", "usage", "churn", "web", "marketplace", "default"}
@@ -1032,11 +890,14 @@ def api_accounts_filter_export():
 def api_accounts_browse():
     """List/search accounts for the Edit Account page.
 
-    POST {"query"?: name | account ID | 1000_CODE_<id>, "cursor"?: str}
+    POST {"query"?: name | account ID | 1000_CODE_<id>, "cursor"?: str, "exact"?: bool}
     Uses the active console, except a Salesforce tenant routes to its own console.
+    With "exact", a name search keeps only names equal to the query (case ignored); every page of the
+    contains-search is read and the matches come back as one page, so total and rows agree.
     """
     body   = request.get_json() or {}
     query  = (body.get("query") or "").strip()
+    exact  = bool(body.get("exact"))
     params = {"limit": _BROWSE_PAGE_SIZE, "sortBy": "name", "sortOrder": "asc"}
     console_code = _active_profile()
 
@@ -1057,8 +918,16 @@ def api_accounts_browse():
         client = _build_client_for_console(console_code)
     except RuntimeError as e:
         return jsonify({"error": str(e)}), 404
+    exact_name = exact and "name__contains" in params
     try:
-        result = client.request("GET", "accounts", params=params)
+        if exact_name:
+            params.pop("cursor", None)
+            params["limit"] = 100
+            data = [a for page in client.paginate("accounts", params=params) for a in (page.get("data") or [])
+                    if (a.get("name") or "").strip().lower() == query.lower()]
+            result = {"data": data, "pagination": {"nextCursor": None, "totalItems": len(data)}}
+        else:
+            result = client.request("GET", "accounts", params=params)
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
 
@@ -1164,6 +1033,7 @@ def api_account_fetch():
         return jsonify({"account": account, "console": console_code,
                         "console_label": labels.get(console_code, console_code),
                         "s1_region": licenses.s1_region(cfg.base_url if cfg else ""),
+                        "staging": _is_staging_console(console_code),
                         "catalog": catalog})
     except Exception as exc:
         return _account_api_error(exc)
@@ -1235,14 +1105,135 @@ def api_account_create():
         return _account_api_error(exc)
 
 
+_STAGING_ONLY = ("Real saves are allowed on the Staging console only. On other consoles this portal runs a dry run: "
+                 "it validates the change and shows the payload, and writes nothing.")
+
+
+def _is_staging_console(console_code):
+    """True only for the Staging console: its URL host must say staging (a profile name alone is not enough)."""
+    cfg = _load_config_silent(profile=console_code) if console_code else None
+    host = (cfg.base_url if cfg else "").split("//", 1)[-1].split("/", 1)[0].lower()
+    return "staging" in host
+
+
+def _s1_write_audit(console_code, account_id, action, payload, result):
+    """One audit row per real SentinelOne write, in the EAP audit table (payload hashed, never stored).
+    Dry runs write nothing. Never fails the request."""
+    try:
+        from s1am.eap import service as eap_service
+        eap_service.open_store().audit(eap_service.actor(), console_code, account_id, action, False, payload, result)
+    except Exception:
+        _log.exception("SentinelOne write audit failed")
+    _log.info("[%s] console=%s account=%s result=%s", action, console_code, account_id, str(result)[:120])
+
+
+def _before_of(current, after):
+    """The part of ``current`` that ``after`` would replace: same keys, nested one level for licenses."""
+    out = {}
+    for k, v in after.items():
+        if k == "licenses" and isinstance(v, dict):
+            lic = current.get("licenses") or {}
+            out[k] = {lk: lic.get(lk) for lk in v}
+        else:
+            out[k] = current.get(k)
+    return out
+
+
+_SECRET_KEY_RE = re.compile(r"token|secret|password|passphrase|apikey|api_key", re.I)
+
+
+def _scrub(obj):
+    """Drop any key that looks like a credential, at any depth, before an API object reaches the browser."""
+    if isinstance(obj, dict):
+        return {k: ("[hidden]" if _SECRET_KEY_RE.search(str(k)) else _scrub(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_scrub(v) for v in obj]
+    return obj
+
+
+@app.route("/api/account-raw")
+def api_account_raw():
+    """The account exactly as GET accounts/{id} returns it (read-only), credential-like keys hidden.
+    GET ?console=<profile>&accountId=<id>"""
+    try:
+        console_code, account_id = _editor_target({"console": request.args.get("console") or _active_profile(),
+                                                   "accountId": request.args.get("accountId") or ""})
+        client = _build_client_for_console(console_code)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 404
+    try:
+        result = client.request("GET", f"accounts/{account_id}")
+        return jsonify({"console": console_code, "account": _scrub((result or {}).get("data"))})
+    except Exception as exc:
+        return _account_api_error(exc)
+
+
+@app.route("/api/account-policy", methods=["GET", "POST"])
+def api_account_policy():
+    """An account's policy. GET ?console&accountId reads it. POST {console, accountId, policy, dry_run?} updates it:
+    ``policy`` is a JSON object (or its text), sent as {"data": policy}. Dry run (the default) validates and returns
+    the payload plus the current policy; a real PUT is allowed on Staging only and is audited."""
+    body = (request.get_json(silent=True) or {}) if request.method == "POST" else {}
+    src = body if request.method == "POST" else request.args
+    dry_run = body.get("dry_run", True) is not False
+    try:
+        console_code, account_id = _editor_target({"console": src.get("console") or _active_profile(),
+                                                   "accountId": src.get("accountId") or ""})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    policy = None
+    if request.method == "POST":
+        policy = body.get("policy")
+        if isinstance(policy, str):
+            try:
+                policy = json.loads(policy)
+            except ValueError as e:
+                return jsonify({"error": f"Not valid JSON: {e}"}), 400
+        if isinstance(policy, dict) and set(policy) == {"data"} and isinstance(policy["data"], dict):
+            policy = policy["data"]
+        if not isinstance(policy, dict) or not policy:
+            return jsonify({"error": "The policy must be a non-empty JSON object, e.g. {\"mitigationMode\": \"protect\"}."}), 400
+        if not dry_run and not _is_staging_console(console_code):
+            return jsonify({"error": _STAGING_ONLY}), 403
+    try:
+        client = _build_client_for_console(console_code)
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 404
+    path = f"accounts/{account_id}/policy"
+    try:
+        if request.method == "GET" or dry_run:
+            current = (client.request("GET", path) or {}).get("data") or {}
+            if request.method == "GET":
+                return jsonify({"console": console_code, "accountId": account_id, "policy": _scrub(current),
+                                "staging": _is_staging_console(console_code)})
+            return jsonify({"success": True, "dry_run": True, "payload": {"data": policy},
+                            "before": {"data": {k: current.get(k) for k in policy}}})
+        result = client.request("PUT", path, payload={"data": policy})
+        _s1_write_audit(console_code, account_id, "account.policy.update", {"data": policy}, "ok")
+        return jsonify({"success": True, "result": _scrub(result)})
+    except Exception as exc:
+        if request.method == "POST" and not dry_run:
+            _s1_write_audit(console_code, account_id, "account.policy.update", {"data": policy}, f"failed: {exc}"[:300])
+        return _account_api_error(exc)
+
+
 @app.route("/api/account-save", methods=["POST"])
 def api_account_save():
-    """Save account edits. POST {console, accountId} or {tenant}, plus name?, bundles?, modules?, settings?"""
+    """Save account edits. POST {console, accountId} or {tenant}, plus name?, bundles?, modules?, settings?,
+    dry_run? (default true).
+
+    A dry run validates, reads the account (GET) and returns the PUT payload with the current values of the same
+    keys ("before"); nothing is written. A real save is allowed only on the Staging console and is audited."""
     body = request.get_json() or {}
+    dry_run = body.get("dry_run", True) is not False
     try:
         console_code, account_id = _editor_target(body)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+    if not dry_run and not _is_staging_console(console_code):
+        return jsonify({"error": _STAGING_ONLY}), 403
     try:
         client = _build_client_for_console(console_code)
     except RuntimeError as e:
@@ -1272,9 +1263,19 @@ def api_account_save():
             if pf_errors:
                 return jsonify({"error": "Not saved: " + "; ".join(pf_errors), "errors": pf_errors}), 400
             pd["promptFields"] = pf
-        result = client.request("PUT", f"accounts/{account_id}", payload={"data": pd})
+        payload = {"data": pd}
+        if dry_run:
+            # Read-only: the account as the console has it now, cut to the keys this save would send.
+            current = client.request("GET", f"accounts/{account_id}")
+            current = (current.get("data") if isinstance(current, dict) else None) or {}
+            return jsonify({"success": True, "dry_run": True, "console": console_code, "accountId": account_id,
+                            "payload": payload, "before": {"data": _before_of(current, pd)}})
+        result = client.request("PUT", f"accounts/{account_id}", payload=payload)
+        _s1_write_audit(console_code, account_id, "account.update", payload, "ok")
         return jsonify({"success": True, "result": result})
     except Exception as exc:
+        if not dry_run:
+            _s1_write_audit(console_code, account_id, "account.update", body, f"failed: {exc}"[:300])
         return _account_api_error(exc)
 
 
@@ -2726,6 +2727,40 @@ def ga_versions():
     bad = [c["console"] for c in result["consoles"] if c.get("error")]
     _log.info("[ga-versions] consoles=%d unreachable=%s cache=%s", len(consoles), ",".join(bad) or "-", result["fromCache"])
     return jsonify(result)
+
+
+@app.route("/api/bulk-lookup-template")
+def bulk_lookup_template():
+    """A blank Bulk lookup sheet: Console URL and Account Name, plus one example row to overwrite."""
+    import io
+    try:
+        import openpyxl
+        from openpyxl.styles import Alignment, Font, PatternFill
+    except ImportError:
+        return jsonify({"success": False, "error": "openpyxl is required for the Excel template."}), 500
+    fmt = (request.args.get("format") or "xlsx").lower()
+    header = ["Console URL", "Account Name"]
+    example = ["https://your-console.sentinelone.net", "Example Account Name"]
+    if fmt == "csv":
+        return Response("\ufeff" + ",".join(header) + "\r\n" + ",".join(example) + "\r\n",
+                        mimetype="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": "attachment; filename=bulk-lookup-template.csv"})
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Bulk lookup"
+    for i, label in enumerate(header, 1):
+        c = ws.cell(row=1, column=i, value=label)
+        c.font = Font(bold=True, color="e2e8f0")
+        c.fill = PatternFill("solid", fgColor="1e2538")
+        c.alignment = Alignment(horizontal="left")
+    for i, v in enumerate(example, 1):
+        ws.cell(row=2, column=i, value=v)
+    ws.column_dimensions["A"].width = 46
+    ws.column_dimensions["B"].width = 36
+    buf = io.BytesIO()
+    wb.save(buf)
+    return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=bulk-lookup-template.xlsx"})
 
 
 @app.route("/api/bulk-lookup-file", methods=["POST"])

@@ -100,7 +100,7 @@ def test_run_failure_is_non_2xx_with_exit_code_and_no_local_paths(monkeypatch):
     monkeypatch.setattr(a, "_active_profile", lambda: None)
     boom = f"Traceback:\n  File \"{a.BASE_DIR}/src/s1am/cli.py\", line 3\nError: broken"
     monkeypatch.setattr(a.subprocess, "run", lambda *x, **k: subprocess.CompletedProcess(x, 2, stdout="", stderr=boom))
-    r = a.app.test_client().post("/api/run", json={"command": "list-accounts", "fields": {}})
+    r = a.app.test_client().post("/api/run", json={"command": "list-sites", "fields": {}})
     assert r.status_code == 502 and r.json["success"] is False and r.json["exit_code"] == 2
     assert str(a.BASE_DIR) not in r.json["error"] and 'File "src/s1am/cli.py"' in r.json["error"]
     # the child process always gets src/ on PYTHONPATH, so `python -m s1am` works without `pip install -e .`
@@ -130,7 +130,7 @@ def test_run_rejects_bad_limits_times_and_payloads_before_running(monkeypatch):
     monkeypatch.setattr(a.subprocess, "run", lambda *x, **k: ran.append(x))
     c = a.app.test_client()
     for fields, needle in [({"limit": "0"}, "whole number"), ({"limit": "-5"}, "whole number"), ({"limit": "1.5"}, "whole number")]:
-        r = c.post("/api/run", json={"command": "list-accounts", "fields": fields})
+        r = c.post("/api/run", json={"command": "list-sites", "fields": fields})
         assert r.status_code == 400 and needle in r.json["error"]
     r = c.post("/api/run", json={"command": "raw", "fields": {"method": "POST", "path": "sites", "payload": "{bad"}})
     assert r.status_code == 400 and "invalid JSON" in r.json["error"]
@@ -155,3 +155,107 @@ def test_add_console_checks_name_and_https_url(monkeypatch):
     assert saved == []
     assert c.post("/api/console", json={"name": "X1", "base_url": "https://x.sentinelone.net/"}).json["success"] is True
     assert saved[0][0] == "X1" and saved[0][1]["base_url"] == "https://x.sentinelone.net"
+
+
+# ── Accounts cleanup ──────────────────────────────────────────────────────────
+def test_accounts_tabs_are_the_five_that_remain_in_order():
+    import s1am.components.app as a
+    assert [c["id"] for c in a.COMMANDS if c["category"] == "Accounts"] == [
+        "accounts", "accounts-filter", "edit-account", "list-console-modules", "lookup-accounts-bulk"]
+    labels = {c["id"]: c["label"] for c in a.COMMANDS}
+    assert labels["accounts-filter"] == "Settings Filter" and labels["lookup-accounts-bulk"] == "Bulk lookup (Excel/CSV)"
+
+
+def test_status_says_why_a_console_cannot_run(monkeypatch):
+    import s1am.components.app as a
+    c = a.app.test_client()
+    monkeypatch.setattr(a, "_resolved_creds", lambda: ("", "", "", ""))
+    monkeypatch.setattr(a, "_active_profile", lambda: None)
+    assert c.get("/api/status").json["console_state"] == "none"
+    monkeypatch.setattr(a, "_active_profile", lambda: "CACE1")
+    assert c.get("/api/status").json["console_state"] == "no_credentials"
+    monkeypatch.setattr(a, "_resolved_creds", lambda: ("https://x.example", "", "", ""))
+    assert c.get("/api/status").json["console_state"] == "no_token"
+    monkeypatch.setattr(a, "_resolved_creds", lambda: ("https://x.example", "SECRET-VALUE-123", "", ""))
+    s = c.get("/api/status").json
+    assert s["console_state"] == "ok" and s["base_url"] == "https://x.example" and "SECRET-VALUE-123" not in str(s)
+
+
+def test_profile_switch_returns_the_same_status_as_status(monkeypatch):
+    import s1am.components.app as a
+    monkeypatch.setattr(a, "_resolved_creds", lambda: ("https://x.example", "tok", "", ""))
+    r = a.app.test_client().post("/api/profile", json={"profile": ""})
+    assert r.status_code == 200 and r.json["success"] is True and r.json["base_url"] == "https://x.example" and "console_state" in r.json
+
+
+class _Rec:
+    def __init__(self, current): self.current, self.calls = current, []
+    def request(self, m, path, params=None, payload=None):
+        self.calls.append((m, path)); return {"data": self.current}
+
+
+def test_account_save_is_a_dry_run_by_default_with_before_and_after(monkeypatch):
+    import s1am.components.app as a
+    rec = _Rec({"name": "Old", "licenses": {"bundles": [], "modules": [{"name": "purple_ai"}], "settings": []}})
+    monkeypatch.setattr(a, "_build_client_for_console", lambda c: rec)
+    monkeypatch.setattr(a, "_editor_target", lambda b: ("CACE1", "1"))
+    r = a.app.test_client().post("/api/account-save", json={"name": "New", "modules": []})
+    assert r.status_code == 200 and r.json["dry_run"] is True
+    assert r.json["payload"]["data"]["name"] == "New" and r.json["before"]["data"]["name"] == "Old"
+    assert r.json["before"]["data"]["licenses"]["modules"] == [{"name": "purple_ai"}]
+    assert [m for m, _ in rec.calls] == ["GET"]                 # nothing was written
+
+
+def test_real_save_and_policy_write_are_refused_outside_staging(monkeypatch):
+    import s1am.components.app as a
+    rec = _Rec({})
+    monkeypatch.setattr(a, "_build_client_for_console", lambda c: rec)
+    monkeypatch.setattr(a, "_editor_target", lambda b: ("CACE1", "1"))
+    monkeypatch.setattr(a, "_is_staging_console", lambda c: False)
+    c = a.app.test_client()
+    r = c.post("/api/account-save", json={"name": "N", "dry_run": False})
+    assert r.status_code == 403 and "Staging" in r.json["error"]
+    r = c.post("/api/account-policy", json={"accountId": "1", "console": "CACE1", "policy": {"a": 1}, "dry_run": False})
+    assert r.status_code == 403 and rec.calls == []
+
+
+def test_policy_json_is_validated_and_dry_run_shows_the_change(monkeypatch):
+    import s1am.components.app as a
+    rec = _Rec({"mitigationMode": "detect", "other": 1})
+    monkeypatch.setattr(a, "_build_client_for_console", lambda c: rec)
+    c = a.app.test_client()
+    body = {"console": "CACE1", "accountId": "1"}
+    assert c.post("/api/account-policy", json={**body, "policy": "{bad"}).status_code == 400
+    assert c.post("/api/account-policy", json={**body, "policy": "[1]"}).status_code == 400
+    assert c.post("/api/account-policy", json={**body, "policy": {}}).status_code == 400
+    r = c.post("/api/account-policy", json={**body, "policy": '{"mitigationMode": "protect"}'})
+    assert r.status_code == 200 and r.json["dry_run"] and r.json["payload"] == {"data": {"mitigationMode": "protect"}}
+    assert r.json["before"] == {"data": {"mitigationMode": "detect"}} and all(m == "GET" for m, _ in rec.calls)
+
+
+def test_raw_account_hides_credential_like_keys(monkeypatch):
+    import s1am.components.app as a
+    monkeypatch.setattr(a, "_build_client_for_console", lambda c: _Rec({"id": "1", "name": "A", "apiToken": "SECRET", "x": {"passphrase": "P"}}))
+    r = a.app.test_client().get("/api/account-raw?console=CACE1&accountId=1")
+    assert r.status_code == 200 and "SECRET" not in r.get_data(as_text=True) and "P\"" not in str(r.json["account"]["x"])
+
+
+def test_browse_exact_match_keeps_only_equal_names(monkeypatch):
+    import s1am.components.app as a
+    class C:
+        def paginate(self, path, params=None):
+            assert params["name__contains"] == "acme"
+            return [{"data": [{"id": "1", "name": "Acme"}, {"id": "2", "name": "Acme Corp"}]}]
+    monkeypatch.setattr(a, "_build_client_for_console", lambda c: C())
+    monkeypatch.setattr(a, "_active_profile", lambda: "CACE1")
+    r = a.app.test_client().post("/api/accounts-browse", json={"query": "acme", "exact": True})
+    assert [x["id"] for x in r.json["accounts"]] == ["1"] and r.json["total"] == 1 and r.json["nextCursor"] is None
+
+
+def test_bulk_lookup_template_has_the_two_columns():
+    import io, openpyxl
+    import s1am.components.app as a
+    r = a.app.test_client().get("/api/bulk-lookup-template")
+    ws = openpyxl.load_workbook(io.BytesIO(r.data)).active
+    assert [c.value for c in ws[1]] == ["Console URL", "Account Name"]
+    assert a.app.test_client().get("/api/bulk-lookup-template?format=csv").get_data(as_text=True).startswith("﻿Console URL,Account Name")

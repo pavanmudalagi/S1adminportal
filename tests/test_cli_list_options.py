@@ -73,7 +73,7 @@ def test_without_columns_the_response_is_untouched(monkeypatch, capsys):
     assert out == SITES
 
 
-@pytest.mark.parametrize("cmd_id", ["list-accounts", "list-sites", "list-agents"])
+@pytest.mark.parametrize("cmd_id", ["list-sites", "list-agents"])   # list-accounts left the web UI; its CLI command stays
 def test_the_web_forms_search_and_columns_parse(cmd_id):
     cmd = next(c for c in web.COMMANDS if c["id"] == cmd_id)
     argv = cmd["build_args"]({"search": "acme", "columns": "id,name", "limit": "10", "all_pages": True})
