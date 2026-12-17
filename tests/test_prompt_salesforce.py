@@ -120,10 +120,22 @@ def test_route_reads_salesforce_when_signed_in(api, monkeypatch):
     d = client.get("/api/usage/prompt?month=2026-12").json
     by = {x["account_id"]: x for x in d["accounts"]}
     assert by["111"]["sf"]["billable_qty"] == 3 and by["111"]["state"] != "no_usage"
-    assert by["222"]["state"] == "no_usage" and by["222"]["products"] == {} and by["222"]["account"] == "New Partner"
-    assert d["salesforce_only"] == 1
+    # an account with only a Salesforce Prompt line, and no Prompt tenant on its console, does not have Prompt enabled: not listed
+    assert "222" not in by and d["salesforce_only"] == 0
+    assert "222" not in {x["account_id"] for x in client.get("/api/usage/prompt?month=2026-12&zero=1").json["accounts"]}
+    # once its console has a Prompt tenant it is listed (zero-usage accounts shown), and only then
+    _, store, _ = a._usage()
+    real = store.prompt_tenants
+    monkeypatch.setattr(store, "prompt_tenants", lambda c=None: {**real(c), ("EUCE2", "222"): {"tenant": "T2", "users": [{"name": "Ann", "email": "ann@x.com"}], "account_name": "New Partner", "error": ""}})
+    assert "222" not in {x["account_id"] for x in client.get("/api/usage/prompt?month=2026-12").json["accounts"]}
+    monkeypatch.setattr(store, "prompt_tenants", lambda c=None: {**real(c), ("EUCE2", "222"): {"tenant": "T2", "users": [], "account_name": "New Partner", "error": ""}})
+    assert "222" not in {x["account_id"] for x in client.get("/api/usage/prompt?month=2026-12&zero=1").json["accounts"]}     # a tenant but no admin: not enabled
+    monkeypatch.setattr(store, "prompt_tenants", lambda c=None: {**real(c), ("EUCE2", "222"): {"tenant": "T2", "users": [{"name": "Ann", "email": "ann@x.com"}], "account_name": "New Partner", "error": ""}})
+    d = client.get("/api/usage/prompt?month=2026-12&zero=1").json
+    by = {x["account_id"]: x for x in d["accounts"]}
+    assert by["222"]["state"] == "no_usage" and by["222"]["products"] == {} and by["222"]["account"] == "New Partner" and d["salesforce_only"] == 1
     # a month that ended before the Salesforce line was created does not list it
-    assert "222" not in {x["account_id"] for x in client.get("/api/usage/prompt?month=2026-11").json["accounts"]}
+    assert "222" not in {x["account_id"] for x in client.get("/api/usage/prompt?month=2026-11&zero=1").json["accounts"]}
     # filtering on one console keeps the other console's Salesforce accounts out
     assert {x["account_id"] for x in client.get("/api/usage/prompt?month=2026-12&consoles=USEA1").json["accounts"]} == {"111"}
 

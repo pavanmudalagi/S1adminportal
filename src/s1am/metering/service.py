@@ -957,6 +957,15 @@ def prompt_summary(store, month, products, consoles=None, rules=None, bytes_base
     prods = [p for p in products if is_prompt_product(p)]
     s = summary(store, month, prods, consoles, rules, bytes_base, hide_zero)
     tenants = store.prompt_tenants(consoles)
+    # "Show zero-usage accounts" must not list accounts that do not have Prompt Security: keep an account only if it has
+    # Prompt usage, or a Prompt tenant name and an admin read from its console account.
+    def enabled(a):
+        t = tenants.get((a["console"], a["account_id"]))
+        has_usage = any((c.get("value") or 0) > 0 for c in (a.get("products") or {}).values())
+        return has_usage or bool(t and not t.get("error") and t.get("tenant") and t.get("users"))   # tenant name and an admin
+    before = len(s["accounts"])
+    s["accounts"] = [a for a in s["accounts"] if enabled(a)]
+    s["not_enabled_hidden"] = before - len(s["accounts"])
     missing = 0
     for a in s["accounts"]:
         t = tenants.get((a["console"], a["account_id"]))
@@ -978,6 +987,8 @@ def prompt_summary(store, month, products, consoles=None, rules=None, bytes_base
         if (console, account_id) in shown or not line or (line.get("created") or "") > last_day:
             continue
         t = tenants.get((console, account_id))
+        if hide_zero or not (t and not t.get("error") and t.get("tenant") and t.get("users")):      # a Salesforce line alone does not mean Prompt is enabled on the console
+            continue
         extra.append({"console": console, "account_id": account_id,
                       "account": _name(names, console, account_id, (t or {}).get("account_name") or rec.get("account")),
                       "salesforce_id": _sf(names, console, account_id), "products": {}, "state": "no_usage", "sites": 0,

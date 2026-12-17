@@ -259,3 +259,12 @@ def test_bulk_lookup_template_has_the_two_columns():
     ws = openpyxl.load_workbook(io.BytesIO(r.data)).active
     assert [c.value for c in ws[1]] == ["Console URL", "Account Name"]
     assert a.app.test_client().get("/api/bulk-lookup-template?format=csv").get_data(as_text=True).startswith("﻿Console URL,Account Name")
+
+
+def test_every_table_gets_a_column_picker_in_the_page_script():
+    """The generic "Choose columns" button (colPicker) is in the page, remembers choices per table and column label,
+    and leaves the two tables that have their own pickers alone."""
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / "src" / "s1am" / "components" / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "const colPicker = (() => {" in html and 's1amColsHidden' in html and ".colsel-bar" in html
+    assert 'SKIP = ".acct-table' in html and "colspan" in html.split("const colPicker")[1].split("</script>")[0]

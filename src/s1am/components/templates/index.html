@@ -806,6 +806,13 @@
     .us-bd { display: flex; flex-wrap: wrap; gap: 4px; }
     .us-back { color: var(--primary); cursor: pointer; font-size: 12px; }
     .us-month { width: auto; }
+    /* Choose columns */
+    .colsel-bar { display: flex; justify-content: flex-end; padding: 4px 8px 0; }
+    .colsel-bar .btn.on { border-color: var(--primary); color: var(--primary); }
+    .colsel-menu { min-width: 220px; }
+    .colsel-menu label { display: flex; gap: 8px; align-items: center; padding: 4px 8px; cursor: pointer; font-size: 13px; }
+    .colsel-foot { padding: 6px 8px 4px; border-top: 1px solid var(--border-soft); margin-top: 4px; }
+    .colsel-off { display: none !important; }
     .us-dd { position: relative; display: inline-block; }
     .us-dd-menu { position: absolute; right: 0; top: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 240px; z-index: 50; display: none; flex-direction: column; padding: 4px; }
     .us-dd.open .us-dd-menu { display: flex; }
@@ -8795,7 +8802,155 @@ const colResize = (() => {
   new MutationObserver(muts => { const seen = new Set(); for (const m of muts) { const t = m.target.closest ? m.target.closest("table") : null; if (t && !seen.has(t)) { seen.add(t); setup(t); } m.addedNodes.forEach(scan); } })
     .observe(document.body, {childList: true, subtree: true});
   scan(document.body);
-  return {reset: () => { store = {}; save(); document.querySelectorAll("table.col-fixed").forEach(t => { const r = headRow(t); if (r) restore(t, r); }); }};
+  return {reset: () => { store = {}; save(); document.querySelectorAll("table.col-fixed").forEach(t => { const r = headRow(t); if (r) restore(t, r); }); },
+          refresh: t => { const r = headRow(t); if (r && t.classList.contains("col-fixed")) freeze(t, r); }};
+})();
+
+
+/* ---- Choose which columns to show, on every table ----------------------------------------------------
+   Like the resizer above, one observer finds each table as it appears (tables are rendered by many functions) and
+   puts a "Columns" button above it. The choice is remembered per table and column label, so it survives re-renders,
+   reloads, and tables whose columns change (the usage table's product columns). Columns hide with CSS; rows that
+   span several columns (totals, empty-state and drill-down rows) get their colspan trimmed so they stay aligned.
+   The Accounts and Settings Filter tables keep their own pickers; tables with fewer than 3 named columns, blank
+   columns (actions, fillers), and tiny nested tables are left alone. Exports and CSV downloads are not affected. */
+const colPicker = (() => {
+  const KEY = "s1amColsHidden", MIN_NAMED = 3, SKIP = ".acct-table, .mp-sub, .us-sf-svc, [data-nocols]";
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { store = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+  const styleEl = document.head.appendChild(Object.assign(document.createElement("style"), {id: "colsel-style"}));
+  const info = new WeakMap(), rules = new Map();
+  let seq = 0, openFor = null, menu = null, openedAt = 0;
+
+  const headRow = t => { const rows = t.tHead ? t.tHead.rows : (t.rows[0] && t.rows[0].querySelector(":scope > th") ? [t.rows[0]] : []); return rows.length ? rows[rows.length - 1] : null; };
+  const labelOf = th => {
+    const c = th.cloneNode(true);
+    c.querySelectorAll(".col-rs, select, button, svg, .arrow, input:not([type=checkbox])").forEach(n => n.remove());
+    const txt = (c.textContent || "").replace(/[▲▼⋮]/g, "").replace(/\s+/g, " ").trim();
+    return txt || (th.querySelector("input[type=checkbox]") ? "Select" : "");
+  };
+  function columns(t) {
+    const row = headRow(t); if (!row) return null;
+    const cells = [...row.cells]; if (!cells.length || cells.some(c => c.colSpan > 1)) return null;
+    const seen = {};
+    return cells.map((th, i) => { let l = labelOf(th); if (l) { seen[l] = (seen[l] || 0) + 1; if (seen[l] > 1) l += ` (${seen[l]})`; } return {i, label: l}; });
+  }
+  const baseKey = t => t.id || `${(t.parentElement && t.parentElement.closest("[id]") || {}).id || "page"}.${[...t.classList].filter(c => !/^col-|^colsel/.test(c)).join(".")}`;
+
+  function render() { styleEl.textContent = [...rules.values()].join("\n"); }
+  function hiddenIdx(st) { const h = new Set(store[st.key] || []); return new Set(st.cols.filter(c => c.label && h.has(c.label)).map(c => c.i)); }
+
+  // Rows with colspans: hide cells by grid position and shrink spans, in JS (CSS cannot do this).
+  function fixSpans(t, hidden) {
+    t.querySelectorAll(":scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr").forEach(tr => {
+      const spanned = [...tr.cells].some(c => c.hasAttribute("colspan") || c.dataset.cs0);
+      if (!spanned) return;
+      let idx = 0;
+      [...tr.cells].forEach(c => {
+        const orig = +(c.dataset.cs0 || c.colSpan || 1);
+        let vis = 0; for (let k = idx; k < idx + orig; k++) if (!hidden.has(k)) vis++;
+        idx += orig;
+        if (!hidden.size) {
+          if (c.dataset.cs0) { c.setAttribute("colspan", c.dataset.cs0); delete c.dataset.cs0; }
+          if (c.classList.contains("colsel-off")) c.classList.remove("colsel-off");
+          return;
+        }
+        if (orig > 1 && !c.dataset.cs0) c.dataset.cs0 = String(orig);
+        if (orig > 1 && String(c.colSpan) !== String(Math.max(vis, 1))) c.setAttribute("colspan", String(Math.max(vis, 1)));
+        c.classList.toggle("colsel-off", vis === 0);
+      });
+    });
+  }
+
+  function apply(t, st) {
+    const hidden = hiddenIdx(st);
+    const named = st.cols.filter(c => c.label);
+    if (named.length && named.every(c => hidden.has(c.i))) hidden.delete(named[0].i);     // never hide everything
+    const sig = [...hidden].join(",");
+    const css = [...hidden].map(i => `table[data-colsel="${st.id}"] > :is(thead, tbody, tfoot) > tr:not(:has(> [colspan])) > :nth-child(${i + 1}) { display: none; }`).join("\n");
+    if (css) rules.set(st.id, css); else rules.delete(st.id);
+    render();
+    fixSpans(t, hidden);
+    st.btn.classList.toggle("on", hidden.size > 0);
+    st.btn.title = hidden.size ? `Choose columns (${hidden.size} hidden)` : "Choose columns";
+    st.btn.setAttribute("aria-label", st.btn.title);
+    if (st.hsig !== sig) { st.hsig = sig; if (typeof colResize !== "undefined") colResize.refresh(t); }
+  }
+
+  function ensureBar(t, st) {
+    if (st.bar && st.bar.isConnected) return;
+    let anchor = t;
+    for (let d = 0; d < 3 && anchor.parentElement && anchor.parentElement.tagName === "DIV" && anchor.parentElement.children.length === 1 && !anchor.parentElement.id; d++) anchor = anchor.parentElement;
+    const bar = document.createElement("div"); bar.className = "colsel-bar";
+    bar.innerHTML = '<button type="button" class="btn icon-btn btn-sm" aria-haspopup="true" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16M15 4v16"/></svg></button>';
+    bar._t = t; st.bar = bar; st.btn = bar.firstChild;
+    st.btn.addEventListener("click", e => { e.stopPropagation(); openFor === t ? closeMenu() : openMenu(t, st); });
+    anchor.parentElement.insertBefore(bar, anchor);
+  }
+
+  function setup(t) {
+    if (t.matches(SKIP) || t.closest(".colsel-menu")) return;
+    const cols = columns(t), named = cols ? cols.filter(c => c.label) : [];
+    let st = info.get(t);
+    if (named.length < MIN_NAMED) {
+      if (st) { rules.delete(st.id); render(); if (st.bar) st.bar.remove(); fixSpans(t, new Set()); t.removeAttribute("data-colsel"); info.delete(t); }
+      return;
+    }
+    if (!st) { st = {id: ++seq}; info.set(t, st); t.setAttribute("data-colsel", st.id); }
+    const sig = cols.map(c => c.label).join("\u0001");
+    if (st.sig !== sig || !st.bar || !st.bar.isConnected) {
+      st.sig = sig; st.cols = cols;
+      st.key = t.id ? baseKey(t) : `${baseKey(t)}|${sig}`;
+      ensureBar(t, st);
+    }
+    apply(t, st);
+  }
+
+  function closeMenu() {
+    if (menu) { menu.remove(); menu = null; }
+    if (openFor) { const st = info.get(openFor); if (st && st.btn) { st.btn.setAttribute("aria-expanded", "false"); } }
+    openFor = null;
+  }
+  function openMenu(t, st) {
+    closeMenu(); openFor = t; st.btn.setAttribute("aria-expanded", "true");
+    const hidden = hiddenIdx(st), named = st.cols.filter(c => c.label), visible = named.filter(c => !hidden.has(c.i));
+    menu = document.createElement("div"); menu.className = "colsel-menu us-dd-menu acct-checklist"; menu.setAttribute("role", "group"); menu.setAttribute("aria-label", "Columns");
+    menu.innerHTML = `<div class="acct-ck-title">Columns</div>` + named.map(c => `<label><input type="checkbox" data-l="${escHtml(c.label)}" ${hidden.has(c.i) ? "" : "checked"} ${visible.length === 1 && !hidden.has(c.i) ? "disabled" : ""}> ${escHtml(c.label)}</label>`).join("")
+      + `<div class="colsel-foot"><button type="button" class="btn btn-sm" data-all>Show all</button></div>`;
+    menu.addEventListener("click", e => e.stopPropagation());
+    menu.addEventListener("change", e => {
+      const cb = e.target.closest("input[data-l]"); if (!cb) return;
+      const set = new Set(store[st.key] || []);
+      cb.checked ? set.delete(cb.dataset.l) : set.add(cb.dataset.l);
+      if (set.size) store[st.key] = [...set]; else delete store[st.key];
+      save(); apply(t, st); const keep = cb.dataset.l; openMenu(t, st);
+      const again = [...menu.querySelectorAll("input[data-l]")].find(x => x.dataset.l === keep); if (again) again.focus();
+    });
+    menu.querySelector("[data-all]").addEventListener("click", () => { delete store[st.key]; save(); apply(t, st); openMenu(t, st); });
+    menu.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); closeMenu(); st.btn.focus(); } });
+    document.body.appendChild(menu);
+    const r = st.btn.getBoundingClientRect(), w = menu.offsetWidth || 240;
+    menu.style.position = "fixed"; menu.style.display = "flex"; menu.style.zIndex = 400;
+    menu.style.top = Math.min(r.bottom + 4, Math.max(8, innerHeight - 120)) + "px";
+    menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px";
+    menu.style.maxHeight = Math.max(160, innerHeight - r.bottom - 16) + "px"; menu.style.overflowY = "auto"; menu.style.right = "auto";
+    openedAt = Date.now(); const first = menu.querySelector("input:not(:disabled)"); if (first) first.focus({preventScroll: true});
+  }
+  document.addEventListener("click", closeMenu);
+  addEventListener("resize", closeMenu);
+  addEventListener("scroll", e => { if (menu && Date.now() - openedAt > 250 && !menu.contains(e.target)) closeMenu(); }, true);
+
+  let queued = false;
+  function sweep() {
+    queued = false;
+    document.querySelectorAll(".colsel-bar").forEach(b => { if (!b._t || !b._t.isConnected) b.remove(); });
+    document.querySelectorAll("table").forEach(setup);
+  }
+  const queue = () => { if (!queued) { queued = true; setTimeout(sweep, 30); } };      // a timer, not requestAnimationFrame: that pauses in background tabs
+  new MutationObserver(queue).observe(document.body, {childList: true, subtree: true, characterData: true});
+  sweep();
+  return {reset: () => { store = {}; save(); sweep(); document.querySelectorAll("table[data-colsel]").forEach(t => { const st = info.get(t); if (st) apply(t, st); }); }};
 })();
 
 </script>

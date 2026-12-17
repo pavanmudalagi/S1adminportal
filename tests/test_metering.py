@@ -447,7 +447,7 @@ def test_refresh_prompt_tenants_reads_each_account_once_and_keeps_fresh_rows(wor
     assert [p for p in s["rules"]] == [p["key"] for p in products if p["key"].startswith("prompt_")]
     by = {a["account_id"]: a for a in s["accounts"]}
     assert by["A1"]["prompt"]["tenant"] == "acme_ltd" and by["A1"]["products"]["prompt_employees"]["value"] == 8
-    assert by["A2"]["prompt"]["tenant"] is None and s["tenants_missing"] == 1   # Z9 failed; A2 is read but has no tenant
+    assert "A2" not in by and s["not_enabled_hidden"] >= 1   # A2 is read but has no Prompt tenant and no usage: Prompt is not enabled
     assert len(m.prompt_summary(store, "2026-10", products)["accounts"]) == 2   # hide_zero drops A2
 
 
