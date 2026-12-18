@@ -304,3 +304,58 @@ def catalog():
         "skuDefaultSettings": SKU_DEFAULT_SETTINGS,
         "skuDefaultModules": SKU_DEFAULT_MODULES,
     }
+
+
+# ── Console SKUs & Modules: one line per license, the way the console's "Available licenses" page lists them ──
+# The console groups every license under a product family. Bundles are identified by name; modules (add-ons) and any
+# bundle not listed fall back to the words in their display name.
+_FAMILY_BY_NAME = {
+    "complete": "Endpoint Security", "control": "Endpoint Security", "core": "Endpoint Security",
+    "unified_identity": "Identity Security",
+    "hyperautomation": "AI SIEM", "singularity_data_lake": "AI SIEM",
+    "cloud_native_security_pro": "Cloud Security", "cloud_native_security_foundations": "Cloud Security",
+    "prompt_for_ai_code_assistants": "AI Security", "prompt_employees": "AI Security",
+}
+_FAMILY_BY_WORDS = [("Endpoint Security", "Endpoint Security"), ("Identity", "Identity Security"), ("Prompt", "AI Security"), ("CNS", "Cloud Security"),
+                    ("Cloud Workload", "Cloud Security"), ("Data Ingest", "AI SIEM"), ("Hyperautomation", "AI SIEM"), ("Binary Vault", "Endpoint Security"),
+                    ("Application Control", "Endpoint Security"), ("Cloud Funnel", "Endpoint Security")]
+
+
+def product_family(name, display):
+    """The console's product family for a license, or "Other" when it cannot be told."""
+    fam = _FAMILY_BY_NAME.get((name or "").lower())
+    if fam:
+        return fam
+    text = display or name or ""
+    return next((f for word, f in _FAMILY_BY_WORDS if word.lower() in text.lower()), "Other")
+
+
+def license_rows(accounts):
+    """One entry per bundle or module found on the accounts: {license, family, quantity, accounts, type}.
+
+    quantity is read from the bundles' surfaces, the way the console words it: "Unlimited Total Agents", or the amount
+    added up over the accounts that have it ("40 Average GB/Day, 0 Long-Range Query Credits"). Modules have no quantity."""
+    found = {}
+    for acct in accounts:
+        lic = acct.get("licenses") or {}
+        for kind, items in (("License", lic.get("bundles") or []), ("Module", lic.get("modules") or [])):
+            for b in items:
+                name, display = b.get("name") or "", b.get("displayName") or b.get("name") or ""
+                if not display:
+                    continue
+                rec = found.setdefault((kind, display), {"license": display, "family": product_family(name, display), "type": kind,
+                                                         "accounts": 0, "surfaces": {}})
+                rec["accounts"] += 1
+                for s in (b.get("surfaces") or []) if kind == "License" else []:
+                    sn, count = s.get("name") or "", s.get("count")
+                    if not sn or not isinstance(count, (int, float)):
+                        continue
+                    cur = rec["surfaces"].get(sn, 0)
+                    rec["surfaces"][sn] = "unlimited" if (count == -1 or cur == "unlimited") else cur + count
+    out = []
+    for rec in found.values():
+        parts = [f"Unlimited {n}" if v == "unlimited" else f"{int(v):,} {n}" for n, v in rec.pop("surfaces").items()]
+        rec["quantity"] = ", ".join(parts) if parts else "—"
+        out.append(rec)
+    order = {"License": 0, "Module": 1}
+    return sorted(out, key=lambda r: (order[r["type"]], r["family"] == "Other", r["family"], r["license"].lower()))

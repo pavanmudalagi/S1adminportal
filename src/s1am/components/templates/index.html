@@ -3069,8 +3069,22 @@ async function _populateConsolePicker(fieldId) {
   }
 }
 
-// Console SKUs & Modules: long comma lists, shown whole (wrapped) with the error next to the console
-const CONSOLE_MODULES_VIEW = {order: ["console", "accounts", "error", "bundles", "modules", "settings"], wrap: true};
+// Console SKUs & Modules: one line per license, laid out like the console's Policies and settings > Available licenses page
+const CONSOLE_MODULES_VIEW = {order: ["Console", "License Name", "Product Family", "License Quantity", "Accounts", "Type"], wrap: true};
+function _shapeConsoleLicenses(raw) {
+  const out = [];
+  for (const r of raw) {
+    const lic = Array.isArray(r.licenses) ? r.licenses : [];
+    if (r.error || !lic.length) {
+      out.push({"Console": r.console, "License Name": r.error ? "Could not read this console" : "No licenses found", "Product Family": "",
+                "License Quantity": r.error || "", "Accounts": r.accounts == null ? "" : r.accounts, "Type": ""});
+      continue;
+    }
+    for (const l of lic) out.push({"Console": r.console, "License Name": l.license, "Product Family": l.family, "License Quantity": l.quantity,
+                                   "Accounts": l.accounts, "Type": l.type});
+  }
+  return out;
+}
 
 // ── Console Streaming (generic — used by console-modules and agent-versions) ─
 async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, shape) {
@@ -3098,9 +3112,6 @@ async function _streamConsoleModules(profiles, meta, t0, streamUrl, extraBody, s
   // totals footer for commands flagged `totals` in the registry.
   const view = () => {
     if (shape) return shape(rows);
-    // Console SKUs & Modules: the error column only when a console failed
-    if (activeCmd && activeCmd.id === "list-console-modules" && !rows.some(r => r && r.error))
-      return rows.map(({error, ...r}) => r);
     return activeCmd && activeCmd.totals ? _appendTotals(rows, "console") : rows;
   };
   const tv = activeCmd && activeCmd.id === "list-console-modules" ? CONSOLE_MODULES_VIEW : null;
@@ -3282,6 +3293,8 @@ async function runCommand() {
         await _streamAgentVersions(profiles, meta, t0, extraBody);
       } else if (activeCmd.id === "agent-version-count") {
         await _streamConsoleModules(profiles, meta, t0, activeCmd.stream_url, extraBody, _shapeAgentVersionCounts);
+      } else if (activeCmd.id === "list-console-modules") {
+        await _streamConsoleModules(profiles, meta, t0, activeCmd.stream_url, extraBody, _shapeConsoleLicenses);
       } else {
         await _streamConsoleModules(profiles, meta, t0, activeCmd.stream_url, extraBody);
       }
@@ -8734,12 +8747,20 @@ const colResize = (() => {
   const tableKey = t => t.id || `${(t.parentElement && t.parentElement.closest("[id]") || {}).id || "page"}.${[...t.classList].filter(c => c !== "col-fixed").join(".")}`;
   const colKey = (th, i) => ((th.dataset.key || th.textContent || "").replace(/[▲▼⋮]/g, "").trim() || `#${i}`).slice(0, 80);
   const pending = new WeakSet();
+  // A table with no data rows yet (rows load after the header) cannot be measured: its action columns would be pinned too narrow.
+  const dataRows = t => [...t.tBodies].flatMap(b => [...b.rows]).filter(r => ![...r.cells].some(c => c.hasAttribute("colspan")));
+  const isBlank = th => !(th.textContent || "").replace(/[▲▼⋮]/g, "").trim() && !th.querySelector("input");
 
   // Measure every column in auto layout, then pin each to its saved width or the measured one.
+  // Returns true (pinned), false (hidden right now), or null (no data rows yet: try again when they arrive).
   function freeze(t, row) {
+    if (!dataRows(t).length) { if (t.classList.contains("col-fixed")) { t.classList.remove("col-fixed"); t.style.width = ""; t.style.minWidth = ""; } return null; }
     t.classList.remove("col-fixed"); t.style.width = "";
     const ths = cells(row); ths.forEach(th => { th.style.width = ""; });
     const widths = ths.map(th => th.getBoundingClientRect().width);
+    // A column with no header text (Edit buttons, spacers) is as wide as its widest cell, never narrower.
+    const sample = dataRows(t).slice(0, 60);
+    ths.forEach((th, i) => { if (isBlank(th) && widths[i] > 0) sample.forEach(r => { const c = r.cells[i]; if (c) widths[i] = Math.max(widths[i], c.scrollWidth); }); });
     if (!t.offsetWidth) return false;
     const saved = store[tableKey(t)] || {};
     let total = 0;
@@ -8753,7 +8774,8 @@ const colResize = (() => {
       if (t.classList.contains("col-fixed")) { t.classList.remove("col-fixed"); t.style.width = ""; t.style.minWidth = ""; }
       return;
     }
-    if (freeze(t, row) || pending.has(t)) return;
+    const f = freeze(t, row);
+    if (f === null || f || pending.has(t)) return;
     // Hidden right now (a page that is not open): apply once it gets a size.
     pending.add(t);
     const ro = new ResizeObserver(() => { if (t.offsetWidth) { ro.disconnect(); pending.delete(t); const r = headRow(t); if (r) restore(t, r); } });
@@ -8769,7 +8791,7 @@ const colResize = (() => {
       const h = document.createElement("span"); h.className = "col-rs"; h.title = "Drag to resize · double-click to reset";
       th.appendChild(h); added = true;
     });
-    if (added) restore(t, row);
+    if (added || (!t.classList.contains("col-fixed") && store[tableKey(t)] && dataRows(t).length)) restore(t, row);
   }
   function startDrag(e, h) {
     const th = h.parentElement, t = th.closest("table"), row = headRow(t);

@@ -110,3 +110,39 @@ def test_web_stream_reads_every_account_and_reports_errors_in_their_own_column(m
     assert made["https://usea1.example"].limits == [1000]
     assert rows["NOTOKEN"]["accounts"] is None and "No API token" in rows["NOTOKEN"]["error"]
     assert "secret-token" not in resp.get_data(as_text=True)
+
+
+def test_licenses_are_listed_one_per_line_with_family_and_quantity_like_the_console():
+    from s1am.licenses import license_rows
+    unl = lambda name, surf: {"name": name, "displayName": surf[0], "surfaces": [{"name": surf[1], "count": -1}]}
+    accounts = [
+        {"licenses": {"bundles": [unl("complete", ("Endpoint Security - Complete", "Total Agents")), unl("prompt_employees", ("Prompt for Employees", "Total Employees")),
+                                  {"name": "singularity_data_lake", "displayName": "Data Ingest", "surfaces": [{"name": "Average GB/Day", "count": 10}, {"name": "Long-Range Query Credits", "count": 0}]}],
+                      "modules": [{"name": "cloud_funnel", "displayName": "Cloud Funnel"}]}},
+        {"licenses": {"bundles": [{"name": "complete", "displayName": "Endpoint Security - Complete", "surfaces": [{"name": "Total Agents", "count": 500}]},
+                                  {"name": "singularity_data_lake", "displayName": "Data Ingest", "surfaces": [{"name": "Average GB/Day", "count": 30}, {"name": "Long-Range Query Credits", "count": 0}]}],
+                      "modules": []}},
+        {"licenses": None},
+    ]
+    rows = {r["license"]: r for r in license_rows(accounts)}
+    assert rows["Endpoint Security - Complete"] == {"license": "Endpoint Security - Complete", "family": "Endpoint Security", "type": "License", "accounts": 2, "quantity": "Unlimited Total Agents"}
+    assert rows["Prompt for Employees"]["family"] == "AI Security" and rows["Prompt for Employees"]["quantity"] == "Unlimited Total Employees"
+    assert rows["Data Ingest"]["family"] == "AI SIEM" and rows["Data Ingest"]["quantity"] == "40 Average GB/Day, 0 Long-Range Query Credits"
+    assert rows["Cloud Funnel"]["type"] == "Module" and rows["Cloud Funnel"]["quantity"] == "—" and rows["Cloud Funnel"]["accounts"] == 1
+    assert [r["type"] for r in license_rows(accounts)] == ["License"] * 3 + ["Module"]          # licenses first, then modules
+
+
+def test_every_sku_and_prompt_bundle_has_a_known_family():
+    from s1am import licenses
+    for s in licenses.SKUS + licenses.PROMPT_BUNDLES:
+        assert licenses.product_family(s["name"], s["displayName"]) != "Other", s["name"]
+    assert licenses.product_family("", "Something New") == "Other"
+
+
+def test_the_console_row_carries_the_license_lines(monkeypatch):
+    class C:
+        def paginate(self, path, params=None, page_limit=None):
+            return [{"data": [{"licenses": {"bundles": [{"name": "control", "displayName": "Endpoint Security - Control", "surfaces": [{"name": "Total Agents", "count": -1}]}], "modules": []}}]}]
+    row = cli.console_modules_row(C(), "USEA1")
+    assert row["licenses"][0]["family"] == "Endpoint Security" and row["bundles"] == "Endpoint Security - Control"       # the old columns stay for the CLI
+    assert cli.console_modules_row(RuntimeError("no token"), "X")["licenses"] == []

@@ -876,11 +876,12 @@ def console_modules_row(client, label):
         pages = client.paginate("accounts", params={"limit": 1000})
         accounts = [item for page in pages for item in (page.get("data") or [])]
         bundles, modules, settings = _aggregate_licenses(accounts)
+        from .licenses import license_rows
         return {"console": label, "accounts": len(accounts), "bundles": bundles,
-                "modules": modules, "settings": settings, "error": ""}
+                "modules": modules, "settings": settings, "licenses": license_rows(accounts), "error": ""}
     except Exception as exc:
         msg = str(exc).split(" for GET ")[0]   # no URL in the table
-        return {"console": label, "accounts": None, "bundles": "—", "modules": "—", "settings": "—",
+        return {"console": label, "accounts": None, "bundles": "—", "modules": "—", "settings": "—", "licenses": [],
                 "error": msg or exc.__class__.__name__}
 
 

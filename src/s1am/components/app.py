@@ -280,7 +280,7 @@ COMMANDS = [
         "category": "Accounts",
         "icon": "📦",
         "label": "Console SKUs & Modules",
-        "description": "Show the bundles (SKUs), modules, and settings enabled on each selected console.",
+        "description": "List the licenses on each selected console, one line each, like the console's Available licenses page: license name, product family and quantity, with the number of accounts that have it.",
         "requires": "none",
         "console_field": "profiles",
         "fields": [
