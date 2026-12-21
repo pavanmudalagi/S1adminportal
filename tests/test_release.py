@@ -167,7 +167,7 @@ def test_windows_release_end_to_end(env):
     assert deps.graph.folders == ["SentinelOne/Agent releases/25.1.2.3/Windows"]
     assert not os.path.exists(os.path.join(deps.work_dir, str(row["id"])))                    # temp files are gone
     d = row["drafts"]
-    assert d["summary"] == "SentinelOne Windows Agent 25.1.2.3 - agent upload" and d["edr"]["project"] == "EDR" and d["lwt"]["project"] == "LWT"
+    assert d["summary"] == "Agent Windows - 25.1.2.3" and d["edr"]["project"] == "EDR" and d["lwt"]["project"] == "LWT"
     assert hashlib.sha256(BLOB).hexdigest() in d["edr"]["text"] and row["folder_link"] in d["edr"]["text"]
     assert d["itsm"]["destinations"] == RULES["os"]["windows"]["destinations"] and len(d["itsm"]["destinations"]) == 2
     assert deps.jira.made == []                                                                 # nothing in Jira before Approve
@@ -219,7 +219,7 @@ def test_duplicate_release_is_refused(env):
 
 def test_existing_jira_tickets_block_creation(env):
     store, deps = env
-    deps.jira.existing = {"EDR-77": ("EDR", "SentinelOne Windows Agent 25.1.2.3 - agent upload")}
+    deps.jira.existing = {"EDR-77": ("EDR", "Agent Windows - 25.1.2.3")}
     row = publish(store, deps)
     assert row["status"] == "drafted" and row["duplicates"] == ["EDR-77"]
     with pytest.raises(ReleaseError, match="EDR-77"):
@@ -314,7 +314,7 @@ def test_linux_goes_to_the_sis_folder_only(env):
     sis, lwt = RULES["os"]["windows"]["destinations"]
     assert d["itsm"]["destinations"] == [sis] and "SentinelOne folder" in sis and "LWT folder" in lwt
     assert lwt not in d["edr"]["text"] and sis in d["edr"]["text"]
-    assert lwt not in d["itsm"]["fields"]["description"] and d["summary"] == "SentinelOne Linux Agent 25.1.0.4 - agent upload"
+    assert lwt not in d["itsm"]["fields"]["description"] and d["summary"] == "Agent Linux - 25.1.0.4"
     assert deps.graph.folders == ["SentinelOne/Agent releases/25.1.0.4/Linux"]
 
 
@@ -561,3 +561,14 @@ def test_summary_wording_is_configurable(env):
     deps.rules = json.loads(json.dumps(RULES)); deps.rules["summary_template"] = "Agent {os} - {version}"
     row = publish(store, deps, "linux", "25.1.0.4")
     assert row["drafts"]["summary"] == "Agent Linux - 25.1.0.4"
+
+
+def test_titles_use_the_past_lwt_wording_with_macos_spelt_as_before(env):
+    store, deps = env
+    deps.s1.packages.append(pkg("p7", "macos", "26.1.3.8805", "Sentinel-Release_macos_v26_1_3_8805.pkg", BLOB[:1000]))
+    deps.http.files["p7"] = BLOB[:1000]
+    row = publish(store, deps, "macos", "26.1.3.8805")
+    assert row["status"] == "drafted", row["error"]
+    assert row["drafts"]["summary"] == "Agent MacOS - 26.1.3.8805"                       # as LWT-2514
+    assert row["drafts"]["itsm"]["fields"]["summary"] == "Upload latest agent to SiS folder - MacOS 26.1.3.8805"   # as IOSYSOPS-16228
+    assert row["drafts"]["itsm"]["service_desk_id"] == SETTINGS["jira"]["service_desk_id"]

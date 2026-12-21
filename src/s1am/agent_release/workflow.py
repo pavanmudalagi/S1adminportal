@@ -49,8 +49,9 @@ def os_rule(rules, os_type):
 
 
 def summary(rules, os_type, version):
-    tpl = rules.get("summary_template") or "SentinelOne {os} Agent {version} - agent upload"
-    return tpl.format(os=os_rule(rules, os_type)["label"], version=version)
+    r = os_rule(rules, os_type)
+    tpl = rules.get("summary_template") or "Agent {os_name} - {version}"
+    return tpl.format(os=r["label"], os_name=r.get("title_name") or r["label"], version=version)
 
 
 def _issue_conf(rules, project, default_type):
@@ -176,6 +177,7 @@ def build_drafts(row, rules, settings):
     )
     request_text = (f"Please upload the SentinelOne {rule['label']} agent {row['version']} to: " + "; ".join(dest) + ".\n\n" + adf_to_text(desc))
     values = {"summary": summ, "description_text": request_text, "version": row["version"], "os": rule["label"],
+              "os_name": rule.get("title_name") or rule["label"],
               "destinations": "; ".join(dest), "folder_link": row.get("folder_link") or ""}
     fields = {k: v.format(**values) if isinstance(v, str) else v for k, v in rules.get("jsm_fields", {}).items() if not k.startswith("_")}
     edr_type, edr_fields = _issue_conf(rules, js["edr_project"], js["issue_type"])

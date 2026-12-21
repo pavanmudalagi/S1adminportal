@@ -1,5 +1,5 @@
 {
-  "_about": "Release rules. Copied to ~/.config/s1am/release_rules.json on first use; edit that file, not this one. Placeholders: {base} [graph] base_path, {version} the agent version, {os} the OS label below. Values filled in on 2026-12-21 from the last manual release (LWT-2514, IOSYSOPS-16228); confirm them before the first real run.",
+  "_about": "Release rules. Copied to ~/.config/s1am/release_rules.json on first use; edit that file, not this one. Placeholders: {base} [graph] base_path, {version} the agent version, {os} the OS label below, {os_name} the OS as written in ticket titles (title_name). Values filled in on 2026-12-21 from the last manual release (LWT-2514, IOSYSOPS-16228); confirm them before the first real run.",
   "path_template": "{base}/{version}/{os}",
   "os": {
     "windows": {
@@ -17,7 +17,8 @@
       "destinations": [
         "SIS server: SentinelOne folder (https://sis.n-able.com/SentinelOne/)",
         "SIS server: LWT folder (https://sis.n-able.com/SentinelOne/LWT/)"
-      ]
+      ],
+      "title_name": "Windows"
     },
     "macos": {
       "label": "macOS",
@@ -29,7 +30,8 @@
       "destinations": [
         "SIS server: SentinelOne folder (https://sis.n-able.com/SentinelOne/)",
         "SIS server: LWT folder (https://sis.n-able.com/SentinelOne/LWT/)"
-      ]
+      ],
+      "title_name": "MacOS"
     },
     "linux": {
       "label": "Linux",
@@ -43,18 +45,19 @@
       ],
       "destinations": [
         "SIS server: SentinelOne folder (https://sis.n-able.com/SentinelOne/)"
-      ]
+      ],
+      "title_name": "Linux"
     }
   },
   "jsm_fields": {
-    "summary": "Upload latest agent to SiS folder - {os} {version}",
+    "summary": "Upload latest agent to SiS folder - {os_name} {version}",
     "description": "{description_text}",
     "customfield_16098": {
       "id": "44890"
     },
     "_note": "customfield_16098 = BaTS - Application / System; 44890 = SentinelOne (as on IOSYSOPS-16228)"
   },
-  "summary_template": "SentinelOne {os} Agent {version} - agent upload",
+  "summary_template": "Agent {os_name} - {version}",
   "jira_issues": {
     "EDR": {
       "issue_type": "Task",

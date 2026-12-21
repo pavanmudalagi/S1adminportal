@@ -472,7 +472,7 @@ row). For one OS and version it:
    creating `<base_path>/<version>/<OS>/` as needed, and skips a file that is already there with the same
    QuickXorHash. It then makes view-only, organisation-wide links for the folder and each file;
 4. drafts the tickets and shows them, including every extra field the rules set. **Nothing is created in Jira until you click Approve**;
-5. on Approve: the original issue in **EDR**, the dependency issue in **LWT** (same summary and description), the
+5. on Approve: the original issue in **EDR**, the dependency issue in **LWT** (same title, e.g. `Agent MacOS - 26.1.3.8805`, and description), the
    **ITSM** request (JSM), both linked so they **block** the original, and a comment on the original listing the
    LWT and ITSM keys.
 
@@ -515,7 +515,7 @@ lwt_project = LWT
 issue_type = Task                  ; fallback; the rules table sets EDR = Task, LWT = Story
 link_type = Blocks                 ; exists on the site: "blocks" / "is blocked by"
 service_desk_id = 1                ; portal 1, as used for the last upload request (IOSYSOPS-16228)
-request_type_id = 161              ; the request type that request used; confirm it is the right one
+request_type_id = 161              ; the request type that request used (confirmed 2026-12-21)
 ; labels = agent-release           ; optional, comma separated
 ```
 
@@ -528,6 +528,8 @@ Found in Jira on 2026-12-21 (read-only) and put in the default rules table:
 - The upload request IOSYSOPS-16228 ("Upload latest agent to SiS folder - MacOS 26.1.2.8763") came from portal 1,
   request type 161, with **BaTS - Application / System** (`customfield_16098`) = **SentinelOne** (`44890`). The JSM
   mapping sends the same, with the same summary wording.
+- Ticket titles follow the past LWT wording, `Agent MacOS - 26.1.3.8805` (confirmed 2026-12-21): `summary_template`
+  and each OS's `title_name` in the rules table.
 - The SIS folders named in those tickets: `https://sis.n-able.com/SentinelOne/` and `https://sis.n-able.com/SentinelOne/LWT/`.
 
 The per-OS rules are a table you can change without touching code: `~/.config/s1am/release_rules.json` (created from
