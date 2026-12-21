@@ -553,6 +553,22 @@ macOS: the SIS folder under SentinelOne and the LWT folder; Linux: the SIS folde
 OneDrive layout (default `{base}/{version}/{os}`) and `jsm_fields` maps the JSM request fields (placeholders:
 `{summary}`, `{description_text}`, `{version}`, `{os}`, `{destinations}`, `{folder_link}`).
 
+### OneDrive without an app registration (synced folder)
+
+If you cannot create an Entra app registration, choose **Synced OneDrive folder on this Mac** in the OneDrive step.
+The publisher then copies each verified installer into a folder inside the OneDrive folder that the OneDrive app syncs
+(for example `~/Library/CloudStorage/OneDrive-N-Able,Inc/SentinelOne/Agent releases/<version>/<OS>/`), checks the
+copy's SHA-256, and the OneDrive app uploads it. No tenant ID, client ID or secret is needed.
+
+1. In Finder (or OneDrive on the web), create the base folder, e.g. `SentinelOne/Agent releases`.
+2. Share it once: **Share › Copy link**, people in your organisation, **can view**. Paste that link in the setup screen.
+3. **Test** checks the folder is inside a synced OneDrive folder, that you can write there, and that the link is a
+   OneDrive/SharePoint link. **Check write access** writes and removes one small file.
+
+The tickets carry that folder link (the version and OS subfolders inherit its sharing) instead of a link per file.
+The files reach OneDrive when the OneDrive app has synced them, so keep it running until it shows them as uploaded.
+Settings: `[graph] mode = local`, `local_path`, `share_link`.
+
 ### Entra app (Microsoft Graph)
 
 1. Entra admin center › App registrations › New registration (single tenant, no redirect URI).

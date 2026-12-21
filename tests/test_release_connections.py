@@ -264,3 +264,98 @@ def test_route_graph_save_needs_a_location_and_saves_the_resolved_drive(web):
     assert r.status_code == 200 and r.json["graph"]["drive_id"] == "D-ME" and r.json["graph"]["secret"]["set"]
     assert not [m for m in r.json["missing"] if "graph" in m.lower()]
     assert "graph-SECRET" not in (rcfg.CONFIG_DIR / "config").read_text() if (rcfg.CONFIG_DIR / "config").exists() else True
+
+
+# ── a synced OneDrive folder (no Entra app) ─────────────────────────────────
+import hashlib
+
+from s1am.agent_release import local_drive as ld
+
+
+@pytest.fixture
+def onedrive(tmp_path, monkeypatch):
+    root = tmp_path / "Library" / "CloudStorage" / "OneDrive-N-Able,Inc"
+    root.mkdir(parents=True)
+    (tmp_path / "Library" / "CloudStorage" / "OneDrive-OneDriveCloudTemp").mkdir()
+    monkeypatch.setattr(ld, "HOME", tmp_path)
+    return root
+
+
+def test_onedrive_folders_are_found_and_cloudtemp_is_not(onedrive):
+    assert ld.onedrive_roots() == [onedrive] and ld.inside_onedrive(onedrive / "a" / "b")
+
+
+def test_local_copy_is_verified_atomic_and_skips_the_same_file(onedrive, tmp_path):
+    src = tmp_path / "Sentinel.pkg"
+    src.write_bytes(os.urandom(9_000_000))
+    sha = hashlib.sha256(src.read_bytes()).hexdigest()
+    d = ld.LocalDrive(onedrive / "SentinelOne" / "Agent releases", "https://x.sharepoint.com/:f:/g/abc")
+    (onedrive / "SentinelOne").mkdir()
+    folder = d.ensure_folder("Agent releases/26.1.3.8805/MacOS")
+    assert d.share_link(folder["id"]) == "https://x.sharepoint.com/:f:/g/abc"
+    item = d.upload(str(src), "Agent releases/26.1.3.8805/MacOS/Sentinel.pkg", sha256=sha)
+    dest = onedrive / "SentinelOne" / "Agent releases" / "26.1.3.8805" / "MacOS" / "Sentinel.pkg"
+    assert item["id"] == str(dest.resolve()) and dest.read_bytes() == src.read_bytes() and d.share_link(item["id"]) == ""
+    assert not list(dest.parent.glob(".*s1am-partial"))
+    assert d.same_file("Agent releases/26.1.3.8805/MacOS/Sentinel.pkg", None, src.stat().st_size, sha256=sha)
+    assert d.same_file("Agent releases/26.1.3.8805/MacOS/Sentinel.pkg", None, src.stat().st_size, sha256="0" * 64) is None
+
+
+def test_a_bad_copy_is_not_kept(onedrive, tmp_path):
+    src = tmp_path / "a.pkg"
+    src.write_bytes(b"x" * 1000)
+    d = ld.LocalDrive(onedrive / "Agent releases")
+    with pytest.raises(Exception, match="does not match"):
+        d.upload(str(src), "Agent releases/1/MacOS/a.pkg", sha256="0" * 64)
+    assert not (onedrive / "Agent releases" / "1" / "MacOS" / "a.pkg").exists()
+    assert not list((onedrive / "Agent releases" / "1" / "MacOS").glob(".*"))
+
+
+def test_local_paths_cannot_leave_the_folder(onedrive):
+    d = ld.LocalDrive(onedrive / "Agent releases")
+    with pytest.raises(Exception, match="leaves"):
+        d.ensure_folder("../../../etc")
+
+
+def test_local_check_reports_and_only_writes_when_asked(onedrive, tmp_path):
+    base = onedrive / "SentinelOne" / "Agent releases"
+    (onedrive / "SentinelOne").mkdir()
+    v = {"local_path": str(base), "share_link": "https://nabletechnologies-my.sharepoint.com/:f:/g/personal/x/AbC"}
+    out = {c["name"]: c["status"] for c in conn.local_check(v)}
+    assert out == {"Folder": "warn", "OneDrive": "ok", "Write access": "ok", "Sharing link": "ok"} and not base.exists()
+    out = {c["name"]: c["status"] for c in conn.local_check(v, write=True)}
+    assert out["Test file"] == "ok" and base.is_dir() and list(base.iterdir()) == []
+    outside = tmp_path / "Desktop"; outside.mkdir()
+    out = {c["name"]: c for c in conn.local_check({**v, "local_path": str(outside), "share_link": "https://evil.example.com/x"})}
+    assert out["OneDrive"]["status"] == "warn" and out["Sharing link"]["status"] == "fail"
+    with pytest.raises(ValueError):
+        conn.local_check({**v, "local_path": "relative/path"})
+
+
+def test_settings_in_local_mode_need_no_entra_app(home, onedrive):
+    rcfg.save_section("graph", {"mode": "local", "local_path": str(onedrive / "Agent releases"), "share_link": "https://x.sharepoint.com/:f:/g/a"})
+    st = rcfg.settings()
+    assert st["graph"]["base_path"] == "Agent releases" and not any(m.startswith(("GRAPH_", "[graph]")) for m in st["missing"])
+
+
+def test_route_local_save_and_publisher_uses_it(web, onedrive, monkeypatch):
+    c, a = web
+    v = {"local_path": str(onedrive / "Agent releases"), "share_link": "https://x.sharepoint.com/:f:/g/a"}
+    assert c.post("/api/releases/connections/local", json={**v, "share_link": ""}).status_code == 400
+    r = c.post("/api/releases/connections/local", json=v)
+    assert r.status_code == 200 and r.json["graph"]["mode"] == "local" and r.json["onedrive_roots"] == [str(onedrive)]
+    rcfg.save_section("release", {"console": "Staging"})
+    rcfg.save_secrets({"JIRA_EMAIL": "me@example.com", "JIRA_API_TOKEN": "t"})
+    rcfg.save_section("jira", {"base_url": "https://n-able.atlassian.net", "service_desk_id": "1", "request_type_id": "161"})
+    monkeypatch.setattr(a, "_build_client_for_console", lambda code: object())
+    deps = a._release_deps(1)
+    assert isinstance(deps.graph, ld.LocalDrive) and deps.settings["graph"]["base_path"] == "Agent releases"
+
+
+
+def test_local_check_accepts_a_path_whose_parents_do_not_exist_yet(onedrive):
+    v = {"local_path": str(onedrive / "SentinelOne" / "Agent releases"), "share_link": "https://x.sharepoint.com/:f:/g/a"}
+    out = {c["name"]: c for c in conn.local_check(v)}
+    assert out["Folder"]["status"] == "warn" and "SentinelOne/Agent releases" in out["Folder"]["detail"] and out["Write access"]["status"] == "ok"
+    out = {c["name"]: c["status"] for c in conn.local_check(v, write=True)}
+    assert out["Test file"] == "ok" and (onedrive / "SentinelOne" / "Agent releases").is_dir()

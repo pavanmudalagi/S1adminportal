@@ -81,7 +81,8 @@ scope, download + hash check), `graph.py` (OneDrive upload sessions), `jira.py` 
 `app.py` run the work in a background thread (`_release_jobs`, counted by `busy_jobs`). Secrets only from env / `.env`.
 The Connect dialog (`/api/releases/connections*`, `agent_release/connections.py`) tests Jira read-only, tests OneDrive
 read-only (optional write check makes and deletes one folder) and saves secrets to `~/.config/s1am/.env` via
-`config.save_secrets`; they are never returned to the page.
+`config.save_secrets`; they are never returned to the page. `[graph] mode = local` uses `local_drive.LocalDrive` instead
+of Graph: copies into a synced OneDrive folder (no Entra app), verifies SHA-256, tickets carry the base folder's link.
 
 ### Adding a New Command
 

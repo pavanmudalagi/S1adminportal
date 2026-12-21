@@ -87,7 +87,7 @@ class FakeGraph:
         self.folders.append(path)
         return {"id": "folder-" + path}
 
-    def same_file(self, path, qx, size):
+    def same_file(self, path, qx, size, sha256=None):
         e = self.existing.get(path)
         return e if e and e["qx"] == qx else None
 
@@ -572,3 +572,20 @@ def test_titles_use_the_past_lwt_wording_with_macos_spelt_as_before(env):
     assert row["drafts"]["summary"] == "Agent MacOS - 26.1.3.8805"                       # as LWT-2514
     assert row["drafts"]["itsm"]["fields"]["summary"] == "Upload latest agent to SiS folder - MacOS 26.1.3.8805"   # as IOSYSOPS-16228
     assert row["drafts"]["itsm"]["service_desk_id"] == SETTINGS["jira"]["service_desk_id"]
+
+
+def test_end_to_end_into_a_synced_onedrive_folder(env, tmp_path):
+    from s1am.agent_release.local_drive import LocalDrive
+    store, deps = env
+    base = tmp_path / "OneDrive" / "Agent releases"
+    base.parent.mkdir()
+    deps.graph = LocalDrive(base, "https://x.sharepoint.com/:f:/g/abc")
+    deps.settings = {**SETTINGS, "graph": {**SETTINGS["graph"], "base_path": "Agent releases"}}
+    row = publish(store, deps, "linux", "25.1.0.4")
+    assert row["status"] == "drafted", row["error"]
+    f = base / "25.1.0.4" / "Linux" / "SentinelAgent_linux_x86_64_v25_1_0_4.deb"
+    assert f.read_bytes() == BLOB[:1000] and row["folder_link"] == "https://x.sharepoint.com/:f:/g/abc"
+    assert "synced folder" in row["drafts"]["edr"]["text"] and "https://x.sharepoint.com/:f:/g/abc" in row["drafts"]["edr"]["text"]
+    store.update(row["id"], status="failed", failed_step="upload")
+    row = wf.retry(store, row["id"], deps, "t")                       # a second pass finds the same file and does not copy it again
+    assert row["status"] == "drafted"

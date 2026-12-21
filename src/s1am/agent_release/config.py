@@ -91,8 +91,9 @@ def settings():
     rel, graph, jira = section("release"), section("graph"), section("jira")
     out = {
         "console": rel.get("console", ""),
-        "graph": {"site": graph.get("site", ""), "drive": graph.get("drive", "Documents") or "Documents",
-                  "drive_id": graph.get("drive_id", ""), "base_path": graph.get("base_path", "").strip("/")},
+        "graph": {"mode": (graph.get("mode", "") or "graph").lower(), "site": graph.get("site", ""), "drive": graph.get("drive", "Documents") or "Documents",
+                  "drive_id": graph.get("drive_id", ""), "base_path": graph.get("base_path", "").strip("/"),
+                  "local_path": graph.get("local_path", ""), "share_link": graph.get("share_link", "")},
         "jira": {"base_url": jira.get("base_url", "").rstrip("/"), "edr_project": jira.get("edr_project", "EDR") or "EDR",
                  "lwt_project": jira.get("lwt_project", "LWT") or "LWT", "issue_type": jira.get("issue_type", "Task") or "Task",
                  "link_type": jira.get("link_type", "Blocks") or "Blocks", "service_desk_id": jira.get("service_desk_id", ""),
@@ -102,14 +103,23 @@ def settings():
     missing = []
     if not out["console"]:
         missing.append("[release] console")
-    if not (out["graph"]["site"] or out["graph"]["drive_id"]):
-        missing.append("[graph] site")
-    if not out["graph"]["base_path"]:
-        missing.append("[graph] base_path")
+    local = out["graph"]["mode"] == "local"
+    if local:
+        # a synced OneDrive folder: no Entra app; the base folder is the last part of local_path
+        out["graph"]["base_path"] = Path(out["graph"]["local_path"]).name if out["graph"]["local_path"] else ""
+        if not out["graph"]["local_path"]:
+            missing.append("[graph] local_path")
+        if not out["graph"]["share_link"]:
+            missing.append("[graph] share_link")
+    else:
+        if not (out["graph"]["site"] or out["graph"]["drive_id"]):
+            missing.append("[graph] site")
+        if not out["graph"]["base_path"]:
+            missing.append("[graph] base_path")
     for k in ("base_url", "service_desk_id", "request_type_id"):
         if not out["jira"][k]:
             missing.append(f"[jira] {k}")
-    missing += [n for n in SECRET_NAMES if not secret(n)]
+    missing += [n for n in SECRET_NAMES if not secret(n) and not (local and n.startswith("GRAPH_"))]
     out["missing"] = missing
     return out
 

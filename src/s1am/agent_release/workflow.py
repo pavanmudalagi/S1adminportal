@@ -114,12 +114,14 @@ def prepare(store, rid, deps):
             if f.get("uploaded"):
                 continue
             remote = f"{folder}/{f['file_name']}"
-            item = g.same_file(remote, f["quickxor"], f["size"])
+            item = g.same_file(remote, f["quickxor"], f["size"], sha256=f["sha256"])
             f["upload_skipped"] = bool(item)
             if not item:
                 deps.progress(phase="Uploading to OneDrive", file=f["file_name"], done=0, total=f["size"])
-                item = g.upload(f["local_path"], remote, progress=lambda d, t, n=f["file_name"]: deps.progress(phase="Uploading to OneDrive", file=n, done=d, total=t))
-            f.update(remote_path=remote, item_id=item["id"], link=g.share_link(item["id"]), uploaded=True)
+                kw = {"sha256": f["sha256"]} if getattr(g, "is_local", False) else {}
+                item = g.upload(f["local_path"], remote, progress=lambda d, t, n=f["file_name"]: deps.progress(phase="Uploading to OneDrive", file=n, done=d, total=t), **kw)
+            f.update(remote_path=remote, item_id=item["id"], link=g.share_link(item["id"]), uploaded=True,
+                     synced_folder=bool(getattr(g, "is_local", False)))
             _remove(f.get("local_path"))
             f["local_path"] = None
             store.update(rid, files=files)
@@ -165,7 +167,8 @@ def build_drafts(row, rules, settings):
     files = row["files"]
     dest = rule["destinations"]
     file_items = [[text(f["file_name"], bold=True), f" ({f['size']:,} bytes) SHA-256: {f['sha256']}"] for f in files]
-    link_items = [[text(f["file_name"], link=f["link"])] for f in files]
+    link_items = [[text(f["file_name"], link=f["link"])] if f.get("link") else [f"{f['file_name']}"] for f in files]
+    synced = any(f.get("synced_folder") for f in files)
     desc = doc(
         para(text("Version: ", bold=True), row["version"]),
         para(text("OS: ", bold=True), rule["label"]),
@@ -173,6 +176,7 @@ def build_drafts(row, rules, settings):
         para(text("OneDrive folder: ", bold=True), text(row["folder_path"] or "", link=row.get("folder_link"))),
         bullets(link_items),
         para(text("Upload destinations", bold=True)), bullets(dest),
+        *([para("The files are in the OneDrive folder above (copied into the synced folder; OneDrive uploads them).")] if synced else []),
         para(f"Source: SentinelOne Staging console ({row['console']}), Global scope. Each file's hash was checked against SentinelOne's SHA-1."),
     )
     request_text = (f"Please upload the SentinelOne {rule['label']} agent {row['version']} to: " + "; ".join(dest) + ".\n\n" + adf_to_text(desc))

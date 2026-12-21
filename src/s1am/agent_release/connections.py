@@ -190,3 +190,51 @@ def graph_check(v, secret, write=False, token_provider=None, http=None, sleep=No
     except ReleaseError as exc:
         out.append(_fail("OneDrive", str(exc)))
     return out, resolved
+
+
+# ── a synced OneDrive folder on this computer (no Entra app) ────────────────
+def local_check(v, write=False):
+    """Checks for the synced-folder mode. Only write=True writes anything: one small file, removed again."""
+    import os as _os
+    from pathlib import Path
+    from .local_drive import inside_onedrive, onedrive_roots
+    raw = (v.get("local_path") or "").strip()
+    if not raw:
+        raise ValueError("Choose the folder inside your OneDrive folder that the releases go in.")
+    p = Path(raw).expanduser()
+    if not p.is_absolute():
+        raise ValueError("Give the full path of the folder, for example ~/Library/CloudStorage/OneDrive-…/SentinelOne/Agent releases")
+    out = []
+    existing = p
+    while not existing.exists() and existing != existing.parent:
+        existing = existing.parent
+    if p.is_dir():
+        out.append(_ok("Folder", f"{p} exists."))
+    elif existing.is_dir() and existing != Path(existing.anchor):
+        new = p.relative_to(existing)
+        out.append(_warn("Folder", f"{new} does not exist yet in {existing}; it is created on the first publish."))
+    else:
+        return [_fail("Folder", f"Nothing of {p} exists. Is OneDrive running and signed in?")]
+    out.append(_ok("OneDrive", "The folder is inside a OneDrive folder this computer syncs.") if inside_onedrive(p)
+               else _warn("OneDrive", "This folder is not inside a OneDrive folder this computer syncs, so the files would not reach OneDrive. "
+                          "OneDrive folders here: " + (", ".join(str(r) for r in onedrive_roots()) or "none found")))
+    target = p if p.is_dir() else existing
+    out.append(_ok("Write access", "This user can write there.") if _os.access(target, _os.W_OK) else _fail("Write access", f"Cannot write to {target}."))
+    link = (v.get("share_link") or "").strip()
+    host = (urlparse(link).hostname or "").lower()
+    if not link:
+        out.append(_fail("Sharing link", "Paste the folder's sharing link (in OneDrive: Share › Copy link, people in your organisation, can view)."))
+    elif urlparse(link).scheme != "https" or not (host.endswith(".sharepoint.com") or host == "1drv.ms"):
+        out.append(_fail("Sharing link", "The link should be a OneDrive or SharePoint address (https://….sharepoint.com/…)."))
+    else:
+        out.append(_ok("Sharing link", "The tickets will carry this link to the folder."))
+    if write and not any(c["status"] == "fail" for c in out):
+        try:
+            p.mkdir(parents=True, exist_ok=True)
+            probe = p / f".s1am-write-check-{int(time.time())}"
+            probe.write_bytes(b"s1am")
+            probe.unlink()
+            out.append(_ok("Test file", "Wrote and removed a small test file."))
+        except OSError as exc:
+            out.append(_fail("Test file", f"Could not write a file there: {exc.strerror}."))
+    return out

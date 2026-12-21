@@ -127,7 +127,7 @@ class Graph:
                 raise self._fail(r, f"creating folder {cur}")
         return folder
 
-    def same_file(self, path, quickxor, size):
+    def same_file(self, path, quickxor, size, sha256=None):
         """The existing item if a file with this QuickXorHash and size is already at path, else None."""
         it = self.item(path)
         if not it or "file" not in it:

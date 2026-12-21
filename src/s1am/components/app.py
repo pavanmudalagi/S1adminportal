@@ -2756,7 +2756,11 @@ def _release_deps(rid):
     def progress(**kw):
         with _release_lock:
             _release_jobs.setdefault(rid, {}).update(kw)
-    graph = Graph(msal_token_provider(rcfg.secret("GRAPH_TENANT_ID"), rcfg.secret("GRAPH_CLIENT_ID"), rcfg.secret("GRAPH_CLIENT_SECRET")))
+    if st["graph"]["mode"] == "local":       # a OneDrive folder synced on this computer; no Entra app needed
+        from s1am.agent_release.local_drive import LocalDrive
+        graph = LocalDrive(st["graph"]["local_path"], st["graph"]["share_link"])
+    else:
+        graph = Graph(msal_token_provider(rcfg.secret("GRAPH_TENANT_ID"), rcfg.secret("GRAPH_CLIENT_ID"), rcfg.secret("GRAPH_CLIENT_SECRET")))
     jira = Jira(st["jira"]["base_url"], rcfg.secret("JIRA_EMAIL"), rcfg.secret("JIRA_API_TOKEN"))
     work = str(Path.home() / ".config" / "s1am" / "release_work")
     return wf.Deps(_build_client_for_console(st["console"]), graph, jira, rcfg.rules(), st, work, progress=progress)
@@ -2924,7 +2928,8 @@ def _rl_conn_state():
             "jira": {**st["jira"], "email": shown["JIRA_EMAIL"], "token": status["JIRA_API_TOKEN"], "email_status": status["JIRA_EMAIL"]},
             "graph": {**st["graph"], "tenant_id": shown["GRAPH_TENANT_ID"], "client_id": shown["GRAPH_CLIENT_ID"],
                       "secret": status["GRAPH_CLIENT_SECRET"], "tenant_status": status["GRAPH_TENANT_ID"], "client_status": status["GRAPH_CLIENT_ID"]},
-            "missing": st["missing"], "env_file": str(rcfg.USER_ENV)}
+            "missing": st["missing"], "env_file": str(rcfg.USER_ENV),
+            "onedrive_roots": [str(p) for p in __import__("s1am.agent_release.local_drive", fromlist=["onedrive_roots"]).onedrive_roots()]}
 
 
 @app.route("/api/releases/connections")
@@ -3033,10 +3038,40 @@ def rl_conn_graph_save():
         if (body.get("secret") or "").strip():
             secrets["GRAPH_CLIENT_SECRET"] = body["secret"].strip()
         rcfg.save_secrets(secrets)
-        rcfg.save_section("graph", {"site": v["site"], "drive": v["drive"] or "Documents", "drive_id": v["drive_id"], "base_path": v["base_path"]})
+        rcfg.save_section("graph", {"mode": "graph", "site": v["site"], "drive": v["drive"] or "Documents", "drive_id": v["drive_id"], "base_path": v["base_path"]})
     except Exception as exc:
         return _release_error(exc)
     _log.info("[release] connection: OneDrive settings saved (secret %s)", "replaced" if "GRAPH_CLIENT_SECRET" in secrets else "kept")
+    return jsonify({"success": True, **_rl_conn_state()})
+
+
+@app.route("/api/releases/connections/local/test", methods=["POST"])
+def rl_conn_local_test():
+    """Checks for a synced OneDrive folder. Only write=true writes: one small file, removed again."""
+    from s1am.agent_release import connections as conn
+    body = request.get_json(silent=True) or {}
+    try:
+        checks = conn.local_check({"local_path": body.get("local_path"), "share_link": body.get("share_link")}, write=bool(body.get("write")))
+    except Exception as exc:
+        return _release_error(exc)
+    return jsonify({"success": True, "checks": checks})
+
+
+@app.route("/api/releases/connections/local", methods=["POST"])
+def rl_conn_local_save():
+    from pathlib import Path as _P
+    from s1am.agent_release import config as rcfg, connections as conn
+    body = request.get_json(silent=True) or {}
+    try:
+        checks = conn.local_check({"local_path": body.get("local_path"), "share_link": body.get("share_link")})
+        bad = [c for c in checks if c["status"] == "fail"]
+        if bad:
+            raise ValueError(f"{bad[0]['name']}: {bad[0]['detail']}")
+        path = str(_P(body["local_path"].strip()).expanduser())
+        rcfg.save_section("graph", {"mode": "local", "local_path": path, "share_link": body["share_link"].strip()})
+    except Exception as exc:
+        return _release_error(exc)
+    _log.info("[release] connection: OneDrive set to a synced folder")
     return jsonify({"success": True, **_rl_conn_state()})
 
 @app.route("/api/bulk-lookup-template")

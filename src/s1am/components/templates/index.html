@@ -6409,7 +6409,13 @@ async function rlShow(id) {
 // ── Connect Jira & OneDrive: a four-step setup dialog. Tests are read-only (OneDrive's optional write check
 //    creates and deletes one empty folder). Secrets go to the server once and are never sent back. ──
 const RC_STEPS = [["console", "1 · Staging console"], ["jira", "2 · Jira"], ["graph", "3 · OneDrive"], ["done", "4 · Done"]];
-let rcState = null, rcStep = "console", rcPrevFocus = null, rcResolved = null;
+let rcState = null, rcStep = "console", rcPrevFocus = null, rcResolved = null, rcMode = null;
+function _rcModePick(mode) {
+  return `<div class="result-tabs" role="radiogroup" aria-label="How files reach OneDrive" style="align-self:flex-start">
+    <button class="result-tab ${mode === "local" ? "active" : ""}" data-mode="local" role="radio" aria-checked="${mode === "local"}">Synced OneDrive folder on this Mac</button>
+    <button class="result-tab ${mode === "graph" ? "active" : ""}" data-mode="graph" role="radio" aria-checked="${mode === "graph"}">Microsoft Graph app (needs an Entra app)</button></div>`;
+}
+function _rcWireMode() { document.querySelectorAll("#rl-conn-body [data-mode]").forEach(b => b.onclick = () => { rcMode = b.dataset.mode; rcRender(); }); }
 const _rcVal = id => (document.getElementById(id) || {}).value || "";
 const _rcIcon = st => st === "ok" ? '<span class="badge-ok">ok</span>' : st === "warn" ? '<span class="badge-partial">check</span>' : '<span class="badge-err">fail</span>';
 function _rcChecks(list) {
@@ -6498,10 +6504,40 @@ function rcRender() {
     next.textContent = "Save and continue";
     next.onclick = async () => { try { rcState = await rcFetch("/api/releases/connections/jira", vals()); rcStep = "graph"; rcRender(); } catch (e) { document.getElementById("rl-conn-err").textContent = e.message; } };
     back.onclick = () => { rcStep = "console"; rcRender(); };
+  } else if (rcStep === "graph" && (rcMode = rcMode || (g.mode === "graph" && g.tenant_id ? "graph" : "local")) === "local") {
+    const roots = rcState.onedrive_roots || [];
+    const suggest = g.local_path || (roots[0] ? roots[0] + "/SentinelOne/Agent releases" : "");
+    body.innerHTML = _rcModePick("local") + `<p class="modal-desc">No app registration needed. The publisher copies each checked installer into a folder inside your OneDrive folder on this Mac, and the OneDrive app uploads it. The tickets carry that folder's sharing link.</p>
+      <div class="chr-grid" style="grid-template-columns:150px 1fr">
+        <label for="rc-l-path">Base folder</label><div><input type="text" id="rc-l-path" list="rc-l-roots" value="${escHtml(suggest)}" spellcheck="false" style="width:100%">
+          <datalist id="rc-l-roots">${roots.map(r => `<option value="${escHtml(r + "/SentinelOne/Agent releases")}">`).join("")}</datalist>
+          <div class="eap-muted">${roots.length ? "OneDrive folders on this Mac: " + roots.map(escHtml).join(", ") : "No OneDrive folder found on this Mac. Install OneDrive and sign in first."}</div></div>
+        <label for="rc-l-link">Sharing link</label><div><input type="url" id="rc-l-link" value="${escHtml(g.share_link)}" placeholder="https://…sharepoint.com/:f:/…" spellcheck="false" style="width:100%">
+          <div class="eap-muted">In OneDrive (web or Finder), open the base folder's Share › Copy link, set to people in your organisation, can view. Make the folder first if it does not exist.</div></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="rc-l-test">Test (read-only)</button><button class="btn" id="rc-l-write">Check write access…</button>
+        <span class="eap-muted">Releases go to <span class="mono" id="rc-l-where"></span></span></div>
+      <div id="rc-l-out"></div>`;
+    _rcWireMode();
+    const where = () => { document.getElementById("rc-l-where").textContent = `${_rcVal("rc-l-path") || "<base folder>"}/<version>/<OS>/`; };
+    document.getElementById("rc-l-path").oninput = where; where();
+    const vals = write => ({local_path: _rcVal("rc-l-path"), share_link: _rcVal("rc-l-link"), write: !!write});
+    const run = async (write, btn) => {
+      btn.disabled = true; document.getElementById("rc-l-out").innerHTML = '<span class="eap-muted">Checking…</span>';
+      try { const d = await rcFetch("/api/releases/connections/local/test", vals(write)); document.getElementById("rc-l-out").innerHTML = _rcChecks(d.checks); }
+      catch (e) { document.getElementById("rc-l-out").innerHTML = ""; document.getElementById("rl-conn-err").textContent = e.message; }
+      btn.disabled = false;
+    };
+    document.getElementById("rc-l-test").onclick = ev => run(false, ev.target);
+    document.getElementById("rc-l-write").onclick = ev => { if (confirm("Write a small test file into that folder and remove it again?\n\nOneDrive may sync it briefly. Nothing else is changed.")) run(true, ev.target); };
+    next.textContent = "Save and continue";
+    next.onclick = async () => { const v = vals(false); delete v.write;
+      try { rcState = await rcFetch("/api/releases/connections/local", v); rcStep = "done"; rcRender(); } catch (e) { document.getElementById("rl-conn-err").textContent = e.message; } };
+    back.onclick = () => { rcStep = "jira"; rcRender(); };
   } else if (rcStep === "graph") {
     rcResolved = null;
     const envT = g.tenant_status.source === "environment", envC = g.client_status.source === "environment", envS = g.secret.source === "environment";
-    body.innerHTML = `<p class="modal-desc">An Entra app registration with the application permission <b>Sites.Selected</b>, granted write access to the one site that holds the folder (see the README, section Entra app). Find the IDs on the app's Overview page in <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">Entra › App registrations</a>.</p>
+    body.innerHTML = _rcModePick("graph") + `<p class="modal-desc">An Entra app registration with the application permission <b>Sites.Selected</b>, granted write access to the one site that holds the folder (see the README, section Entra app). Find the IDs on the app's Overview page in <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">Entra › App registrations</a>.</p>
       <div class="chr-grid" style="grid-template-columns:150px 1fr">
         <label for="rc-g-tenant">Tenant (directory) ID</label><input type="text" id="rc-g-tenant" value="${escHtml(g.tenant_id)}" ${envT ? "disabled" : ""} spellcheck="false">
         <label for="rc-g-client">Application (client) ID</label><input type="text" id="rc-g-client" value="${escHtml(g.client_id)}" ${envC ? "disabled" : ""} spellcheck="false">
@@ -6519,6 +6555,7 @@ function rcRender() {
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="rc-g-test">Test connection (read-only)</button><button class="btn" id="rc-g-write">Check write access…</button>
         <span class="eap-muted">Releases go to <span class="mono" id="rc-g-where"></span></span></div>
       <div id="rc-g-out"></div>`;
+    _rcWireMode();
     const where = () => { document.getElementById("rc-g-where").textContent = `${_rcVal("rc-g-base") || "<base folder>"}/<version>/<OS>/`; };
     document.getElementById("rc-g-base").oninput = where; where();
     const vals = write => ({tenant_id: envT ? g.tenant_id : _rcVal("rc-g-tenant"), client_id: envC ? g.client_id : _rcVal("rc-g-client"), secret: _rcVal("rc-g-secret"),
