@@ -458,6 +458,110 @@ key (customer tenants come back) or a plain tenant key. User management needs an
 - Updating a policy **replaces the whole policy**: detectors left out are removed and settings the API doesn't show are reset. The page asks for confirmation. A policy has no effect until a Security Rule uses it (set in the Prompt Security console). Deleting the last Employees policy, or one a Security Rule uses, returns 409 with Prompt Security's message.
 - Child-tenant pages are at most 50 rows (the API's maximum).
 
+## Agent Release Publisher
+
+Agents › Latest GA Versions has an **Agent releases** card (and a **Publish** button on each OS cell of the Staging
+row). For one OS and version it:
+
+1. finds the package(s) in **Global scope on the Staging console** (`GET update/agent/packages`; account and site
+   packages are ignored) and downloads each with `GET update/agent/download/{package_id}` (no site id; SentinelOne
+   allows 2 downloads a minute per token, so a 429 waits);
+2. checks each file against SentinelOne's SHA-1 and size while it streams to disk, and computes SHA-256 for the
+   tickets. A mismatch deletes the file and stops;
+3. uploads to OneDrive / SharePoint in 10 MiB chunks (an upload session; 429 and 5xx are retried with Retry-After),
+   creating `<base_path>/<version>/<OS>/` as needed, and skips a file that is already there with the same
+   QuickXorHash. It then makes view-only, organisation-wide links for the folder and each file;
+4. drafts the tickets and shows them, including every extra field the rules set. **Nothing is created in Jira until you click Approve**;
+5. on Approve: the original issue in **EDR**, the dependency issue in **LWT** (same summary and description), the
+   **ITSM** request (JSM), both linked so they **block** the original, and a comment on the original listing the
+   LWT and ITSM keys.
+
+Each release is one row in `~/.config/s1am/releases.db` with `UNIQUE (os, version)`, so the same release cannot
+make tickets twice; EDR and LWT are also searched for the exact summary before anything is created. Every step is
+stored before the next starts: **Retry** on a failed release continues from the failed step (a finished upload is
+not repeated; a ticket key that was stored is not created again; a create whose answer was lost is found by its
+summary instead of being made twice). Downloads go to `~/.config/s1am/release_work/` and are deleted after the
+upload. The audit table in the same database records who clicked Publish and Approve and every key created.
+
+### Settings
+
+Secrets, only as environment variables or in a local `.env` (repository root or `~/.config/s1am/.env`; `.env` is
+gitignored and never committed). They are never logged, stored in the database, or written into tickets:
+
+| Variable | What |
+|---|---|
+| `GRAPH_TENANT_ID` | Entra tenant (directory) ID |
+| `GRAPH_CLIENT_ID` | Application (client) ID of the app registration |
+| `GRAPH_CLIENT_SECRET` | A client secret of that app |
+| `JIRA_EMAIL` | The Atlassian account the tickets are created as |
+| `JIRA_API_TOKEN` | An API token of that account |
+
+Everything else goes in `~/.config/s1am/config`:
+
+```ini
+[release]
+console = Staging                  ; the Staging console profile (its URL must say "staging")
+
+[graph]
+site = contoso.sharepoint.com:/sites/IT   ; or a site id
+drive = Documents                  ; the document library
+base_path = SentinelOne/Agent releases
+; drive_id = b!...                 ; optional: skips the site and library lookup
+
+[jira]
+base_url = https://n-able.atlassian.net
+edr_project = EDR
+lwt_project = LWT
+issue_type = Task                  ; fallback; the rules table sets EDR = Task, LWT = Story
+link_type = Blocks                 ; exists on the site: "blocks" / "is blocked by"
+service_desk_id = 1                ; portal 1, as used for the last upload request (IOSYSOPS-16228)
+request_type_id = 161              ; the request type that request used; confirm it is the right one
+; labels = agent-release           ; optional, comma separated
+```
+
+Found in Jira on 2026-12-21 (read-only) and put in the default rules table:
+
+- EDR and LWT both **require Work Classification** (`customfield_18333`) to create a Task or Story; the rules set it
+  to **Release Prep** (`23255`), as on the past LWT agent tickets.
+- Past LWT agent tickets ("Agent MacOS - 26.1.3.8805", LWT-2514) are **Stories** under epic **LWT-2151** (LWT EDR
+  Features). The rules create the LWT ticket the same way.
+- The upload request IOSYSOPS-16228 ("Upload latest agent to SiS folder - MacOS 26.1.2.8763") came from portal 1,
+  request type 161, with **BaTS - Application / System** (`customfield_16098`) = **SentinelOne** (`44890`). The JSM
+  mapping sends the same, with the same summary wording.
+- The SIS folders named in those tickets: `https://sis.n-able.com/SentinelOne/` and `https://sis.n-able.com/SentinelOne/LWT/`.
+
+The per-OS rules are a table you can change without touching code: `~/.config/s1am/release_rules.json` (created from
+`src/s1am/agent_release/default_rules.json` the first time). For each OS: its label, which files to take (matched on
+package fields such as `osArch` and `fileExtension`) and the upload destinations listed in the tickets. Windows and
+macOS: the SIS folder under SentinelOne and the LWT folder; Linux: the SIS folder only. `path_template` sets the
+OneDrive layout (default `{base}/{version}/{os}`) and `jsm_fields` maps the JSM request fields (placeholders:
+`{summary}`, `{description_text}`, `{version}`, `{os}`, `{destinations}`, `{folder_link}`).
+
+### Entra app (Microsoft Graph)
+
+1. Entra admin center › App registrations › New registration (single tenant, no redirect URI).
+2. API permissions › Add › Microsoft Graph › **Application** › `Sites.Selected` › Grant admin consent. This alone
+   gives access to no site.
+3. Grant the app write access to the one site (an admin does this once, with Graph Explorer or PowerShell):
+   `POST https://graph.microsoft.com/v1.0/sites/{site-id}/permissions` with
+   `{"roles": ["write"], "grantedToIdentities": [{"application": {"id": "<client id>", "displayName": "s1am release publisher"}}]}`.
+4. Certificates & secrets › New client secret. Put the tenant id, client id and secret in `.env`.
+   Conditional Access for workload identities can still block the app: if sign-in fails, ask IT to check it.
+
+### Jira token
+
+Sign in as the account that should create the tickets, open https://id.atlassian.com/manage-profile/security/api-tokens,
+create a token and put it and the account's email in `.env`. The account needs Create issues and Link issues in EDR
+and LWT, and must be able to raise the request type in the service desk. `service_desk_id` and `request_type_id` are
+in the JSM portal URL, or from `GET /rest/servicedeskapi/servicedesk` and `.../servicedesk/{id}/requesttype`.
+
+### Run it locally
+
+Fill in `.env` and the config sections above, start the web UI (`./scripts/start.sh`), open Agents › Latest GA
+Versions, pick an OS and version in **Agent releases** (or click **Publish** in the Staging row) and follow the
+progress. Review the preview, then **Approve**. The card says which settings are missing until everything is set.
+Tests: `PYTHONPATH=src pytest tests/test_release.py` (SentinelOne, Graph and Jira are all mocked).
+
 ## Build A Standalone App (shareable)
 
 Build a standalone binary with PyInstaller:

@@ -2729,6 +2729,185 @@ def ga_versions():
     return jsonify(result)
 
 
+
+# ─── Agent Release Publisher (Staging, Global scope → verify → OneDrive → Jira/JSM) ───────────────
+# Long work (download + upload, and the Jira creates) runs in a background thread; the page polls
+# /api/releases/<id> for progress. Nothing is created in Jira until POST .../approve. Secrets come only from
+# environment variables / .env (release/config.py) and never appear in answers, logs or the database.
+_release_jobs = {}
+_release_lock = threading.Lock()
+
+
+def _release_store():
+    from s1am.agent_release.store import Store
+    return Store()
+
+
+def _release_deps(rid):
+    from s1am.agent_release import config as rcfg, workflow as wf
+    from s1am.agent_release.graph import Graph, msal_token_provider
+    from s1am.agent_release.jira import Jira
+    st = rcfg.settings()
+    if st["missing"]:
+        raise ValueError("Not configured yet: " + ", ".join(st["missing"]) + ". See README › Agent Release Publisher.")
+    if not _is_staging_console(st["console"]):
+        raise ValueError(f"[release] console = {st['console']} is not the Staging console. Packages are taken from Staging only.")
+
+    def progress(**kw):
+        with _release_lock:
+            _release_jobs.setdefault(rid, {}).update(kw)
+    graph = Graph(msal_token_provider(rcfg.secret("GRAPH_TENANT_ID"), rcfg.secret("GRAPH_CLIENT_ID"), rcfg.secret("GRAPH_CLIENT_SECRET")))
+    jira = Jira(st["jira"]["base_url"], rcfg.secret("JIRA_EMAIL"), rcfg.secret("JIRA_API_TOKEN"))
+    work = str(Path.home() / ".config" / "s1am" / "release_work")
+    return wf.Deps(_build_client_for_console(st["console"]), graph, jira, rcfg.rules(), st, work, progress=progress)
+
+
+def _release_run(rid, fn, label):
+    """Run one workflow call in the background; its progress is kept in _release_jobs[rid]."""
+    with _release_lock:
+        if (_release_jobs.get(rid) or {}).get("running"):
+            raise ValueError("This release is already running.")
+        _release_jobs[rid] = {"running": True, "phase": label, "started": time.time()}
+
+    def work():
+        try:
+            fn()
+        except Exception as exc:
+            _log.exception("[release] %s failed", rid)
+            from s1am.agent_release.workflow import _clean
+            with _release_lock:
+                _release_jobs[rid]["error"] = _clean(exc)
+        finally:
+            with _release_lock:
+                _release_jobs[rid]["running"] = False
+    threading.Thread(target=work, daemon=True).start()
+
+
+def _release_view(row):
+    """A release for the page: no local paths."""
+    if not row:
+        return None
+    row = dict(row)
+    row["files"] = [{k: v for k, v in f.items() if k != "local_path"} for f in row.get("files") or []]
+    with _release_lock:
+        row["job"] = dict(_release_jobs.get(row["id"]) or {})
+    return row
+
+
+def _release_error(exc, status=400):
+    from s1am.agent_release.workflow import _clean
+    return jsonify({"success": False, "error": _clean(exc)}), status
+
+
+@app.route("/api/releases")
+def releases_list():
+    from s1am.agent_release import config as rcfg
+    try:
+        st, rules = rcfg.settings(), rcfg.rules()
+    except Exception as exc:
+        return _release_error(exc, 500)
+    return jsonify({"success": True, "releases": [_release_view(r) for r in _release_store().list()],
+                    "config": {"missing": st["missing"], "console": st["console"], "staging": bool(st["console"]) and _is_staging_console(st["console"]),
+                               "jira_base": st["jira"]["base_url"], "rules_file": str(rcfg.RULES_FILE),
+                               "os": {k: v["label"] for k, v in rules["os"].items()},
+                               "destinations": {k: v["destinations"] for k, v in rules["os"].items()}}})
+
+
+@app.route("/api/releases/versions")
+def releases_versions():
+    """Global agent package versions for one OS on the Staging console (read-only)."""
+    from s1am.agent_release import config as rcfg
+    from s1am.agent_release.s1_packages import list_versions
+    os_type = (request.args.get("os") or "").strip()
+    st = rcfg.settings()
+    if not st["console"] or not _is_staging_console(st["console"]):
+        return _release_error("Set [release] console to the Staging console profile first.")
+    if os_type not in rcfg.rules()["os"]:
+        return _release_error("Unknown OS.")
+    try:
+        vs = list_versions(_build_client_for_console(st["console"]), os_type)
+    except Exception as exc:
+        return _release_error(exc, 502)
+    return jsonify({"success": True, "versions": [{"version": v, "minor": m, "status": s} for v, m, s in vs]})
+
+
+@app.route("/api/releases/publish", methods=["POST"])
+def releases_publish():
+    """Start (or resume a failed) release for {os, version}: download, verify, upload, draft. Runs in the background."""
+    from s1am.eap import service as eap_service
+    from s1am.agent_release import config as rcfg, workflow as wf
+    from s1am.agent_release.store import DuplicateRelease
+    body = request.get_json(silent=True) or {}
+    os_type, version = (body.get("os") or "").strip(), (body.get("version") or "").strip()
+    if os_type not in rcfg.rules()["os"] or not re.fullmatch(r"\d+(\.\d+){1,4}", version):
+        return _release_error("Pick an OS and a version such as 25.1.2.3.")
+    store = _release_store()
+    try:
+        deps_probe = rcfg.settings()
+        rid, resumed = wf.start(store, deps_probe["console"], os_type, version, eap_service.actor())
+        deps = _release_deps(rid)
+    except DuplicateRelease as exc:
+        return jsonify({"success": False, "error": str(exc), "release": _release_view(exc.row)}), 409
+    except Exception as exc:
+        return _release_error(exc)
+    try:
+        _release_run(rid, lambda: wf.prepare(store, rid, deps), "Starting")
+    except ValueError as exc:
+        return _release_error(exc, 409)
+    _log.info("[release] publish %s %s id=%s resumed=%s", os_type, version, rid, resumed)
+    return jsonify({"success": True, "id": rid, "resumed": resumed})
+
+
+@app.route("/api/releases/<int:rid>")
+def releases_get(rid):
+    store = _release_store()
+    row = store.get(rid)
+    if not row:
+        return _release_error("No such release.", 404)
+    return jsonify({"success": True, "release": _release_view(row), "audit": store.audit_rows(rid, 50)})
+
+
+@app.route("/api/releases/<int:rid>/approve", methods=["POST"])
+def releases_approve(rid):
+    """Create the EDR issue, the LWT issue, the ITSM request, the links and the comment. Only for a drafted release."""
+    from s1am.eap import service as eap_service
+    from s1am.agent_release import workflow as wf
+    store = _release_store()
+    row = store.get(rid)
+    if not row:
+        return _release_error("No such release.", 404)
+    if row["status"] != "drafted":
+        return _release_error(f"Only a drafted release can be approved (this one is {row['status']}).", 409)
+    if row.get("duplicates"):
+        return _release_error("Jira already has tickets for this release: " + ", ".join(row["duplicates"]) + ". Nothing will be created.", 409)
+    try:
+        deps = _release_deps(rid)
+        actor = eap_service.actor()
+        _release_run(rid, lambda: wf.approve(store, rid, deps, actor), "Creating the Jira tickets")
+    except Exception as exc:
+        return _release_error(exc, 409 if isinstance(exc, ValueError) else 400)
+    return jsonify({"success": True, "id": rid})
+
+
+@app.route("/api/releases/<int:rid>/retry", methods=["POST"])
+def releases_retry(rid):
+    """Continue a failed release from the step that failed."""
+    from s1am.eap import service as eap_service
+    from s1am.agent_release import workflow as wf
+    store = _release_store()
+    row = store.get(rid)
+    if not row:
+        return _release_error("No such release.", 404)
+    if row["status"] != "failed":
+        return _release_error(f"Only a failed release can be retried (this one is {row['status']}).", 409)
+    try:
+        deps = _release_deps(rid)
+        actor = eap_service.actor()
+        _release_run(rid, lambda: wf.retry(store, rid, deps, actor), f"Retrying from {row.get('failed_step') or 'the start'}")
+    except Exception as exc:
+        return _release_error(exc, 409 if isinstance(exc, ValueError) else 400)
+    return jsonify({"success": True, "id": rid})
+
 @app.route("/api/bulk-lookup-template")
 def bulk_lookup_template():
     """A blank Bulk lookup sheet: Console URL and Account Name, plus one example row to overwrite."""
@@ -2933,6 +3112,9 @@ def busy_jobs():
         jobs.append("usage sync")
     if _churn_sync_state.get("running"):
         jobs.append("churn sync")
+    rel = [k for k, j in _release_jobs.items() if j.get("running")]
+    if rel:
+        jobs.append(f"agent release publish ({len(rel)})")
     n = _inflight["n"]
     if n:
         jobs.append(f"{n} request{'s' if n != 1 else ''} in flight")

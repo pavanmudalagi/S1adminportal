@@ -1347,6 +1347,30 @@
           <div class="aeb-status" id="gv-status"></div>
         </div>
       </div>
+      <div class="card" id="rl-card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Agent releases</div>
+            <div class="card-desc">Publish an agent from the Staging console (Global scope): download and verify it, upload it to OneDrive, then create the EDR, LWT and ITSM tickets. Nothing is created in Jira until you approve the preview.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
+            <select id="rl-os" title="Operating system"></select>
+            <select id="rl-ver" title="Global package versions on the Staging console" style="min-width:170px"><option value="">Pick an OS first</option></select>
+            <button class="btn btn-primary" id="rl-publish">Publish release</button>
+          </div>
+        </div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="ae-err" id="rl-config" style="display:none"></div>
+          <div class="ae-err" id="rl-err"></div>
+          <div id="rl-active" style="display:none"></div>
+        </div>
+        <div class="eap-table-wrap">
+          <table class="rtable eap-table" id="rl-table">
+            <thead><tr><th>Started (UTC)</th><th>OS</th><th>Version</th><th>Status</th><th>Files</th><th>OneDrive</th><th>EDR</th><th>LWT</th><th>ITSM</th><th>Requested by</th><th>Approved by</th><th>Detail</th></tr></thead>
+            <tbody id="rl-rows"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- Usage & billing -->
@@ -6150,6 +6174,7 @@ function gvInit() {
   if (gvInited) return;
   gvInited = true;
   document.getElementById("gv-refresh").onclick = () => gvLoad(true);
+  rlInit();
 }
 function _gvAgo(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -6213,14 +6238,151 @@ function gvRender() {
       const behind = c.behind.includes(o);
       const ea = _gvEaAhead(c.ea && c.ea[o], v);
       const tip = (behind ? `Behind: the newest GA on any console is ${d.overall[o]}` : "Newest GA") + (ea ? ` · EA ahead on this console: ${ea.version}${ea.minorVersion ? " (" + ea.minorVersion + ")" : ""}` : "");
-      return `<td class="${behind ? "behind" : ""}" title="${escHtml(tip)}"><span class="gv-ver">${escHtml(v)}<span class="m">${escHtml(c.gaMinor[o] || "")}</span></span></td>`;
+      const pub = rlCfg && rlCfg.staging && c.console === rlCfg.console && rlCfg.os[o]
+        ? ` <button class="btn btn-sm rl-pub" data-os="${escHtml(o)}" data-ver="${escHtml(v)}" title="Publish ${escHtml(_gvOs(o))} ${escHtml(v)}: download, verify, upload to OneDrive, then preview the tickets">Publish</button>` : "";
+      return `<td class="${behind ? "behind" : ""}" title="${escHtml(tip)}"><span class="gv-ver">${escHtml(v)}<span class="m">${escHtml(c.gaMinor[o] || "")}</span></span>${pub}</td>`;
     }).join("");
     const status = c.behind.length ? `<span class="badge-partial">behind on ${c.behind.length}</span>` : '<span class="badge-ok">up to date</span>';
     return `<tr><td><b>${escHtml(c.name)}</b></td>${cells}<td>${status}</td></tr>`;
   }).join("");
+  document.querySelectorAll("#gv-rows .rl-pub").forEach(b => b.onclick = () => rlPublish(b.dataset.os, b.dataset.ver));
   const bad = d.consoles.filter(c => c.error).length, behind = d.consoles.filter(c => c.behind && c.behind.length).length;
   document.getElementById("gv-status").textContent = `${d.consoles.length} consoles · ${behind} behind on at least one OS`
     + (bad ? ` · ${bad} unreachable (hover the row for the error)` : "") + " · highlighted cells are lower than the newest GA for that OS";
+}
+
+// ── Agent releases: Staging (Global) package → verified → OneDrive → EDR / LWT / ITSM tickets (after Approve) ──
+let rlCfg = null, rlRows = [], rlOpen = null, rlTimer = null, rlInited = false;
+const RL_STATUS = {queued: "queued", downloaded: "downloaded", verified: "verified", uploaded: "uploaded", drafted: "waiting for approval",
+                   approved: "approved", created: "created", failed: "failed"};
+const _rlBadge = s => `<span class="${s === "created" ? "badge-ok" : s === "failed" ? "badge-err" : s === "drafted" ? "badge-partial" : "badge-dry"}">${escHtml(RL_STATUS[s] || s)}</span>`;
+const _rlKey = k => k ? (rlCfg && rlCfg.jira_base ? `<a href="${escHtml(_safeUrl(rlCfg.jira_base + "/browse/" + k))}" target="_blank" rel="noopener">${escHtml(k)}</a>` : escHtml(k)) : '<span class="eap-muted">—</span>';
+const _rlRunning = r => r && r.job && r.job.running;
+
+function rlInit() {
+  if (rlInited) return rlLoad();
+  rlInited = true;
+  document.getElementById("rl-os").onchange = rlLoadVersions;
+  document.getElementById("rl-publish").onclick = () => rlPublish(document.getElementById("rl-os").value, document.getElementById("rl-ver").value);
+  rlLoad();
+}
+async function rlLoad() {
+  try {
+    const r = await fetch("/api/releases"), d = await r.json();
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    const first = !rlCfg;
+    rlCfg = d.config; rlRows = d.releases;
+    const conf = document.getElementById("rl-config");
+    const msgs = [];
+    if (rlCfg.missing.length) msgs.push("Not configured yet: " + rlCfg.missing.join(", ") + ". See the README, section Agent Release Publisher.");
+    if (rlCfg.console && !rlCfg.staging) msgs.push(`[release] console = ${rlCfg.console} is not the Staging console. Packages are taken from Staging only.`);
+    conf.style.display = msgs.length ? "" : "none"; conf.textContent = msgs.join(" ");
+    document.getElementById("rl-publish").disabled = !!msgs.length;
+    if (first) {
+      document.getElementById("rl-os").innerHTML = '<option value="">OS…</option>' + Object.entries(rlCfg.os).map(([k, v]) => `<option value="${escHtml(k)}">${escHtml(v)}</option>`).join("");
+      if (gvData) gvRender();                       // now the Staging row can show its Publish buttons
+    }
+    rlRenderRows();
+    const live = rlRows.find(_rlRunning);
+    if (live && !rlOpen) rlOpen = live.id;
+    if (rlOpen) rlShow(rlOpen);
+  } catch (e) { document.getElementById("rl-err").textContent = "Could not load releases: " + e.message; }
+}
+async function rlLoadVersions() {
+  const os = document.getElementById("rl-os").value, sel = document.getElementById("rl-ver");
+  sel.innerHTML = '<option value="">Loading…</option>';
+  if (!os) { sel.innerHTML = '<option value="">Pick an OS first</option>'; return; }
+  try {
+    const r = await fetch("/api/releases/versions?os=" + encodeURIComponent(os)), d = await r.json();
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    sel.innerHTML = d.versions.length ? d.versions.map(v => `<option value="${escHtml(v.version)}">${escHtml(v.version)} ${escHtml(v.minor)}${v.status && v.status !== "ga" ? " (" + escHtml(v.status.toUpperCase()) + ")" : ""}</option>`).join("")
+      : '<option value="">No Global packages</option>';
+  } catch (e) { sel.innerHTML = '<option value="">Could not load</option>'; document.getElementById("rl-err").textContent = e.message; }
+}
+function rlRenderRows() {
+  document.getElementById("rl-rows").innerHTML = rlRows.length ? rlRows.map(r => `<tr data-id="${r.id}" style="cursor:pointer" title="Open this release">
+      <td class="eap-muted">${escHtml((r.created_at || "").slice(0, 16))}</td><td>${escHtml((rlCfg.os || {})[r.os] || r.os)}</td><td><b>${escHtml(r.version)}</b></td>
+      <td>${_rlBadge(r.status)}${_rlRunning(r) ? ' <span class="spinner" style="display:inline-block;width:12px;height:12px;vertical-align:-2px"></span>' : ""}</td>
+      <td>${(r.files || []).length}</td><td>${r.folder_link ? `<a href="${escHtml(_safeUrl(r.folder_link))}" target="_blank" rel="noopener">folder</a>` : '<span class="eap-muted">—</span>'}</td>
+      <td>${_rlKey(r.edr_key)}</td><td>${_rlKey(r.lwt_key)}</td><td>${_rlKey(r.itsm_key)}</td>
+      <td>${escHtml(r.requested_by || "")}</td><td>${escHtml(r.approved_by || "")}</td>
+      <td class="eap-muted" title="${escHtml(r.error || "")}">${escHtml(r.status === "failed" ? `stopped at ${r.failed_step}: ${(r.error || "").slice(0, 80)}` : "")}</td></tr>`).join("")
+    : '<tr><td colspan="12" class="eap-muted" style="text-align:center;padding:18px">No releases yet.</td></tr>';
+  document.querySelectorAll("#rl-rows tr[data-id]").forEach(tr => tr.onclick = () => { rlOpen = +tr.dataset.id; rlShow(rlOpen); });
+}
+async function rlPublish(os, version) {
+  document.getElementById("rl-err").textContent = "";
+  if (!os || !version) { document.getElementById("rl-err").textContent = "Pick an OS and a version."; return; }
+  const label = (rlCfg.os || {})[os] || os;
+  if (!confirm(`Publish SentinelOne ${label} agent ${version}?\n\nThis downloads it from the Staging console, checks its hash, uploads it to OneDrive and prepares the tickets. Nothing is created in Jira until you approve.`)) return;
+  const r = await fetch("/api/releases/publish", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({os, version})});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    document.getElementById("rl-err").textContent = d.error || `HTTP ${r.status}`;
+    if (d.release) { rlOpen = d.release.id; rlShow(rlOpen); }
+    return;
+  }
+  rlOpen = d.id; await rlLoad();
+  document.getElementById("rl-card").scrollIntoView({behavior: "smooth", block: "start"});
+}
+async function rlShow(id) {
+  clearTimeout(rlTimer);
+  const box = document.getElementById("rl-active");
+  const r = await fetch("/api/releases/" + id), d = await r.json().catch(() => ({}));
+  if (!r.ok) { box.style.display = "none"; return; }
+  const rel = d.release, j = rel.job || {}, label = (rlCfg.os || {})[rel.os] || rel.os;
+  box.style.display = "";
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="card-title" style="font-size:16px">${escHtml(label)} ${escHtml(rel.version)} ${_rlBadge(rel.status)}</div>
+    <button class="btn btn-sm" id="rl-close">Close</button></div>`;
+  if (_rlRunning(rel)) {
+    const pct = j.total ? Math.min(100, Math.round(100 * (j.done || 0) / j.total)) : null;
+    html += `<div class="eap-muted">${escHtml(j.phase || "Working")}${j.file ? " · " + escHtml(j.file) : ""}${pct != null ? ` · ${pct}% of ${(j.total / 1048576).toFixed(1)} MB` : ""}</div>
+      <div style="height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden"><div style="height:100%;width:${pct == null ? 15 : pct}%;background:var(--primary);transition:width .4s"></div></div>`;
+  }
+  if (rel.files && rel.files.length) {
+    html += `<table class="rtable" data-nocols style="font-size:12.5px"><thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Hash check</th><th>OneDrive</th></tr></thead><tbody>${rel.files.map(f => `<tr>
+      <td>${escHtml(f.file_name)}</td><td>${f.size ? (f.size / 1048576).toFixed(1) + " MB" : ""}</td><td style="font-family:var(--mono);font-size:11px">${escHtml(f.sha256 || "—")}</td>
+      <td>${f.verified ? '<span class="badge-ok">SHA-1 matches SentinelOne</span>' : '<span class="eap-muted">not yet</span>'}</td>
+      <td>${f.link ? `<a href="${escHtml(_safeUrl(f.link))}" target="_blank" rel="noopener">${f.upload_skipped ? "already there" : "uploaded"}</a>` : '<span class="eap-muted">—</span>'}</td></tr>`).join("")}</tbody></table>`;
+  }
+  if (rel.status === "failed") {
+    html += `<div class="ae-err" style="display:block">Stopped at <b>${escHtml(rel.failed_step || "")}</b>: ${escHtml(rel.error || "")}</div>
+      <div><button class="btn btn-primary" id="rl-retry">Retry from ${escHtml(rel.failed_step || "the start")}</button> <span class="eap-muted">Finished steps are kept: nothing is downloaded, uploaded or created twice.</span></div>`;
+  }
+  if (rel.status === "drafted" && rel.drafts && rel.drafts.edr) {
+    const dr = rel.drafts, dests = dr.itsm.destinations || [];
+    html += `<div class="eap-sec"><h4>Ticket preview — nothing has been created yet</h4>
+      ${rel.duplicates && rel.duplicates.length ? `<div class="ae-err" style="display:block">Jira already has tickets for this release: ${rel.duplicates.map(_rlKey).join(", ")}. Approve is switched off.</div>` : ""}
+      <p><b>1. ${escHtml(dr.edr.project)} ${escHtml(dr.edr.issue_type)}</b> (original): ${escHtml(dr.edr.summary)}</p><pre class="mp-log">${escHtml(dr.edr.text)}</pre>
+      ${dr.edr.fields && Object.keys(dr.edr.fields).length ? `<p class="eap-muted">Also set on ${escHtml(dr.edr.project)}: <code>${escHtml(JSON.stringify(dr.edr.fields))}</code></p>` : ""}
+      <p><b>2. ${escHtml(dr.lwt.project)} ${escHtml(dr.lwt.issue_type)}</b> (dependency, ${escHtml(dr.link_type)} the original): same summary and description.</p>
+      ${dr.lwt.fields && Object.keys(dr.lwt.fields).length ? `<p class="eap-muted">Also set on ${escHtml(dr.lwt.project)}: <code>${escHtml(JSON.stringify(dr.lwt.fields))}</code></p>` : ""}
+      <p><b>3. ITSM request</b> (service desk ${escHtml(dr.itsm.service_desk_id)}, request type ${escHtml(dr.itsm.request_type_id)}, ${escHtml(dr.link_type)} the original) for: ${dests.map(escHtml).join("; ")}</p>
+      <pre class="mp-log">${escHtml(Object.entries(dr.itsm.fields || {}).map(([k, v]) => `${k}: ${v}`).join("\n\n"))}</pre>
+      <p><b>4. Comment</b> on the original listing the LWT and ITSM keys.</p>
+      <button class="btn btn-primary" id="rl-approve" ${rel.duplicates && rel.duplicates.length ? "disabled" : ""}>Approve and create in Jira</button></div>`;
+  }
+  if (rel.status === "created") html += `<div>Created: EDR ${_rlKey(rel.edr_key)}, LWT ${_rlKey(rel.lwt_key)}, ITSM ${_rlKey(rel.itsm_key)}${rel.folder_link ? ` · <a href="${escHtml(_safeUrl(rel.folder_link))}" target="_blank" rel="noopener">OneDrive folder</a>` : ""}</div>`;
+  if (d.audit && d.audit.length) html += `<details><summary class="eap-muted">Audit (${d.audit.length})</summary><table class="rtable" data-nocols style="font-size:12px"><tbody>${d.audit.map(a => `<tr><td class="eap-muted">${escHtml(a.ts)}</td><td>${escHtml(a.actor)}</td><td>${escHtml(a.action)}</td><td>${escHtml(a.result)}</td></tr>`).join("")}</tbody></table></details>`;
+  box.innerHTML = html;
+  document.getElementById("rl-close").onclick = () => { rlOpen = null; box.style.display = "none"; clearTimeout(rlTimer); };
+  const ap = document.getElementById("rl-approve");
+  if (ap) ap.onclick = async () => {
+    if (!confirm(`Create these in Jira now?\n\n- ${rel.drafts.edr.project} issue (original)\n- ${rel.drafts.lwt.project} issue, linked\n- ITSM request, linked\n- a comment on the original`)) return;
+    ap.disabled = true;
+    const x = await fetch(`/api/releases/${rel.id}/approve`, {method: "POST"}), y = await x.json().catch(() => ({}));
+    if (!x.ok) document.getElementById("rl-err").textContent = y.error || `HTTP ${x.status}`;
+    rlLoad();
+  };
+  const rt = document.getElementById("rl-retry");
+  if (rt) rt.onclick = async () => {
+    rt.disabled = true;
+    const x = await fetch(`/api/releases/${rel.id}/retry`, {method: "POST"}), y = await x.json().catch(() => ({}));
+    if (!x.ok) document.getElementById("rl-err").textContent = y.error || `HTTP ${x.status}`;
+    rlLoad();
+  };
+  if (_rlRunning(rel)) rlTimer = setTimeout(async () => { await rlShow(id); if (!(rlRows.find(x => x.id === id) || {}).job?.running) rlLoad(); }, 1500);
+  else { const row = rlRows.find(x => x.id === id); if (row && row.job && row.job.running) rlLoad(); }
 }
 
 let mpData = null, mpInited = false, mpBusy = false;

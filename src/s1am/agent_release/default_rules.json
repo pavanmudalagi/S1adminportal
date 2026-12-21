@@ -1,0 +1,81 @@
+{
+  "_about": "Release rules. Copied to ~/.config/s1am/release_rules.json on first use; edit that file, not this one. Placeholders: {base} [graph] base_path, {version} the agent version, {os} the OS label below. Values filled in on 2026-12-21 from the last manual release (LWT-2514, IOSYSOPS-16228); confirm them before the first real run.",
+  "path_template": "{base}/{version}/{os}",
+  "os": {
+    "windows": {
+      "label": "Windows",
+      "files": [
+        {
+          "osArch": "64 bit",
+          "fileExtension": ".exe"
+        },
+        {
+          "osArch": "64 bit",
+          "fileExtension": ".msi"
+        }
+      ],
+      "destinations": [
+        "SIS server: SentinelOne folder (https://sis.n-able.com/SentinelOne/)",
+        "SIS server: LWT folder (https://sis.n-able.com/SentinelOne/LWT/)"
+      ]
+    },
+    "macos": {
+      "label": "macOS",
+      "files": [
+        {
+          "fileExtension": ".pkg"
+        }
+      ],
+      "destinations": [
+        "SIS server: SentinelOne folder (https://sis.n-able.com/SentinelOne/)",
+        "SIS server: LWT folder (https://sis.n-able.com/SentinelOne/LWT/)"
+      ]
+    },
+    "linux": {
+      "label": "Linux",
+      "files": [
+        {
+          "fileExtension": ".deb"
+        },
+        {
+          "fileExtension": ".rpm"
+        }
+      ],
+      "destinations": [
+        "SIS server: SentinelOne folder (https://sis.n-able.com/SentinelOne/)"
+      ]
+    }
+  },
+  "jsm_fields": {
+    "summary": "Upload latest agent to SiS folder - {os} {version}",
+    "description": "{description_text}",
+    "customfield_16098": {
+      "id": "44890"
+    },
+    "_note": "customfield_16098 = BaTS - Application / System; 44890 = SentinelOne (as on IOSYSOPS-16228)"
+  },
+  "summary_template": "SentinelOne {os} Agent {version} - agent upload",
+  "jira_issues": {
+    "EDR": {
+      "issue_type": "Task",
+      "fields": {
+        "customfield_18333": {
+          "id": "23255"
+        }
+      },
+      "_note": "customfield_18333 = Work Classification (required in EDR); 23255 = Release Prep"
+    },
+    "LWT": {
+      "issue_type": "Story",
+      "fields": {
+        "customfield_18333": {
+          "id": "23255"
+        },
+        "parent": {
+          "key": "LWT-2151"
+        }
+      },
+      "_note": "Past agent tickets in LWT were Stories under epic LWT-2151 (LWT EDR Features) with Work Classification = Release Prep"
+    }
+  }
+}

@@ -73,6 +73,13 @@ Accounts, Settings Filter, Edit Account, Console SKUs & Modules, Bulk lookup (Ex
 
 Every table in `index.html` gets a "Choose columns" button (`colPicker`, at the end of the page script, next to `colResize`). It finds tables as they are rendered, so new tables need no wiring. Choices are kept in localStorage (`s1amColsHidden`) per table and column label. The Accounts and Settings Filter tables keep their own pickers; mark a table `data-nocols` to opt out. Tables need a `<thead>` with at least 3 named columns.
 
+### Agent Release Publisher
+
+`src/s1am/agent_release/` (not `release/`, which `.gitignore` treats as build output): `s1_packages.py` (Staging, Global
+scope, download + hash check), `graph.py` (OneDrive upload sessions), `jira.py` (REST v3, JSM, links), `store.py`
+(`releases.db`, UNIQUE os+version), `workflow.py` (resumable steps; Jira only after Approve). Routes `/api/releases*` in
+`app.py` run the work in a background thread (`_release_jobs`, counted by `busy_jobs`). Secrets only from env / `.env`.
+
 ### Adding a New Command
 
 1. Add the CLI subparser and handler in `src/s1am/cli.py`
