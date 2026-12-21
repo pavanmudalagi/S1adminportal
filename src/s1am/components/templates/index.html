@@ -806,6 +806,12 @@
     .us-bd { display: flex; flex-wrap: wrap; gap: 4px; }
     .us-back { color: var(--primary); cursor: pointer; font-size: 12px; }
     .us-month { width: auto; }
+    /* Agent releases › Connect dialog: every field looks the same */
+    #rl-conn input[type=text], #rl-conn input[type=url], #rl-conn input[type=email], #rl-conn input[type=password], #rl-conn select {
+      background: var(--input-bg); border: 1px solid var(--border-soft); border-radius: var(--radius); color: var(--text);
+      height: var(--ctl-h); padding: 0 8px; font-size: 14px; font-family: inherit; width: 100%; box-sizing: border-box; }
+    #rl-conn input:focus, #rl-conn select:focus { outline: none; border-color: var(--primary); }
+    #rl-conn input:disabled { color: var(--text-dim); background: var(--surface-2); }
     /* Choose columns */
     .colsel-bar { display: flex; justify-content: flex-end; padding: 4px 8px 0; }
     .colsel-bar .btn.on { border-color: var(--primary); color: var(--primary); }
@@ -965,6 +971,18 @@
       <button class="btn" id="cred-cancel-btn">Cancel</button>
       <button class="btn btn-primary" id="cred-save-btn">Save</button>
     </div>
+  </div>
+</div>
+
+<!-- Agent releases: connect the Staging console, Jira and OneDrive -->
+<div id="rl-conn" class="modal-backdrop hidden">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rl-conn-title" style="width:780px;max-height:92vh;overflow:auto">
+    <div class="modal-title" id="rl-conn-title">Connect Jira and OneDrive</div>
+    <div class="modal-desc">Secrets (the Jira API token and the Microsoft client secret) are saved only on this computer, in <span class="mono" id="rl-conn-envfile">~/.config/s1am/.env</span> (readable by you only). They are never shown again, never logged and never put in a ticket.</div>
+    <div class="result-tabs" id="rl-conn-steps" role="tablist"></div>
+    <div id="rl-conn-body" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div class="ae-err" id="rl-conn-err" role="alert"></div>
+    <div class="modal-footer"><button class="btn" id="rl-conn-close">Close</button><button class="btn" id="rl-conn-back">Back</button><button class="btn btn-primary" id="rl-conn-next">Next</button></div>
   </div>
 </div>
 
@@ -1356,6 +1374,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
             <select id="rl-os" title="Operating system"></select>
             <select id="rl-ver" title="Global package versions on the Staging console" style="min-width:170px"><option value="">Pick an OS first</option></select>
+            <button class="btn" id="rl-connect" title="Set up the Staging console, Jira and OneDrive">Connect Jira &amp; OneDrive</button>
             <button class="btn btn-primary" id="rl-publish">Publish release</button>
           </div>
         </div>
@@ -6264,6 +6283,7 @@ function rlInit() {
   rlInited = true;
   document.getElementById("rl-os").onchange = rlLoadVersions;
   document.getElementById("rl-publish").onclick = () => rlPublish(document.getElementById("rl-os").value, document.getElementById("rl-ver").value);
+  document.getElementById("rl-connect").onclick = () => rcOpen();
   rlLoad();
 }
 async function rlLoad() {
@@ -6277,6 +6297,7 @@ async function rlLoad() {
     if (rlCfg.missing.length) msgs.push("Not configured yet: " + rlCfg.missing.join(", ") + ". See the README, section Agent Release Publisher.");
     if (rlCfg.console && !rlCfg.staging) msgs.push(`[release] console = ${rlCfg.console} is not the Staging console. Packages are taken from Staging only.`);
     conf.style.display = msgs.length ? "" : "none"; conf.textContent = msgs.join(" ");
+    if (msgs.length) { const b = document.createElement("button"); b.className = "btn btn-sm"; b.style.marginLeft = "8px"; b.textContent = "Set up now"; b.onclick = () => rcOpen(); conf.appendChild(b); }
     document.getElementById("rl-publish").disabled = !!msgs.length;
     if (first) {
       document.getElementById("rl-os").innerHTML = '<option value="">OS…</option>' + Object.entries(rlCfg.os).map(([k, v]) => `<option value="${escHtml(k)}">${escHtml(v)}</option>`).join("");
@@ -6383,6 +6404,161 @@ async function rlShow(id) {
   };
   if (_rlRunning(rel)) rlTimer = setTimeout(async () => { await rlShow(id); if (!(rlRows.find(x => x.id === id) || {}).job?.running) rlLoad(); }, 1500);
   else { const row = rlRows.find(x => x.id === id); if (row && row.job && row.job.running) rlLoad(); }
+}
+
+// ── Connect Jira & OneDrive: a four-step setup dialog. Tests are read-only (OneDrive's optional write check
+//    creates and deletes one empty folder). Secrets go to the server once and are never sent back. ──
+const RC_STEPS = [["console", "1 · Staging console"], ["jira", "2 · Jira"], ["graph", "3 · OneDrive"], ["done", "4 · Done"]];
+let rcState = null, rcStep = "console", rcPrevFocus = null, rcResolved = null;
+const _rcVal = id => (document.getElementById(id) || {}).value || "";
+const _rcIcon = st => st === "ok" ? '<span class="badge-ok">ok</span>' : st === "warn" ? '<span class="badge-partial">check</span>' : '<span class="badge-err">fail</span>';
+function _rcChecks(list) {
+  return `<table class="rtable" data-nocols style="font-size:12.5px"><tbody>${list.map(c => `<tr><td style="width:150px"><b>${escHtml(c.name)}</b></td><td style="width:60px">${_rcIcon(c.status)}</td><td style="white-space:normal">${escHtml(c.detail)}</td></tr>`).join("")}</tbody></table>`;
+}
+function _rcSecretNote(st, what) {
+  if (st.source === "environment") return `<span class="eap-muted">Set in this computer's environment; change it there.</span>`;
+  if (st.set) return `<span class="eap-muted">${escHtml(what)} is saved. Leave empty to keep it.</span>`;
+  return `<span class="eap-muted">Not set yet.</span>`;
+}
+async function rcFetch(url, body) {
+  document.getElementById("rl-conn-err").textContent = "";
+  const r = await fetch(url, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  return d;
+}
+async function rcOpen(step) {
+  rcPrevFocus = document.activeElement;
+  const m = document.getElementById("rl-conn"); m.classList.remove("hidden");
+  try { rcState = await rcFetch("/api/releases/connections"); } catch (e) { document.getElementById("rl-conn-err").textContent = e.message; return; }
+  document.getElementById("rl-conn-envfile").textContent = rcState.env_file;
+  rcStep = step || (!rcState.console.value ? "console" : rcState.missing.some(x => /jira|JIRA/.test(x)) ? "jira" : rcState.missing.some(x => /graph|GRAPH/.test(x)) ? "graph" : "done");
+  rcRender();
+  document.addEventListener("keydown", rcKey, true);
+}
+function rcClose() {
+  document.getElementById("rl-conn").classList.add("hidden");
+  document.removeEventListener("keydown", rcKey, true);
+  if (rcPrevFocus && rcPrevFocus.focus) rcPrevFocus.focus();
+  rlLoad();
+}
+function rcKey(e) {
+  const m = document.getElementById("rl-conn");
+  if (e.key === "Escape") { e.preventDefault(); rcClose(); return; }
+  if (e.key === "Tab") {
+    const f = [...m.querySelectorAll("input,select,button,a[href],summary")].filter(x => !x.disabled && x.offsetParent);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+}
+function rcDone(key) {
+  const miss = rcState ? rcState.missing : [];
+  if (key === "console") return !!(rcState && rcState.console.value);
+  if (key === "jira") return !miss.some(x => /jira|JIRA/.test(x));
+  if (key === "graph") return !miss.some(x => /graph|GRAPH/.test(x));
+  return !miss.length;
+}
+function rcRender() {
+  document.getElementById("rl-conn-steps").innerHTML = RC_STEPS.map(([k, l]) => `<button class="result-tab ${k === rcStep ? "active" : ""}" role="tab" aria-selected="${k === rcStep}" data-k="${k}">${escHtml(l)}${rcDone(k) && k !== "done" ? " ✓" : ""}</button>`).join("");
+  document.querySelectorAll("#rl-conn-steps .result-tab").forEach(b => b.onclick = () => { rcStep = b.dataset.k; rcRender(); });
+  const body = document.getElementById("rl-conn-body"), j = rcState.jira, g = rcState.graph;
+  const back = document.getElementById("rl-conn-back"), next = document.getElementById("rl-conn-next");
+  back.style.visibility = rcStep === "console" ? "hidden" : "visible";
+  if (rcStep === "console") {
+    const opts = rcState.console.options;
+    body.innerHTML = `<p class="modal-desc">Agent packages are taken only from the Global scope of the Staging console. Pick its console profile (add it in Credentials first if it is not listed).</p>
+      <label class="eap-muted" for="rc-console">Staging console</label>
+      <select id="rc-console">${opts.length ? opts.map(o => `<option value="${escHtml(o.code)}" ${o.code === rcState.console.value ? "selected" : ""} ${o.staging ? "" : "disabled"}>${escHtml(o.label)}${o.label !== o.code ? " (" + escHtml(o.code) + ")" : ""}${o.staging ? "" : " — not Staging"}</option>`).join("") : '<option value="">No consoles configured</option>'}</select>`;
+    next.textContent = "Save and continue";
+    next.onclick = async () => { try { rcState = await rcFetch("/api/releases/connections/console", {console: _rcVal("rc-console")}); rcStep = "jira"; rcRender(); } catch (e) { document.getElementById("rl-conn-err").textContent = e.message; } };
+  } else if (rcStep === "jira") {
+    const envEmail = j.email_status.source === "environment", envTok = j.token.source === "environment";
+    body.innerHTML = `<p class="modal-desc">The tickets are created as this Jira user. Create an API token at <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">id.atlassian.com › Security › API tokens</a> while signed in as that user.</p>
+      <div class="chr-grid" style="grid-template-columns:150px 1fr">
+        <label for="rc-j-base">Jira site</label><input type="url" id="rc-j-base" value="${escHtml(j.base_url || "https://n-able.atlassian.net")}">
+        <label for="rc-j-email">Email</label><input type="email" id="rc-j-email" value="${escHtml(j.email)}" ${envEmail ? "disabled" : ""} autocomplete="off">
+        <label for="rc-j-token">API token</label><div><input type="password" id="rc-j-token" autocomplete="new-password" spellcheck="false" ${envTok ? "disabled" : ""} placeholder="${j.token.set ? "saved — leave empty to keep" : "paste the token"}" style="width:100%"><div>${_rcSecretNote(j.token, "The token")}</div></div>
+        <label for="rc-j-edr">Original ticket project</label><input type="text" id="rc-j-edr" value="${escHtml(j.edr_project)}">
+        <label for="rc-j-lwt">Dependency project</label><input type="text" id="rc-j-lwt" value="${escHtml(j.lwt_project)}">
+        <label for="rc-j-link">Link type</label><input type="text" id="rc-j-link" value="${escHtml(j.link_type)}">
+        <label for="rc-j-sd">Service desk ID</label><input type="text" id="rc-j-sd" value="${escHtml(j.service_desk_id || "1")}" inputmode="numeric">
+        <label for="rc-j-rt">Request type ID</label><input type="text" id="rc-j-rt" value="${escHtml(j.request_type_id || "161")}" inputmode="numeric">
+      </div>
+      <div><button class="btn" id="rc-j-test">Test connection (read-only)</button> <span class="eap-muted">Checks the sign-in, both projects and their required fields, the link type and the request type. Creates nothing.</span></div>
+      <div id="rc-j-out"></div>`;
+    const vals = () => ({base_url: _rcVal("rc-j-base"), email: envEmail ? j.email : _rcVal("rc-j-email"), token: _rcVal("rc-j-token"), edr_project: _rcVal("rc-j-edr"),
+                         lwt_project: _rcVal("rc-j-lwt"), link_type: _rcVal("rc-j-link"), service_desk_id: _rcVal("rc-j-sd"), request_type_id: _rcVal("rc-j-rt")});
+    document.getElementById("rc-j-test").onclick = async ev => {
+      const b = ev.target; b.disabled = true; document.getElementById("rc-j-out").innerHTML = '<span class="eap-muted">Checking Jira…</span>';
+      try { const d = await rcFetch("/api/releases/connections/jira/test", vals()); document.getElementById("rc-j-out").innerHTML = _rcChecks(d.checks); }
+      catch (e) { document.getElementById("rc-j-out").innerHTML = ""; document.getElementById("rl-conn-err").textContent = e.message; }
+      b.disabled = false;
+    };
+    next.textContent = "Save and continue";
+    next.onclick = async () => { try { rcState = await rcFetch("/api/releases/connections/jira", vals()); rcStep = "graph"; rcRender(); } catch (e) { document.getElementById("rl-conn-err").textContent = e.message; } };
+    back.onclick = () => { rcStep = "console"; rcRender(); };
+  } else if (rcStep === "graph") {
+    rcResolved = null;
+    const envT = g.tenant_status.source === "environment", envC = g.client_status.source === "environment", envS = g.secret.source === "environment";
+    body.innerHTML = `<p class="modal-desc">An Entra app registration with the application permission <b>Sites.Selected</b>, granted write access to the one site that holds the folder (see the README, section Entra app). Find the IDs on the app's Overview page in <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">Entra › App registrations</a>.</p>
+      <div class="chr-grid" style="grid-template-columns:150px 1fr">
+        <label for="rc-g-tenant">Tenant (directory) ID</label><input type="text" id="rc-g-tenant" value="${escHtml(g.tenant_id)}" ${envT ? "disabled" : ""} spellcheck="false">
+        <label for="rc-g-client">Application (client) ID</label><input type="text" id="rc-g-client" value="${escHtml(g.client_id)}" ${envC ? "disabled" : ""} spellcheck="false">
+        <label for="rc-g-secret">Client secret</label><div><input type="password" id="rc-g-secret" autocomplete="new-password" spellcheck="false" ${envS ? "disabled" : ""} placeholder="${g.secret.set ? "saved — leave empty to keep" : "paste the secret value (not its ID)"}" style="width:100%"><div>${_rcSecretNote(g.secret, "The secret")}</div></div>
+        <label for="rc-g-url">Folder address</label><div><input type="url" id="rc-g-url" placeholder="paste the OneDrive or SharePoint folder address, or a sharing link to it" style="width:100%" spellcheck="false">
+          <div class="eap-muted">Open the folder in the browser and copy the address, or use Share › Copy link. The app works out the library and the folder from it.</div></div>
+        <label for="rc-g-base">Base folder</label><input type="text" id="rc-g-base" value="${escHtml(g.base_path)}" placeholder="SentinelOne/Agent releases" spellcheck="false">
+      </div>
+      <details${g.site || g.drive_id ? " open" : ""}><summary class="eap-muted">Or give the site and library yourself</summary>
+        <div class="chr-grid" style="grid-template-columns:150px 1fr;margin-top:8px">
+          <label for="rc-g-site">Site</label><input type="text" id="rc-g-site" value="${escHtml(g.site)}" placeholder="contoso.sharepoint.com:/sites/IT" spellcheck="false">
+          <label for="rc-g-drive">Library</label><input type="text" id="rc-g-drive" value="${escHtml(g.drive || "Documents")}">
+          <label for="rc-g-did">Drive ID</label><input type="text" id="rc-g-did" value="${escHtml(g.drive_id)}" placeholder="filled in by the test" spellcheck="false">
+        </div></details>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="rc-g-test">Test connection (read-only)</button><button class="btn" id="rc-g-write">Check write access…</button>
+        <span class="eap-muted">Releases go to <span class="mono" id="rc-g-where"></span></span></div>
+      <div id="rc-g-out"></div>`;
+    const where = () => { document.getElementById("rc-g-where").textContent = `${_rcVal("rc-g-base") || "<base folder>"}/<version>/<OS>/`; };
+    document.getElementById("rc-g-base").oninput = where; where();
+    const vals = write => ({tenant_id: envT ? g.tenant_id : _rcVal("rc-g-tenant"), client_id: envC ? g.client_id : _rcVal("rc-g-client"), secret: _rcVal("rc-g-secret"),
+                            folder_url: _rcVal("rc-g-url"), site: _rcVal("rc-g-site"), drive: _rcVal("rc-g-drive"), drive_id: _rcVal("rc-g-did"), base_path: _rcVal("rc-g-base"), write: !!write});
+    const run = async (write, btn) => {
+      btn.disabled = true; document.getElementById("rc-g-out").innerHTML = `<span class="eap-muted">${write ? "Checking, including a test folder…" : "Checking OneDrive…"}</span>`;
+      try {
+        const d = await rcFetch("/api/releases/connections/graph/test", vals(write));
+        document.getElementById("rc-g-out").innerHTML = _rcChecks(d.checks);
+        rcResolved = d.resolved;
+        if (d.resolved) {
+          if (d.resolved.drive_id) document.getElementById("rc-g-did").value = d.resolved.drive_id;
+          if (d.resolved.site) document.getElementById("rc-g-site").value = d.resolved.site;
+          if (d.resolved.drive) document.getElementById("rc-g-drive").value = d.resolved.drive;
+          if (d.resolved.base_path) document.getElementById("rc-g-base").value = d.resolved.base_path;
+          where();
+        }
+      } catch (e) { document.getElementById("rc-g-out").innerHTML = ""; document.getElementById("rl-conn-err").textContent = e.message; }
+      btn.disabled = false;
+    };
+    document.getElementById("rc-g-test").onclick = ev => run(false, ev.target);
+    document.getElementById("rc-g-write").onclick = ev => { if (confirm(`Create an empty test folder in ${_rcVal("rc-g-base") || "the base folder"} and delete it again?\n\nThis proves the app can upload there. Nothing else is changed.`)) run(true, ev.target); };
+    next.textContent = "Save and continue";
+    next.onclick = async () => {
+      const v = vals(false); delete v.write; delete v.folder_url;
+      try { rcState = await rcFetch("/api/releases/connections/graph", v); rcStep = "done"; rcRender(); } catch (e) { document.getElementById("rl-conn-err").textContent = e.message; }
+    };
+    back.onclick = () => { rcStep = "jira"; rcRender(); };
+  } else {
+    const miss = rcState.missing;
+    body.innerHTML = miss.length
+      ? `<p><b>Almost there.</b> Still missing: ${miss.map(escHtml).join(", ")}.</p><p class="modal-desc">Go back to the step that has no ✓.</p>`
+      : `<p><b>Connected.</b> The Staging console, Jira and OneDrive are set up.</p>
+         <p class="modal-desc">Next: pick an OS and version in Agent releases (or click Publish in the Staging row). The app downloads and checks the files, uploads them, and shows the tickets for approval. Nothing is created in Jira until you approve.</p>`;
+    next.textContent = "Close";
+    next.onclick = rcClose;
+    back.onclick = () => { rcStep = "graph"; rcRender(); };
+  }
+  document.getElementById("rl-conn-close").onclick = rcClose;
+  const first = body.querySelector("input:not([disabled]),select"); if (first) setTimeout(() => first.focus(), 0);
 }
 
 let mpData = null, mpInited = false, mpBusy = false;

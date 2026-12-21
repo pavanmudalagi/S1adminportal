@@ -176,3 +176,8 @@ class Graph:
         if r.status_code not in (200, 201):
             raise self._fail(r, "creating the sharing link")
         return r.json()["link"]["webUrl"]
+
+    def delete_item(self, item_id):
+        r = self._req("DELETE", f"/drives/{self.drive_id}/items/{item_id}")
+        if r.status_code not in (200, 204):
+            raise self._fail(r, "deleting the test folder")

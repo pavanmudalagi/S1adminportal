@@ -26,7 +26,11 @@ CONFIG_DIR = Path.home() / ".config" / "s1am"
 RULES_FILE = CONFIG_DIR / "release_rules.json"
 DEFAULT_RULES = Path(__file__).with_name("default_rules.json")
 SECRET_NAMES = ("GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_CLIENT_SECRET", "JIRA_EMAIL", "JIRA_API_TOKEN")
+MASKED = ("GRAPH_CLIENT_SECRET", "JIRA_API_TOKEN")      # never sent back to the page; the others are ids and an email
+USER_ENV = CONFIG_DIR / ".env"                            # where the setup screen saves; outside the repository, 0600
 _ENV_LOADED = False
+_PROCESS_ENV = set(os.environ)                            # set before any .env was read: these came from the shell
+_FROM_FILE = {}                                           # name -> the .env file it was read from
 
 
 def load_env_file(paths=None):
@@ -51,6 +55,7 @@ def load_env_file(paths=None):
                 val = val[1:-1]
             if key and key not in os.environ:
                 os.environ[key] = val
+                _FROM_FILE[key] = str(p)
     if paths is None:
         _ENV_LOADED = True
 
@@ -107,3 +112,79 @@ def settings():
     missing += [n for n in SECRET_NAMES if not secret(n)]
     out["missing"] = missing
     return out
+
+
+def secret_status(name):
+    """Where a secret comes from, without its value: {"set", "source"}; source is environment, file or none."""
+    load_env_file()
+    if not os.environ.get(name, "").strip():
+        return {"set": False, "source": "none"}
+    if name in _PROCESS_ENV and name not in _FROM_FILE:
+        return {"set": True, "source": "environment"}
+    return {"set": True, "source": "file", "file": _FROM_FILE.get(name, str(USER_ENV))}
+
+
+def save_secrets(values, path=None):
+    """Write secrets to ~/.config/s1am/.env (owner-only, atomic) and use them at once. An empty value removes it.
+    A variable set in the shell environment cannot be changed here (the shell value would win again)."""
+    load_env_file()
+    path = Path(path) if path else USER_ENV
+    for name in values:
+        if name not in SECRET_NAMES:
+            raise ValueError(f"Unknown setting {name}.")
+        if name in _PROCESS_ENV and name not in _FROM_FILE:
+            raise ValueError(f"{name} is set in this computer's environment, so it cannot be changed here. Change or unset it there.")
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    keep = [l for l in lines if l.split("=", 1)[0].strip().removeprefix("export ").strip() not in values]
+    for name, val in values.items():
+        val = (val or "").strip()
+        if "\n" in val or "\r" in val:
+            raise ValueError(f"{name} cannot contain a line break.")
+        if val:
+            keep.append(f"{name}={val}")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write("# Agent Release Publisher secrets, written by the s1am setup screen. Owner-only; never commit.\n")
+        fh.write("\n".join(l for l in keep if not l.startswith("# Agent Release Publisher secrets")) + "\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    for name, val in values.items():
+        val = (val or "").strip()
+        if val:
+            os.environ[name] = val
+            _FROM_FILE[name] = str(path)
+        else:
+            os.environ.pop(name, None)
+            _FROM_FILE.pop(name, None)
+
+
+def save_section(name, values):
+    """Set keys in one section of ~/.config/s1am/config, keeping everything else (owner-only, atomic)."""
+    import configparser
+    from ..api import config as apicfg
+    cfg_path = Path(str(apicfg._CONFIG_FILE))
+    parser = configparser.ConfigParser()
+    if cfg_path.exists():
+        parser.read(str(cfg_path))
+    if not parser.has_section(name):
+        parser.add_section(name)
+    for k, v in values.items():
+        v = "" if v is None else str(v).strip()
+        if "\n" in v:
+            raise ValueError(f"{name}.{k} cannot contain a line break.")
+        if v:
+            parser.set(name, k, v)
+        elif parser.has_option(name, k):
+            parser.remove_option(name, k)
+    cfg_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = cfg_path.with_suffix(".tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        parser.write(f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, cfg_path)

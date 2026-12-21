@@ -483,6 +483,20 @@ not repeated; a ticket key that was stored is not created again; a create whose 
 summary instead of being made twice). Downloads go to `~/.config/s1am/release_work/` and are deleted after the
 upload. The audit table in the same database records who clicked Publish and Approve and every key created.
 
+### Connect Jira & OneDrive (setup screen)
+
+The easiest way to set everything up: **Agents › Latest GA Versions › Agent releases › Connect Jira & OneDrive**. Four
+steps: pick the Staging console; enter the Jira site, email, API token, projects, link type, service desk and request
+type, then **Test connection** (read-only: sign-in, both projects and their required fields, the link type, the request
+type and its required fields); enter the Entra tenant ID, client ID and secret and paste the OneDrive/SharePoint folder
+address (or a sharing link to it), then **Test connection** (read-only: sign-in, library, base folder). **Check write
+access** creates one empty test folder there and deletes it again. Each step is saved as you go.
+
+The token and the client secret are written only to `~/.config/s1am/.env` (owner-only, outside the repository), are
+never sent back to the page (it shows "saved"), never logged and never stored in the database. A value already set in
+this computer's environment is shown as such and cannot be changed from the screen. Everything else goes to the
+sections below in `~/.config/s1am/config`.
+
 ### Settings
 
 Secrets, only as environment variables or in a local `.env` (repository root or `~/.config/s1am/.env`; `.env` is

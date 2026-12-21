@@ -2908,6 +2908,137 @@ def releases_retry(rid):
         return _release_error(exc, 409 if isinstance(exc, ValueError) else 400)
     return jsonify({"success": True, "id": rid})
 
+
+# ── Connecting Jira and OneDrive from the UI (Agent releases › Connect) ───────────────────────────────
+# Secrets are accepted on save/test only and are never sent back: the page sees "set" and where it is kept.
+def _rl_conn_state():
+    from s1am.agent_release import config as rcfg
+    st = rcfg.settings()
+    status = {n: rcfg.secret_status(n) for n in rcfg.SECRET_NAMES}
+    shown = {n: (os.environ.get(n, "") if n not in rcfg.MASKED else "") for n in rcfg.SECRET_NAMES}
+    consoles = []
+    from s1am.api.config import Config as _Cfg
+    for c in _Cfg.list_consoles():
+        consoles.append({"code": c, "label": _load_labels().get(c, c), "staging": _is_staging_console(c)})
+    return {"console": {"value": st["console"], "options": consoles},
+            "jira": {**st["jira"], "email": shown["JIRA_EMAIL"], "token": status["JIRA_API_TOKEN"], "email_status": status["JIRA_EMAIL"]},
+            "graph": {**st["graph"], "tenant_id": shown["GRAPH_TENANT_ID"], "client_id": shown["GRAPH_CLIENT_ID"],
+                      "secret": status["GRAPH_CLIENT_SECRET"], "tenant_status": status["GRAPH_TENANT_ID"], "client_status": status["GRAPH_CLIENT_ID"]},
+            "missing": st["missing"], "env_file": str(rcfg.USER_ENV)}
+
+
+@app.route("/api/releases/connections")
+def rl_connections():
+    try:
+        return jsonify({"success": True, **_rl_conn_state()})
+    except Exception as exc:
+        return _release_error(exc, 500)
+
+
+@app.route("/api/releases/connections/console", methods=["POST"])
+def rl_conn_console():
+    from s1am.agent_release import config as rcfg
+    code = ((request.get_json(silent=True) or {}).get("console") or "").strip()
+    if not code or not _is_staging_console(code):
+        return _release_error("Pick the Staging console (its address must say staging).")
+    rcfg.save_section("release", {"console": code})
+    _log.info("[release] connection: console set to %s", code)
+    return jsonify({"success": True, **_rl_conn_state()})
+
+
+def _rl_jira_values(body):
+    from s1am.agent_release import config as rcfg
+    keys = ("base_url", "email", "edr_project", "lwt_project", "link_type", "service_desk_id", "request_type_id")
+    v = {k: str(body.get(k) or "").strip() for k in keys}
+    v["edr_project"], v["lwt_project"] = v["edr_project"].upper(), v["lwt_project"].upper()
+    token = (body.get("token") or "").strip() or rcfg.secret("JIRA_API_TOKEN")
+    return v, token
+
+
+@app.route("/api/releases/connections/jira/test", methods=["POST"])
+def rl_conn_jira_test():
+    """Read-only checks with what was typed (an empty token field means: use the saved one)."""
+    from s1am.agent_release import config as rcfg, connections as conn
+    v, token = _rl_jira_values(request.get_json(silent=True) or {})
+    if not token:
+        return _release_error("Paste the Jira API token.")
+    try:
+        checks = conn.jira_check(v, token, rcfg.rules())
+    except Exception as exc:
+        return _release_error(exc)
+    return jsonify({"success": True, "checks": checks})
+
+
+@app.route("/api/releases/connections/jira", methods=["POST"])
+def rl_conn_jira_save():
+    from s1am.agent_release import config as rcfg, connections as conn
+    body = request.get_json(silent=True) or {}
+    v, _ = _rl_jira_values(body)
+    try:
+        base = conn.check_jira_input(v)
+        secrets = {"JIRA_EMAIL": v["email"]}
+        if (body.get("token") or "").strip():
+            secrets["JIRA_API_TOKEN"] = body["token"].strip()
+        if rcfg.secret_status("JIRA_EMAIL")["source"] == "environment":
+            secrets.pop("JIRA_EMAIL")
+        rcfg.save_secrets(secrets)
+        rcfg.save_section("jira", {"base_url": base, "edr_project": v["edr_project"], "lwt_project": v["lwt_project"],
+                                   "link_type": v["link_type"], "service_desk_id": v["service_desk_id"], "request_type_id": v["request_type_id"]})
+    except Exception as exc:
+        return _release_error(exc)
+    _log.info("[release] connection: Jira settings saved (token %s)", "replaced" if "JIRA_API_TOKEN" in secrets else "kept")
+    return jsonify({"success": True, **_rl_conn_state()})
+
+
+def _rl_graph_values(body):
+    from s1am.agent_release import config as rcfg
+    keys = ("tenant_id", "client_id", "folder_url", "site", "drive", "drive_id", "base_path")
+    v = {k: str(body.get(k) or "").strip() for k in keys}
+    secret = (body.get("secret") or "").strip() or rcfg.secret("GRAPH_CLIENT_SECRET")
+    return v, secret
+
+
+@app.route("/api/releases/connections/graph/test", methods=["POST"])
+def rl_conn_graph_test():
+    """Read-only, unless write=true: then one empty test folder is created under the base folder and deleted."""
+    from s1am.agent_release import connections as conn
+    body = request.get_json(silent=True) or {}
+    v, secret = _rl_graph_values(body)
+    if not secret:
+        return _release_error("Paste the client secret.")
+    try:
+        checks, resolved = conn.graph_check(v, secret, write=bool(body.get("write")))
+    except Exception as exc:
+        return _release_error(exc)
+    if body.get("write"):
+        _log.info("[release] connection: OneDrive write check run")
+    return jsonify({"success": True, "checks": checks, "resolved": resolved})
+
+
+@app.route("/api/releases/connections/graph", methods=["POST"])
+def rl_conn_graph_save():
+    """Save the Entra app ids/secret and where releases go. A pasted folder address is saved as what the last test
+    resolved it to (drive_id + base_path), so the next publish needs no lookup."""
+    from s1am.agent_release import config as rcfg, connections as conn
+    body = request.get_json(silent=True) or {}
+    v, _ = _rl_graph_values(body)
+    try:
+        conn.check_graph_input(v)
+        if not (v["drive_id"] or v["site"]):
+            raise ValueError("Test the connection first, or fill in the site.")
+        if not v["base_path"]:
+            raise ValueError("Choose the folder the releases go in.")
+        secrets = {"GRAPH_TENANT_ID": v["tenant_id"], "GRAPH_CLIENT_ID": v["client_id"]}
+        secrets = {k: x for k, x in secrets.items() if rcfg.secret_status(k)["source"] != "environment"}
+        if (body.get("secret") or "").strip():
+            secrets["GRAPH_CLIENT_SECRET"] = body["secret"].strip()
+        rcfg.save_secrets(secrets)
+        rcfg.save_section("graph", {"site": v["site"], "drive": v["drive"] or "Documents", "drive_id": v["drive_id"], "base_path": v["base_path"]})
+    except Exception as exc:
+        return _release_error(exc)
+    _log.info("[release] connection: OneDrive settings saved (secret %s)", "replaced" if "GRAPH_CLIENT_SECRET" in secrets else "kept")
+    return jsonify({"success": True, **_rl_conn_state()})
+
 @app.route("/api/bulk-lookup-template")
 def bulk_lookup_template():
     """A blank Bulk lookup sheet: Console URL and Account Name, plus one example row to overwrite."""
