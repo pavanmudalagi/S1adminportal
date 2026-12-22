@@ -28,25 +28,27 @@ This manual covers every page of the s1am web UI. Your copy may show fewer pages
 
 s1am runs on your own computer: a small web server plus a browser page at http://127.0.0.1:5173. You start it from a terminal in the project folder, add at least one SentinelOne console with its API token, and then pick pages from the sidebar or the Home page.
 
-**Before you start:** A Mac (or Linux/Windows) with Python 3.11 or newer built with OpenSSL (on macOS: brew install python@3.12). The macOS Command Line Tools Python 3.9 cannot reach Prompt Security. You also need a SentinelOne MGMT API token for each console you want to use.
+**Before you start:** A Mac or Windows PC with an internet connection, and a SentinelOne MGMT API token for each console you want to use. Python is installed by the start script if it is missing (Mac: the official python.org installer, after you agree and enter your password; Windows: winget, for your user only). No Homebrew, Xcode or administrator rights on Windows are needed.
 
 **Steps**
 
-1. Open a terminal in the project folder.
-2. Run ./scripts/start.sh. The first time, it creates a .venv folder with a suitable Python and installs the requirements.
-3. Your browser opens at http://127.0.0.1:5173. If it does not, open that address yourself. Use --port 8080 for another port and --no-browser to skip opening the browser.
-4. If no token is saved anywhere yet, the Credentials dialog opens by itself. Close it and click the + (Add console) button next to the Console picker in the top bar instead, so the console is saved for next time.
-5. Fill in Console Name (for example USEA1), Base URL (https://your-tenant.sentinelone.net) and MGMT API Token, leave Auth Prefix as APIToken, and click Add Console. The new console becomes the active one.
-6. Check the MGMT chip in the top bar: a lit dot means the active console has a token. Pages that need a token you do not have are greyed out on Home.
-7. Pick a page from the sidebar or the Home page and click Run (or use the page's own buttons).
-8. To stop the portal, run ./scripts/stop.sh in the project folder. It refuses while a usage or churn sync is running unless you add --force.
+1. Get the code: on GitHub, Code > Download ZIP and unzip it (or git clone the repository).
+2. Start it: double-click Start s1am.command (Mac; from a ZIP the first time right-click > Open) or Start s1am.bat (Windows). In a terminal: ./scripts/start.sh (Mac) or scripts\start.bat (Windows).
+3. The first run sets everything up: if no Python 3.11+ is found it offers to install one (answer Y), then it creates the .venv folder and installs the packages. This takes a few minutes once; later starts take seconds.
+4. Your browser opens at http://127.0.0.1:5173. If it does not, open that address yourself. Use --port 8080 for another port and --no-browser to skip opening the browser.
+5. If no token is saved anywhere yet, the Credentials dialog opens by itself. Close it and click the + (Add console) button next to the Console picker in the top bar instead, so the console is saved for next time.
+6. Fill in Console Name (for example USEA1), Base URL (https://your-tenant.sentinelone.net) and MGMT API Token, leave Auth Prefix as APIToken, and click Add Console. The new console becomes the active one.
+7. Check the MGMT chip in the top bar: a lit dot means the active console has a token. Pages that need a token you do not have are greyed out on Home.
+8. Pick a page from the sidebar or the Home page and click Run (or use the page's own buttons).
+9. To stop the portal: Ctrl+C in its window, or ./scripts/stop.sh (Mac) / scripts\stop.bat (Windows) in the project folder. It refuses while a usage or churn sync is running unless you add --force.
 
 **On the screen**
 
 | Element | What it does |
 |---|---|
-| ./scripts/start.sh | Starts the portal. Options: --port PORT, --no-browser. It also accepts the run_web.py options such as --no-reload and --features. |
-| ./scripts/stop.sh | Stops the portal started from this folder: the reload watcher, the server (with the usage and churn schedulers inside it) and any command the page is still running. Options: --port PORT, --force. |
+| Start s1am.command / Start s1am.bat | Double-click launchers in the project folder for Mac and Windows. They run the start script below. |
+| ./scripts/start.sh (Mac) / scripts\start.bat (Windows) | Starts the portal, setting it up on the first run (Python if missing, .venv, packages). Options: --port PORT, --no-browser, --no-reload, --features NAMES. |
+| ./scripts/stop.sh (Mac) / scripts\stop.bat (Windows) | Stops the portal started from this folder: the reload watcher, the server (with the usage and churn schedulers inside it) and any command the page is still running. Options: --port PORT, --force. |
 | http://127.0.0.1:5173 | The page address. Only 127.0.0.1, localhost and [::1] work; any other host name is refused. |
 | Version badge (v...) | Next to the s1am name in the top bar; shows the version you are running. |
 | s1am name / logo | Click it to go back to the Home page. |
@@ -57,14 +59,16 @@ s1am runs on your own computer: a small web server plus a browser page at http:/
 
 **Command line:** `python run_web.py [--port 8080] [--no-browser] [--no-reload] [--features NAMES]; ./scripts/features.sh list|enable|disable|reset [names]; python -m s1am --profile USEA1 list-accounts`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
-source .venv/bin/activate
 ./scripts/start.sh
 ./scripts/start.sh --port 8080 --no-browser
 ./scripts/stop.sh
 ./scripts/features.sh
+scripts\start.bat
+scripts\stop.bat
+scripts\features.bat
 ```
 
 **Tips**
@@ -110,7 +114,7 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 
 **Command line:** `python -m s1am --profile USEA1 <command> uses the console saved as [USEA1] in ~/.config/s1am/config; without --profile the CLI uses the S1_* environment variables and asks for the token if none is set.`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 list-accounts --limit 5
@@ -206,7 +210,7 @@ Every table can show or hide columns and resize them, and the choices are rememb
 
 **Command line:** `Every Run shows its CLI line; for example python -m s1am --profile USEA1 list-sites --all --columns id,name,state`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 list-sites --all --columns id,name,state
@@ -283,7 +287,7 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 
 **Command line:** `The CLI uses the same ~/.config/s1am files; python -m s1am raw METHOD PATH --dry-run previews a write.`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 ls -l ~/.config/s1am
@@ -305,7 +309,7 @@ This copy of s1am shows only the Accounts pages unless more features are switche
 **Steps**
 
 1. Open a terminal in the s1am folder.
-2. Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only. ./scripts/features.sh needs nothing activated first.
+2. Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only. ./scripts/features.sh (Mac) and scripts\features.bat (Windows) need nothing activated first.
 3. Refresh the browser. No restart is needed.
 4. To try features for one run only, without saving the choice, start s1am with --features (last examples).
 
@@ -328,7 +332,7 @@ This copy of s1am shows only the Accounts pages unless more features are switche
 
 **Command line:** `./scripts/features.sh [list | enable NAME... | disable NAME... | reset]  (the same as PYTHONPATH=src python -m s1am features ...); python run_web.py --features NAMES (or ./scripts/start.sh --features NAMES); S1AM_FEATURES=NAMES`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 ./scripts/features.sh
@@ -336,6 +340,7 @@ This copy of s1am shows only the Accounts pages unless more features are switche
 ./scripts/features.sh enable all
 ./scripts/features.sh disable churn
 ./scripts/features.sh reset
+scripts\features.bat enable all
 PYTHONPATH=src python -m s1am features enable all
 ./scripts/start.sh --features agents,usage
 S1AM_FEATURES=all ./scripts/start.sh
@@ -398,7 +403,7 @@ Browse every account on the active console, laid out like the console's Settings
 
 **Command line:** `python -m s1am list-accounts --all ; python -m s1am get-account <account_id> ; python -m s1am account-policy <account_id> get ; python -m s1am account-policy <account_id> update --payload '<json>' ; python -m s1am create-account --payload '<json or @file>' [--dry-run]`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 list-accounts --all
@@ -459,7 +464,7 @@ Find every account on one, several or all consoles by account settings (Remote S
 
 **Command line:** `python -m s1am accounts-filter --consoles all|<console,console> [--remote-shell Enabled] [--marketplace-access Available] [--consolidation Account|Site] [--dv-retention '14 Days,30 Days'] [--malicious-retention '365 Days'] [--skus complete,control] [--skus-mode any|all] [--addons purple_ai] [--addons-mode any|all] [--without-addons <add-ons>] [--states active,expired] [--account-types Trial,Paid]`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am accounts-filter --consoles all --remote-shell Enabled
@@ -520,7 +525,7 @@ Find an account on the active console, or by Salesforce tenant on any console, a
 
 **Command line:** `python -m s1am lookup-account-id <name or 1000_CODE_<id>> [--exact] ; python -m s1am update-account <1000_CODE_<id>> [--name ...] [--add-skus sku=count] [--remove-skus ...] [--add-modules ...] [--remove-modules ...] [--dv-retention ...] [--dry-run] ; python -m s1am create-account --payload '<json or @file>' [--dry-run]`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 lookup-account-id 'Acme'
@@ -572,7 +577,7 @@ List the licenses in use on each selected console, one line per license, like th
 
 **Command line:** `python -m s1am list-console-modules --profiles <console,console> ; python -m s1am list-console-modules --all`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am list-console-modules --all
@@ -619,7 +624,7 @@ Upload a spreadsheet of console URLs and account names and get back the account 
 
 **Command line:** `python -m s1am lookup-accounts-bulk <file.csv>  (use - to read the CSV from standard input)`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am lookup-accounts-bulk ~/Downloads/accounts.csv
@@ -672,7 +677,7 @@ Lists the sites on the console picked in the top bar, straight from the Sentinel
 
 **Command line:** `python -m s1am list-sites [--search TEXT] [--limit N] [--all] [--columns id,name,...]`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 list-sites --all
@@ -716,7 +721,7 @@ Finds the sites on the active console that have a Data Ingest add-on and also a 
 
 **Command line:** `python -m s1am sites-with-data-ingest [--account-id ID]`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 sites-with-data-ingest
@@ -764,7 +769,7 @@ Lists agents (endpoints) on the active console from the SentinelOne API (GET /ag
 
 **Command line:** `python -m s1am list-agents [--search TEXT] [--limit N] [--all] [--columns computerName,agentVersion,...]`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 list-agents --search LAPTOP --columns computerName,agentVersion,osName
@@ -810,7 +815,7 @@ A health check across consoles: how many agents are installed on each console, s
 
 **Command line:** `python -m s1am agent-count --all-profiles   (or --profiles A,B; --account-id ID counts one account)`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am agent-count --all-profiles
@@ -857,7 +862,7 @@ How many agents run each agent version, per OS, on each selected console, like t
 
 **Command line:** `python -m s1am agent-version-count --all-profiles   (or --profiles A,B; --account-id ID)`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am agent-version-count --profiles USEA1
@@ -898,7 +903,7 @@ Gets the passphrase of every agent in one account (GET /agents/passphrases). Use
 
 **Command line:** `python -m s1am export-agent-passphrases --account-id ID --all --limit 1000`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 export-agent-passphrases --account-id <account_id> --all --limit 1000
@@ -943,7 +948,7 @@ Shows the newest GA 64-bit agent package version for Windows, Linux and macOS on
 
 **Command line:** `python -m s1am latest-agent-versions --all-profiles   (or --profiles A,B; --status ga|ea|beta)`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am latest-agent-versions --all-profiles
@@ -1102,7 +1107,7 @@ Tracks Prompt Security early-access (EAP) requests from start to finish. It impo
 
 **Command line:** `python -m s1am eap-sync [--path FILE] (import form responses); python -m s1am eap-enrich [--ids 1,2] (match in Salesforce); python -m s1am eap-check [--ids 1,2] (check consoles, read-only); python -m s1am eap-export [FILE] (Excel, default in ~/Downloads); python -m s1am eap-backup [FILE]; python -m s1am eap-restore FILE [--yes] (preview unless --yes); python -m s1am eap-block ID --reason TEXT, or --clear to unblock; python -m s1am eap-seed FILE (one-time import of notes from the old Customer List workbook); python -m s1am sf-check [--login | --logout] (Salesforce sign-in).`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am eap-sync
@@ -1255,7 +1260,7 @@ Daily usage from the SentinelOne metering data, rolled up to one billable number
 
 **Command line:** `python -m s1am usage-sync [--month YYYY-MM] [--consoles USEA1,EUCE1] [--force] (default: the previous and the current month, all consoles; --force fetches archived days again).`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am usage-sync
@@ -1308,7 +1313,7 @@ The Prompt Security view of Usage & Billing. It lists the accounts with Prompt m
 
 **Command line:** `python -m s1am usage-sync [--month YYYY-MM] [--consoles ...] [--force] syncs the meters. Tenant and Salesforce details have no CLI command; use Refresh tenant details.`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am usage-sync
@@ -1367,7 +1372,7 @@ Shows churn across all consoles from the SentinelOne activity log: agents uninst
 
 **Command line:** `python -m s1am churn-sync [--consoles USEA1,EUCE1] [--backfill-days 365]; python -m s1am churn-report [--months N | --from YYYY-MM --to YYYY-MM] [--granularity month|quarter|year] [--consoles all|USEA1,...] [--destination competitor,...] [--indicators uninstalled,move_completed] [--format pptx,xlsx] [--preset share|full] [--out FOLDER].`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am churn-sync
@@ -1461,7 +1466,7 @@ Calls any SentinelOne MGMT API v2.1 endpoint on the active console, for anything
 
 **Command line:** `python -m s1am raw METHOD PATH [--param key=value ...] [--payload '{...}'] [--dry-run]`
 
-**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, `source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):
 
 ```bash
 PYTHONPATH=src python -m s1am --profile USEA1 raw GET sites --param limit=5

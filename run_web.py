@@ -20,10 +20,14 @@ from pathlib import Path
 
 # Started with another Python (e.g. `python3 run_web.py`) while the project has a .venv? Switch to it:
 # the venv is where requirements.txt is installed (simple-salesforce, msal, openpyxl …).
-_venv_python = Path(__file__).resolve().parent / ".venv" / "bin" / "python"
-if (_venv_python.exists() and Path(sys.prefix).resolve() != _venv_python.parent.parent.resolve()
+_venv = Path(__file__).resolve().parent / ".venv"
+_venv_python = _venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+if (_venv_python.exists() and Path(sys.prefix).resolve() != _venv.resolve()
         and not os.environ.get("S1AM_NO_VENV_SWITCH")):
     print(f"  Using the project virtualenv ({_venv_python}) instead of {sys.executable}")
+    if os.name == "nt":   # Windows has no real exec: run it and pass its exit code on
+        import subprocess
+        sys.exit(subprocess.call([str(_venv_python), *sys.argv]))
     os.execv(str(_venv_python), [str(_venv_python), *sys.argv])
 
 # Ensure src/ is on the path when run directly (outside of `pip install -e .`)

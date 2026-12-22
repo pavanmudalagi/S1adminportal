@@ -21,6 +21,9 @@ python -m s1am --profile acme list-agents --all
 python run_web.py                       # run_web.py auto-adds src/ to sys.path
 ./scripts/start.sh [--port 8080] [--no-browser]   # sets PYTHONPATH=src automatically
 ./scripts/stop.sh [--port 8080] [--force]          # stops watcher, server and UI commands; --force during a sync
+# Windows: scripts\start.bat / stop.bat / features.bat (PowerShell start.ps1 / stop.ps1 do the work);
+# double-click launchers at the root: "Start s1am.command" (macOS), "Start s1am.bat" (Windows).
+# First run installs Python if missing: macOS python.org 3.12.10 pkg (pinned SHA-256 + PSF signature), Windows winget user scope.
 ./scripts/features.sh [enable|disable NAME… | reset]   # which pages the UI shows (Accounts only by default)
 # The web server reloads itself on code changes and re-reads index.html on every change; no restart needed.
 

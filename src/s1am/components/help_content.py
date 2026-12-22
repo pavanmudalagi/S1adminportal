@@ -9,20 +9,22 @@ GENERAL = {
     "getting-started": {
         "title": "Getting started",
         "summary": "s1am runs on your own computer: a small web server plus a browser page at http://127.0.0.1:5173. You start it from a terminal in the project folder, add at least one SentinelOne console with its API token, and then pick pages from the sidebar or the Home page.",
-        "needs": "A Mac (or Linux/Windows) with Python 3.11 or newer built with OpenSSL (on macOS: brew install python@3.12). The macOS Command Line Tools Python 3.9 cannot reach Prompt Security. You also need a SentinelOne MGMT API token for each console you want to use.",
+        "needs": "A Mac or Windows PC with an internet connection, and a SentinelOne MGMT API token for each console you want to use. Python is installed by the start script if it is missing (Mac: the official python.org installer, after you agree and enter your password; Windows: winget, for your user only). No Homebrew, Xcode or administrator rights on Windows are needed.",
         "steps": [
-            "Open a terminal in the project folder.",
-            "Run ./scripts/start.sh. The first time, it creates a .venv folder with a suitable Python and installs the requirements.",
+            "Get the code: on GitHub, Code > Download ZIP and unzip it (or git clone the repository).",
+            "Start it: double-click Start s1am.command (Mac; from a ZIP the first time right-click > Open) or Start s1am.bat (Windows). In a terminal: ./scripts/start.sh (Mac) or scripts\\start.bat (Windows).",
+            "The first run sets everything up: if no Python 3.11+ is found it offers to install one (answer Y), then it creates the .venv folder and installs the packages. This takes a few minutes once; later starts take seconds.",
             "Your browser opens at http://127.0.0.1:5173. If it does not, open that address yourself. Use --port 8080 for another port and --no-browser to skip opening the browser.",
             "If no token is saved anywhere yet, the Credentials dialog opens by itself. Close it and click the + (Add console) button next to the Console picker in the top bar instead, so the console is saved for next time.",
             "Fill in Console Name (for example USEA1), Base URL (https://your-tenant.sentinelone.net) and MGMT API Token, leave Auth Prefix as APIToken, and click Add Console. The new console becomes the active one.",
             "Check the MGMT chip in the top bar: a lit dot means the active console has a token. Pages that need a token you do not have are greyed out on Home.",
             "Pick a page from the sidebar or the Home page and click Run (or use the page's own buttons).",
-            "To stop the portal, run ./scripts/stop.sh in the project folder. It refuses while a usage or churn sync is running unless you add --force.",
+            "To stop the portal: Ctrl+C in its window, or ./scripts/stop.sh (Mac) / scripts\\stop.bat (Windows) in the project folder. It refuses while a usage or churn sync is running unless you add --force.",
         ],
         "elements": [
-            ["./scripts/start.sh", "Starts the portal. Options: --port PORT, --no-browser. It also accepts the run_web.py options such as --no-reload and --features."],
-            ["./scripts/stop.sh", "Stops the portal started from this folder: the reload watcher, the server (with the usage and churn schedulers inside it) and any command the page is still running. Options: --port PORT, --force."],
+            ["Start s1am.command / Start s1am.bat", "Double-click launchers in the project folder for Mac and Windows. They run the start script below."],
+            ["./scripts/start.sh (Mac) / scripts\\start.bat (Windows)", "Starts the portal, setting it up on the first run (Python if missing, .venv, packages). Options: --port PORT, --no-browser, --no-reload, --features NAMES."],
+            ["./scripts/stop.sh (Mac) / scripts\\stop.bat (Windows)", "Stops the portal started from this folder: the reload watcher, the server (with the usage and churn schedulers inside it) and any command the page is still running. Options: --port PORT, --force."],
             ["http://127.0.0.1:5173", "The page address. Only 127.0.0.1, localhost and [::1] work; any other host name is refused."],
             ["Version badge (v...)", "Next to the s1am name in the top bar; shows the version you are running."],
             ["s1am name / logo", "Click it to go back to the Home page."],
@@ -1000,11 +1002,13 @@ PAGES = {**_ACCOUNTS, **_SITES_AGENTS, **_DATA_PAGES}
 _P = "PYTHONPATH=src python -m s1am"
 EXAMPLES = {
     "getting-started": [
-        "source .venv/bin/activate",
         "./scripts/start.sh",
         "./scripts/start.sh --port 8080 --no-browser",
         "./scripts/stop.sh",
         "./scripts/features.sh",
+        "scripts\\start.bat",
+        "scripts\\stop.bat",
+        "scripts\\features.bat",
     ],
     "consoles": [
         f"{_P} --profile USEA1 list-accounts --limit 5",

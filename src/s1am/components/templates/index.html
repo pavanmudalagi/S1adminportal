@@ -6332,7 +6332,7 @@ function _helpEntry(e, open) {
     e.elements && e.elements.length ? `<h4>On the screen</h4><table>${e.elements.map(([a, b]) => `<tr><td>${escHtml(a)}</td><td>${escHtml(b)}</td></tr>`).join("")}</table>` : "",
     e.data ? `<h4>Data</h4><p>${escHtml(e.data)}</p>` : "",
     e.cli ? `<h4>Command line</h4><span class="mono">${escHtml(e.cli)}</span>` : "",
-    e.examples && e.examples.length ? `<h4>Examples</h4><p class="eap-muted" style="font-size:12px">Run in the s1am folder with the virtualenv active (source .venv/bin/activate). Replace &lt;…&gt; and USEA1 with your own values.</p>`
+    e.examples && e.examples.length ? `<h4>Examples</h4><p class="eap-muted" style="font-size:12px">Run in the s1am folder. Commands that start with PYTHONPATH=src need the virtualenv active first (Mac: source .venv/bin/activate). Replace &lt;…&gt; and USEA1 with your own values.</p>`
       + e.examples.map(x => `<div class="help-cmd"><code>${escHtml(x)}</code><button class="btn btn-sm help-copy" data-cmd="${escHtml(x)}" title="Copy this command">Copy</button></div>`).join("") : "",
     e.tips && e.tips.length ? `<h4>Tips</h4>${list(e.tips, "ul")}` : "",
   ].join("");

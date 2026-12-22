@@ -2,7 +2,43 @@
 
 A small Python CLI and client wrapper to automate SentinelOne account management tasks.
 
-## Setup
+## Install on a new computer
+
+You need the code and an internet connection. Everything else (Python, the virtualenv, the packages) is set up by the
+start script on its first run. No Homebrew, no Xcode, no administrator rights on Windows.
+
+**1. Get the code** into a folder of your choice, either way:
+- **Download ZIP:** on the GitHub page, **Code › Download ZIP**, then unzip it.
+- **git:** `git clone https://github.com/pavanmudalagi/S1adminportal.git`. On a Mac without git, macOS offers to
+  install the Command Line Tools: click **Install** and run the command again. On Windows: `winget install Git.Git`.
+
+**2. Start it.**
+
+| | Mac | Windows |
+|---|---|---|
+| Double-click | `Start s1am.command` (first time from a ZIP: right-click › **Open**) | `Start s1am.bat` |
+| Or in a terminal, in the folder | `./scripts/start.sh` | `scripts\start.bat` |
+| Stop | `./scripts/stop.sh` (or Ctrl+C) | `scripts\stop.bat` (or Ctrl+C) |
+| Which pages show | `./scripts/features.sh enable agents` | `scripts\features.bat enable agents` |
+
+**What the first run does** (later runs start in seconds):
+1. Finds Python 3.11 or newer built with OpenSSL. If there is none:
+   - **Mac:** it offers to install the official **Python 3.12.10 from python.org**. Before installing, it checks the
+     download against a pinned SHA-256 and the Python Software Foundation's Apple signature. macOS asks for your
+     password once, as for any installer. (The Python 3.9 that comes with the Command Line Tools cannot be used: it
+     cannot make the TLS 1.3 connections Prompt Security needs.)
+   - **Windows:** it offers to install **Python 3.12 for your user only** with winget (Windows Package Manager), so
+     no administrator rights are needed. Without winget it opens the python.org download page.
+   - **Linux:** it tells you the package to install (e.g. `sudo apt install python3.12 python3.12-venv`).
+2. Creates `.venv` in the folder. An old one built with an unusable Python is moved to `.venv-old-<date>` and
+   rebuilt.
+3. Installs the tested package versions from `requirements.lock` (falls back to `requirements.txt`).
+4. Starts the web UI and opens http://127.0.0.1:5173. Add your console in the top bar (**+**). Only the Accounts
+   pages show until more features are switched on (see Features below).
+
+Behind a company proxy, set `HTTPS_PROXY` before starting if downloads fail.
+
+## Manual setup (developers)
 
 1. Create a virtual environment and install dependencies. Use Python 3.11 or newer built with OpenSSL
    (on macOS: `brew install python@3.12`). The Command Line Tools Python 3.9 uses LibreSSL 2.8, which cannot

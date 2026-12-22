@@ -49,7 +49,7 @@ def features_section(active=None):
         "needs": "A terminal in the s1am folder (the same place you run ./scripts/start.sh), after s1am has been started once so its virtualenv exists.",
         "steps": [
             "Open a terminal in the s1am folder.",
-            "Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only. ./scripts/features.sh needs nothing activated first.",
+            "Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only. ./scripts/features.sh (Mac) and scripts\\features.bat (Windows) need nothing activated first.",
             "Refresh the browser. No restart is needed.",
             "To try features for one run only, without saving the choice, start s1am with --features (last examples).",
         ],
@@ -66,6 +66,7 @@ def features_section(active=None):
             "./scripts/features.sh enable all",
             "./scripts/features.sh disable churn",
             "./scripts/features.sh reset",
+            "scripts\\features.bat enable all",
             "PYTHONPATH=src python -m s1am features enable all",
             "./scripts/start.sh --features agents,usage",
             "S1AM_FEATURES=all ./scripts/start.sh",
@@ -110,7 +111,8 @@ def _md_section(e, level, feature=""):
     if e["cli"]:
         out += [f"**Command line:** `{e['cli']}`" if "`" not in e["cli"] else f"**Command line:** {e['cli']}", ""]
     if e["examples"]:
-        out += ["**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):",
+        out += ["**Examples** (run in the s1am folder; commands starting with `PYTHONPATH=src` need the virtualenv active, "
+                "`source .venv/bin/activate`; replace `<...>` and `USEA1` with your own values):",
                 "", "```bash"] + e["examples"] + ["```", ""]
     if e["tips"]:
         out += ["**Tips**", ""] + [f"- {t}" for t in e["tips"]] + [""]

@@ -92,7 +92,7 @@ fi
 cp README.md          "$OUTPUT_DIR/README.md"
 cp .env.example       "$OUTPUT_DIR/.env.example"
 cp RELEASE_NOTES.md   "$OUTPUT_DIR/RELEASE_NOTES.md"
-cp USER_MANUAL.md     "$OUTPUT_DIR/USER_MANUAL.md"
+cp docs/USER_MANUAL.md "$OUTPUT_DIR/USER_MANUAL.md"
 
 # Shell completion scripts
 mkdir -p "$OUTPUT_DIR/completions"
