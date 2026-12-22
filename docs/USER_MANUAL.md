@@ -81,7 +81,7 @@ scripts\features.bat
 
 Every SentinelOne command runs against the console chosen in the Console picker in the top bar. A console is a saved profile: a name, a base URL and its tokens. Use the top bar to switch, add and rename consoles, and the Credentials dialog to set tokens for the active console.
 
-**Before you start:** A MGMT API token for each SentinelOne console you want to use. A Metering (PowerQuery) token is optional.
+**Before you start:** A MGMT API token for each SentinelOne console you want to use. That one token is all s1am needs: usage metering and data-lake (PowerQuery) queries use it too.
 
 **Steps**
 
@@ -101,16 +101,14 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 | Add Console dialog | Console Name (letters, digits, - _ . only, no spaces, up to 40 characters; names such as salesforce, eap, usage, churn, web, marketplace and default are reserved), Base URL (must be https; a non-sentinelone.net address gets a warning), MGMT API Token (optional, can be added later), Auth Prefix (default APIToken). Saves the console to ~/.config/s1am/config. |
 | Pencil (Rename consoles) | Opens Rename Consoles: a display name per profile ID. Saved in ~/.config/s1am/web_labels.json. The profile ID itself does not change. |
 | MGMT chip | Dot lit when the active console has a MGMT API token; reads MGMT - no token otherwise. Accounts, Sites, Agents and Advanced commands use this token. |
-| Metering chip | Dot lit when the active console has a PowerQuery (Metering) token. Used by XDR / Data Lake > Third-Party Data Ingest Check (consoles without one are skipped) and preferred by Usage & Billing, which falls back to the MGMT token. |
 | Credentials (key button) | Opens the Credentials dialog for the active console. Also reachable from Preferences > API credentials. |
 | Credentials dialog: Base URL | Required. The console address the tokens below belong to. |
 | Credentials dialog: MGMT API Token | Paste to override. Under the field it says where the current token comes from (config file, env or session); leave it blank to keep that one. |
-| Credentials dialog: PowerQuery Token (Metering) | Paste to override, same as above. |
 | Credentials dialog: Auth Prefix | Text put in front of the token in the Authorization header; APIToken by default. |
 | Save / Cancel | Save keeps the values for this browser session only; it does not write the config file. Cancel closes without changes. |
-| Greyed page or disabled Run | Hover to see why: no console picked, no credentials saved for the console, or no MGMT / Metering token. |
+| Greyed page or disabled Run | Hover to see why: no console picked, no credentials saved for the console, or no MGMT token. |
 
-**Data:** Consoles added with Add Console are written to ~/.config/s1am/config (one section per console with s1_base_url, s1_api_token, s1_powerquery_token, s1_auth_prefix), owner-only. Values typed in the Credentials dialog are kept only in the browser session cookie (signed with ~/.config/s1am/web_secret.key) and are dropped when you switch console or the browser session ends. Display names go to ~/.config/s1am/web_labels.json. Tokens are never sent back to the page. Where tokens are found, in order: Credentials dialog (session), then environment variables (S1_BASE_URL, S1_API_TOKEN, S1_POWERQUERY_TOKEN, S1_AUTH_PREFIX), then the console's section in the config file.
+**Data:** Consoles added with Add Console are written to ~/.config/s1am/config (one section per console with s1_base_url, s1_api_token, s1_auth_prefix), owner-only. Values typed in the Credentials dialog are kept only in the browser session cookie (signed with ~/.config/s1am/web_secret.key) and are dropped when you switch console or the browser session ends. Display names go to ~/.config/s1am/web_labels.json. Tokens are never sent back to the page. Where tokens are found, in order: Credentials dialog (session), then environment variables (S1_BASE_URL, S1_API_TOKEN, S1_POWERQUERY_TOKEN, S1_AUTH_PREFIX), then the console's section in the config file.
 
 **Command line:** `python -m s1am --profile USEA1 <command> uses the console saved as [USEA1] in ~/.config/s1am/config; without --profile the CLI uses the S1_* environment variables and asks for the token if none is set.`
 
@@ -125,7 +123,6 @@ PYTHONPATH=src python -m s1am --profile USEA1 list-accounts --limit 5
 - A Base URL typed in Credentials for a different host never borrows the saved token: type that console's token too.
 - Switching console clears whatever you typed in Credentials for the previous one.
 - Pages that query several consoles at once (with an All Consoles box) use each console's saved token from the config file, not the active console.
-- To store a Metering token permanently, add s1_powerquery_token to the console's section in ~/.config/s1am/config; the Credentials dialog only keeps it for the session.
 
 ## Finding your way around
 
@@ -189,7 +186,7 @@ Every table can show or hide columns and resize them, and the choices are rememb
 
 | Element | What it does |
 |---|---|
-| Requires ... (top right of the form) | Which token the command needs (MGMT, Metering or both), or why it cannot run now. |
+| Requires ... (top right of the form) | Whether the command needs the MGMT token, or why it cannot run now. |
 | Search / Limit / Fetch all pages | On list commands: filter by name, the number of items per page, and follow every page of results instead of the first. |
 | Display As | Which result view opens first: table, json or csv. |
 | Columns (comma-separated) | Ask the API for only these fields, for example id,name,state; the table shows them in the order typed. |
@@ -266,7 +263,7 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 
 | Element | What it does |
 |---|---|
-| ~/.config/s1am/config | Your consoles (base URL, MGMT token, PowerQuery token, auth prefix per console) and settings sections such as [salesforce], [eap], [usage], [churn], [web], [release], [graph], [jira]. Owner-only. |
+| ~/.config/s1am/config | Your consoles (base URL, MGMT token, auth prefix per console) and settings sections such as [salesforce], [eap], [usage], [churn], [web], [release], [graph], [jira]. Owner-only. |
 | ~/.config/s1am/web_secret.key | Random key that signs the browser session cookie. Created on first start, owner-only. |
 | ~/.config/s1am/web_labels.json | Console display names from Rename Consoles. |
 | ~/.config/s1am/features.json | Which features (pages) are switched on; written by ./scripts/features.sh (python -m s1am features). |
@@ -1227,7 +1224,7 @@ Shows which Singularity Marketplace connectors (data ingest, SIEM, identity, thr
 
 Daily usage from the SentinelOne metering data, rolled up to one billable number per account for a month: CNS, workstations, servers, CWS, Data Ingest, Hyperautomation, Identity and the Prompt meters. Use it to check usage for billing and to export a month once it is final.
 
-**Before you start:** Saved console profiles with API tokens that have 'Metering Reports - View'. A PowerQuery token on the profile is used when there is one; otherwise the console API token is used. Consoles without metering show in the health strip.
+**Before you start:** Saved console profiles with API tokens that have 'Metering Reports - View'. The console's MGMT API token is used (no separate PowerQuery token is needed). Consoles without metering show in the health strip.
 
 **Steps**
 
@@ -1396,7 +1393,7 @@ PYTHONPATH=src python -m s1am churn-report --from 2026-01 --to 2026-11 --granula
 
 Finds sites that receive non-SentinelOne data in the data lake (dataSource.vendor is not SentinelOne). Use it to see which customers send third-party logs, per site, across consoles.
 
-**Before you start:** Each ticked console needs a Metering (PowerQuery) token saved in its profile. Consoles without one are skipped without a message.
+**Before you start:** Each ticked console needs its MGMT API token saved in its profile; the PowerQuery searches use it. Consoles without a token are skipped without a message.
 
 **Steps**
 
@@ -1424,7 +1421,7 @@ Finds sites that receive non-SentinelOne data in the data lake (dataSource.vendo
 
 **Tips**
 
-- '(no rows)' means none of the ticked consoles had third-party data, or they had no Metering token. Check the token in Credentials if you expected hits.
+- '(no rows)' means none of the ticked consoles had third-party data, or they had no saved token. Check the console's token if you expected hits.
 - Each console has 120 seconds to answer.
 - Longer time ranges make the query slower.
 

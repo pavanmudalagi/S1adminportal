@@ -46,7 +46,7 @@ Key environment variables (see `.env.example`):
 - `S1_API_TOKEN` — required (or prompted at runtime via `getpass`)
 - `S1_AUTH_PREFIX` — default empty; set to `APIToken` if needed by your tenant
 - `S1_API_PATH` — default `/web/api/v2.1`
-- `S1_POWERQUERY_TOKEN` — optional, for metering/usage reports
+- `S1_POWERQUERY_TOKEN` — not needed: PowerQuery (metering, data lake) uses the MGMT token. Still honoured if set, and the UI no longer asks for it
 
 ## Architecture
 

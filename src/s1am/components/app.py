@@ -601,7 +601,7 @@ def _status_payload():
     base_url, api_token, pq_token, _ = _resolved_creds()
     profile = _active_profile()
     mgmt_ok = bool(base_url and api_token)
-    pq_ok   = bool(base_url and pq_token)
+    pq_ok   = bool(base_url and (pq_token or api_token))   # PowerQuery calls use the MGMT token unless a PowerQuery token is saved
     state = "ok" if mgmt_ok else "no_token" if base_url else "no_credentials" if profile else "none"
     return {
         "mgmt_configured":   mgmt_ok,
@@ -2532,7 +2532,7 @@ def _powerquery_request(cfg, query, start_time="36h"):
     import requests as _requests
     url = f"{cfg.base_url.rstrip('/')}/sdl/api/powerQuery"
     headers = {
-        "Authorization": f"Bearer {cfg.powerquery_token}",
+        "Authorization": f"Bearer {cfg.powerquery_token or cfg.api_token}",   # the MGMT token works for PowerQuery
         "Content-Type": "application/json",
     }
     resp = _requests.post(
@@ -2574,14 +2574,14 @@ _DETAIL_QUERY = (
 def _probe_third_party_ingest(profile, labels, start_time):
     """
     Run the third-party ingest probe on one console.
-    Returns a list of site-level rows (empty list if no third-party data or no PQ token).
+    Returns a list of site-level rows (empty list if no third-party data or no token).
     Never raises.
     """
     display = labels.get(profile, profile) if profile else "default"
     try:
         cfg = _load_config_silent(profile=profile)
-        if not cfg or not cfg.powerquery_token:
-            _log.info("[third-party-ingest] console=%s skipped — no PQ token", display)
+        if not cfg or not (cfg.powerquery_token or cfg.api_token):
+            _log.info("[third-party-ingest] console=%s skipped — no API token", display)
             return []
 
         _log.info("[third-party-ingest] console=%s probing start_time=%s", display, start_time)

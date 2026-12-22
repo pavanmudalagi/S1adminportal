@@ -300,3 +300,21 @@ def test_real_account_create_works_on_any_console_and_is_audited(monkeypatch):
     assert r.status_code == 200 and r.json["account"]["id"] == "999"
     assert [m for m, _ in rec.calls] == ["GET", "POST"]
     assert len(audits) == 1 and audits[0][:3] == ("USEA1", "999", "account.create") and audits[0][4] == "ok"
+
+
+def test_powerquery_calls_use_the_mgmt_token_when_no_powerquery_token_is_saved(monkeypatch):
+    import types
+    import s1am.components.app as a
+    sent = {}
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"values": []}
+
+    import requests
+    monkeypatch.setattr(requests, "post", lambda url, json, headers, timeout, verify: sent.update(headers) or R())
+    cfg = types.SimpleNamespace(base_url="https://x.sentinelone.net", powerquery_token="", api_token="MGMT", verify_ssl=True)
+    monkeypatch.setattr(a, "_load_config_silent", lambda profile=None: cfg)
+    assert a._probe_third_party_ingest("USEA1", {}, "1h") == [] and sent["Authorization"] == "Bearer MGMT"
+    monkeypatch.setattr(a, "_resolved_creds", lambda: ("https://x.sentinelone.net", "MGMT", "", ""))
+    assert a.app.test_client().get("/api/status").json["pq_configured"] is True

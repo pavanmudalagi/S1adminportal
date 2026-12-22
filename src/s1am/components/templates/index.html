@@ -983,11 +983,6 @@
         <div id="ci-token-src" style="font-size:11px;color:var(--text-muted);margin-top:3px;"></div>
       </div>
       <div class="form-group">
-        <label for="ci-pq">PowerQuery Token (Metering)</label>
-        <input type="password" id="ci-pq" placeholder="Paste to override">
-        <div id="ci-pq-src" style="font-size:11px;color:var(--text-muted);margin-top:3px;"></div>
-      </div>
-      <div class="form-group">
         <label for="ci-prefix">Auth Prefix</label>
         <input type="text" id="ci-prefix" placeholder="APIToken" value="APIToken">
       </div>
@@ -1195,7 +1190,6 @@
   <div class="spacer"></div>
   <div class="status-row">
     <span class="status-chip" title="MGMT API token for the active console"><span class="status-dot" id="mgmt-dot"></span><span class="status-label" id="mgmt-label">MGMT</span></span>
-    <span class="status-chip" title="PowerQuery token for metering reports"><span class="status-dot" id="pq-dot"></span><span class="status-label" id="pq-label">Metering</span></span>
   </div>
   <button class="btn btn-ghost" id="settings-btn" title="API credentials for the active console"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></svg><span class="btn-txt">Credentials</span></button>
   <button class="btn icon-btn page-help" id="help-btn" title="Help: how this page and the app work (?)" aria-label="Help">?</button>
@@ -2011,16 +2005,10 @@ let currentTab = "json";
 function updateStatus(s) {
   _status = s || {};
   setDot("mgmt-dot", s.mgmt_configured);
-  setDot("pq-dot", s.pq_configured);
   document.getElementById("mgmt-label").textContent = s.mgmt_configured
     ? "MGMT" : "MGMT — no token";
-  document.getElementById("pq-label").textContent = s.pq_configured
-    ? "Metering" : "Metering — no token";
-  const pqTip = "Metering (PowerQuery) token of the active console. Used by XDR / Data Lake › Third-Party Data Ingest Check "
-    + "(consoles without one are skipped) and preferred by Usage & Billing, which falls back to the MGMT token.";
-  const mgmtTip = "MGMT API token of the active console: every Accounts, Sites, Agents and Advanced command uses it.";
-  const pqEl = document.getElementById("pq-label"), mgEl = document.getElementById("mgmt-label");
-  pqEl.closest(".status-chip").title = (s.pq_configured ? "" : "No token. ") + pqTip;
+  const mgmtTip = "MGMT API token of the active console: every page uses it, including usage metering and data-lake (PowerQuery) queries.";
+  const mgEl = document.getElementById("mgmt-label");
   mgEl.closest(".status-chip").title = (s.mgmt_configured ? "" : "No token. ") + mgmtTip;
   if (typeof _updateRunGate === "function") _updateRunGate();
 }
@@ -2423,7 +2411,7 @@ function renderHub() {
   const grid = document.getElementById("hub-grid");
   if (!grid || !COMMANDS.length) return;
   const groups = _groups();
-  const reqText = {mgmt: "Requires the MGMT token", pq: "Requires the Metering token", both: "Requires both tokens"};
+  const reqText = {mgmt: "Requires the MGMT token", pq: "Requires the MGMT token", both: "Requires the MGMT token"};
   grid.innerHTML = _catOrder.map(cat => `<div class="hub-col" data-cat="${cat}"><h4><span class="nav-ico">${_catIcon(cat)}</span>${cat}</h4>` +
     groups[cat].map(c => `<a data-id="${c.id}" class="${_cmdAvailable(c) ? "" : "off"}" title="${(c.description || "").replace(/"/g, "&quot;")}${_cmdAvailable(c) ? "" : " — " + (reqText[c.requires] || "")}">${c.label}</a>`).join("") + `</div>`).join("");
   grid.querySelectorAll("a").forEach(a => a.addEventListener("click", () => selectCommand(a.dataset.id)));
@@ -3278,7 +3266,7 @@ function _gateReason(req) {
   const c = _status.active_profile ? (_allProfiles.find(p => p.id === _status.active_profile) || {}).name || _status.active_profile : "";
   if (!_status.base_url) return c ? `No credentials saved for ${c} — add its URL and MGMT token in Credentials` : "No console picked — choose one in the console picker";
   if ((req === "mgmt" || req === "both") && !_status.mgmt_configured) return `${c || "This console"} has no MGMT API token — add it in Credentials`;
-  if ((req === "pq" || req === "both") && !_status.pq_configured) return `${c || "This console"} has no Metering (PowerQuery) token — add it in Credentials`;
+  if ((req === "pq" || req === "both") && !_status.pq_configured) return `${c || "This console"} has no MGMT API token — add it in Credentials`;
   return "";
 }
 function _cmdGateReason(cmd) {
@@ -3300,7 +3288,7 @@ function _updateRunGate() {
   if (activeCmd && !_tabRunning.has(activeCmd.category)) { btn.disabled = !!reason; btn.title = reason; }
   const reqEl = document.getElementById("cmd-requires");
   if (reqEl && activeCmd) {
-    const reqMap = { mgmt: "Requires MGMT token", pq: "Requires Metering token", both: "Requires both tokens", none: "" };
+    const reqMap = { mgmt: "Requires MGMT token", pq: "Requires MGMT token", both: "Requires MGMT token", none: "" };
     reqEl.textContent = reason || (reqMap[activeCmd.requires] || "");
     reqEl.style.color = reason ? "var(--warn)" : "";
   }
@@ -3699,9 +3687,7 @@ let credModalJustOpened = false;
 async function openCredModal() {
   document.getElementById("cred-error").style.display = "none";
   document.getElementById("ci-token").value = "";
-  document.getElementById("ci-pq").value = "";
   document.getElementById("ci-token-src").textContent = "Checking…";
-  document.getElementById("ci-pq-src").textContent = "Checking…";
   // Open first, then fill in: the dialog never waits on the server (it used to, and felt slow while the server was busy).
   document.getElementById("cred-modal").classList.remove("hidden");
   credModalJustOpened = true;
@@ -3724,17 +3710,9 @@ async function openCredModal() {
     } else {
       document.getElementById("ci-token-src").textContent = "Not set";
     }
-
-    if (creds.pq_set) {
-      document.getElementById("ci-pq-src").innerHTML =
-        `<span style="color:var(--success)">${srcIcon(creds.pq_source)}Token already loaded from <b>${creds.pq_source}</b> — leave blank to keep it</span>`;
-    } else {
-      document.getElementById("ci-pq-src").textContent = "Not set";
-    }
   } catch (e) {
     // non-fatal: the dialog still saves; it just can't say where the current tokens come from
     document.getElementById("ci-token-src").textContent = "";
-    document.getElementById("ci-pq-src").textContent = "";
   }
 }
 
@@ -3752,7 +3730,6 @@ document.getElementById("cred-modal").addEventListener("click", e => {
 document.getElementById("cred-save-btn").addEventListener("click", async () => {
   const url    = document.getElementById("ci-url").value.trim();
   const token  = document.getElementById("ci-token").value.trim();
-  const pq     = document.getElementById("ci-pq").value.trim();
   const prefix = document.getElementById("ci-prefix").value.trim() || "APIToken";
   const errEl  = document.getElementById("cred-error");
 
@@ -3762,7 +3739,6 @@ document.getElementById("cred-save-btn").addEventListener("click", async () => {
   // blank = keep whatever is already resolved from config file / env vars.
   const payload = { base_url: url, auth_prefix: prefix };
   if (token) payload.api_token = token;
-  if (pq)    payload.pq_token  = pq;
 
   await fetch("/api/credentials", {
     method: "POST",
@@ -9271,7 +9247,8 @@ const colResize = (() => {
     if (!t.offsetWidth) return false;
     const saved = store[tableKey(t)] || {};
     let total = 0;
-    ths.forEach((th, i) => { const k = colKey(th, i), w = saved[k] ? Math.max(MIN, Math.round(saved[k])) : Math.round(widths[i]); th.style.width = w + "px"; total += w; });
+    // Columns without a header (Edit buttons) are never resizable and ignore any width saved by an older version.
+    ths.forEach((th, i) => { const k = colKey(th, i), w = saved[k] && !isBlank(th) ? Math.max(MIN, Math.round(saved[k])) : Math.round(widths[i]); th.style.width = w + "px"; total += w; });
     [...row.cells].filter(c => !ths.includes(c)).forEach(c => { total += c.getBoundingClientRect().width; });
     t.style.width = total + "px"; t.style.minWidth = "0"; t.classList.add("col-fixed");
     return true;
@@ -9294,6 +9271,7 @@ const colResize = (() => {
     let added = false;
     cells(row).forEach(th => {
       if (th.querySelector(":scope > .col-rs")) return;
+      if (isBlank(th)) return;   // an action column (Edit buttons) keeps the width of its buttons
       if (getComputedStyle(th).position === "static") th.style.position = "relative";
       const h = document.createElement("span"); h.className = "col-rs"; h.title = "Drag to resize · double-click to reset";
       th.appendChild(h); added = true;
