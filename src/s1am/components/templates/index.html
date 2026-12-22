@@ -6529,7 +6529,7 @@ function rcRender() {
       btn.disabled = false;
     };
     document.getElementById("rc-l-test").onclick = ev => run(false, ev.target);
-    document.getElementById("rc-l-write").onclick = ev => { if (confirm("Write a small test file into that folder and remove it again?\n\nOneDrive may sync it briefly. Nothing else is changed.")) run(true, ev.target); };
+    document.getElementById("rc-l-write").onclick = ev => { if (confirm("Write a small file named \u201cs1am write check.txt\u201d into that folder?\n\nIt stays there so you can see it reach OneDrive on the web; delete it whenever you like. The next check overwrites it. Nothing else is changed.")) run(true, ev.target); };
     next.textContent = "Save and continue";
     next.onclick = async () => { const v = vals(false); delete v.write;
       try { rcState = await rcFetch("/api/releases/connections/local", v); rcStep = "done"; rcRender(); } catch (e) { document.getElementById("rl-conn-err").textContent = e.message; } };

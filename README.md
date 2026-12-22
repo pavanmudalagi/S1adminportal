@@ -563,7 +563,7 @@ copy's SHA-256, and the OneDrive app uploads it. No tenant ID, client ID or secr
 1. In Finder (or OneDrive on the web), create the base folder, e.g. `SentinelOne/Agent releases`.
 2. Share it once: **Share › Copy link**, people in your organisation, **can view**. Paste that link in the setup screen.
 3. **Test** checks the folder is inside a synced OneDrive folder, that you can write there, and that the link is a
-   OneDrive/SharePoint link. **Check write access** writes and removes one small file.
+   OneDrive/SharePoint link. **Check write access** writes one small file, `s1am write check.txt`, and leaves it so you can see it reach OneDrive on the web (delete it any time; the next check overwrites it).
 
 The tickets carry that folder link (the version and OS subfolders inherit its sharing) instead of a link per file.
 The files reach OneDrive when the OneDrive app has synced them, so keep it running until it shows them as uploaded.

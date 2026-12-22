@@ -193,8 +193,12 @@ def graph_check(v, secret, write=False, token_provider=None, http=None, sleep=No
 
 
 # ── a synced OneDrive folder on this computer (no Entra app) ────────────────
+WRITE_CHECK_NAME = "s1am write check.txt"
+
+
 def local_check(v, write=False):
-    """Checks for the synced-folder mode. Only write=True writes anything: one small file, removed again."""
+    """Checks for the synced-folder mode. Only write=True writes anything: one visible text file, left in place
+    (overwritten by the next check) so the user can see it reach OneDrive on the web."""
     import os as _os
     from pathlib import Path
     from .local_drive import inside_onedrive, onedrive_roots
@@ -231,10 +235,13 @@ def local_check(v, write=False):
     if write and not any(c["status"] == "fail" for c in out):
         try:
             p.mkdir(parents=True, exist_ok=True)
-            probe = p / f".s1am-write-check-{int(time.time())}"
-            probe.write_bytes(b"s1am")
-            probe.unlink()
-            out.append(_ok("Test file", "Wrote and removed a small test file."))
+            probe = p / WRITE_CHECK_NAME
+            stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+            probe.write_text(f"s1am write check, {stamp}.\nSafe to delete. The next write check overwrites it.\n", encoding="utf-8")
+            if probe.read_text(encoding="utf-8").find(stamp) < 0:
+                raise OSError(0, "the file read back differently")
+            out.append(_ok("Test file", f"Wrote {WRITE_CHECK_NAME} ({stamp}) in {p}. It should appear in OneDrive on the web "
+                           "within a minute; delete it whenever you like."))
         except OSError as exc:
             out.append(_fail("Test file", f"Could not write a file there: {exc.strerror}."))
     return out

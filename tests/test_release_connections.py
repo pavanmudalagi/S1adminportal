@@ -324,7 +324,8 @@ def test_local_check_reports_and_only_writes_when_asked(onedrive, tmp_path):
     out = {c["name"]: c["status"] for c in conn.local_check(v)}
     assert out == {"Folder": "warn", "OneDrive": "ok", "Write access": "ok", "Sharing link": "ok"} and not base.exists()
     out = {c["name"]: c["status"] for c in conn.local_check(v, write=True)}
-    assert out["Test file"] == "ok" and base.is_dir() and list(base.iterdir()) == []
+    assert out["Test file"] == "ok" and [f.name for f in base.iterdir()] == [conn.WRITE_CHECK_NAME]
+    assert conn.local_check(v, write=True)[-1]["status"] == "ok" and len(list(base.iterdir())) == 1
     outside = tmp_path / "Desktop"; outside.mkdir()
     out = {c["name"]: c for c in conn.local_check({**v, "local_path": str(outside), "share_link": "https://evil.example.com/x"})}
     assert out["OneDrive"]["status"] == "warn" and out["Sharing link"]["status"] == "fail"
