@@ -200,6 +200,11 @@ console switcher opens the active console. `/api/profiles` carries the base URL 
   own console. At every start s1am resets the token files (`config`, `.env`, `web_secret.key`, `prompt_keys.json`,
   `sf_tokens.json`) and the folder to owner-only if something loosened them. To change a token, paste a new one.
   The file itself is plain text readable by your own user account (and administrators); keep the folder private.
+- Console names, Base URLs and auth prefixes are shared through the repo in `src/s1am/shared_consoles.json`; tokens
+  never are. A new user picks a console from the dropdown (it says *(add your token)*) and pastes their own token in the
+  Credentials dialog that opens; it is saved in their own `~/.config/s1am/config`. Add Console adds the name and URL
+  (never the token) to the shared file when *Share* is ticked; commit it so the team sees the console. A URL in your own
+  profile wins over the shared one.
 After pulling this change, refresh any open portal tab: a page loaded before it does not send the header.
 
 ## Accounts page

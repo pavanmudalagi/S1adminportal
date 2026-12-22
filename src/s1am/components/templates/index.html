@@ -975,7 +975,7 @@
 <div id="cred-modal" class="modal-backdrop hidden">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cred-title">
     <div class="modal-title" id="cred-title">🔑 Credentials</div>
-    <div class="modal-desc" id="cred-intro">The API token for the console selected in the top bar (<b id="cred-console">—</b>). Leave the token blank to keep the one already saved.</div>
+    <div class="modal-desc" id="cred-intro">Your own API token for the console selected in the top bar (<b id="cred-console">—</b>). Console names and Base URLs are shared with everyone using this repo; tokens are personal and never shared. Leave the token blank to keep the one already saved.</div>
     <div class="secret-note" role="note"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div><b>Saved on this computer only.</b> Tokens go into <span class="mono">~/.config/s1am/config</span>, readable by your user account only. They are never sent to the browser or anywhere but the console itself, never logged and never shown again: once saved, a token cannot be viewed or copied from s1am. To change one, paste a new token; it replaces the old.</div></div>
     <div class="form-grid" style="grid-template-columns: 1fr;">
       <div class="form-group">
@@ -1115,6 +1115,9 @@
         <label for="ac-prefix">Auth Prefix</label>
         <input type="text" id="ac-prefix" value="APIToken" placeholder="APIToken">
       </div>
+      <label class="checkbox-row" title="Writes the name, Base URL and prefix (never the token) to src/s1am/shared_consoles.json. Commit that file and everyone using the repo sees the console and adds their own token.">
+        <input type="checkbox" id="ac-share" checked> Share the name and Base URL with everyone using this repo (never the token)
+      </label>
     </div>
     <div class="modal-desc" id="ac-error" style="color:var(--error);display:none;"></div>
     <div class="modal-footer">
@@ -2000,7 +2003,8 @@ let currentTab = "json";
 
     // Auto-open credentials only when no tokens exist anywhere (session, env, or any saved profile)
     if (!statusRes.has_saved_tokens) {
-      setTimeout(() => statusRes.active_profile ? openCredModal() : document.getElementById("add-console-btn").click(), 300);
+      // With consoles in the list (shared_consoles.json), a new user picks one and adds their own token.
+      setTimeout(() => (statusRes.active_profile || (profilesRes.profiles || []).length) ? openCredModal() : document.getElementById("add-console-btn").click(), 300);
     }
   } catch (e) {
     console.error("Boot error:", e);
@@ -2084,8 +2088,9 @@ function populateProfiles(profiles, activeProfile) {
   for (const p of _allProfiles) {
     const opt = document.createElement("option");
     opt.value = p.id;
-    opt.textContent = p.name;
-    opt.title = p.url || "";
+    // A shared console this user has no token for yet: picking it opens Credentials to add their own.
+    opt.textContent = p.has_token === false ? `${p.name} (add your token)` : p.name;
+    opt.title = (p.url || "") + (p.has_token === false ? " · no token saved on this computer yet" : "");
     if (p.id === activeProfile) opt.selected = true;
     sel.appendChild(opt);
   }
@@ -2186,6 +2191,7 @@ document.getElementById("add-console-btn").addEventListener("click", () => {
   document.getElementById("ac-url").value    = "";
   document.getElementById("ac-token").value  = "";
   document.getElementById("ac-prefix").value = "APIToken";
+  document.getElementById("ac-share").checked = true;
   document.getElementById("ac-error").style.display = "none";
   _acTouched.clear(); _acValidate();
   document.getElementById("add-console-modal").classList.remove("hidden");
@@ -2253,7 +2259,7 @@ document.getElementById("ac-save-btn").addEventListener("click", async () => {
   const r = await fetch("/api/console", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, base_url: url, api_token: token, auth_prefix: prefix }),
+    body: JSON.stringify({ name, base_url: url, api_token: token, auth_prefix: prefix, share: document.getElementById("ac-share").checked }),
   }).then(res => res.json());
 
   if (!r.success) {
@@ -3714,9 +3720,10 @@ async function openCredModal() {
     document.getElementById("cred-save-btn").disabled = noConsole;
     if (noConsole) {
       const e = document.getElementById("cred-error");
-      e.textContent = "Pick a console in the top bar first, or add one with the + button next to it."; e.style.display = "block";
+      e.textContent = "Pick your console from the dropdown in the top bar, then paste your own API token here. Not listed? Add it with the + button next to the dropdown."; e.style.display = "block";
     }
     // Only whether a token is saved, and where: the token itself never comes back from the server.
+    document.getElementById("ci-token").placeholder = creds.mgmt_set ? "Paste a new token to replace the saved one" : "Paste your API token for this console";
     document.getElementById("ci-token-src").innerHTML = creds.mgmt_set
       ? (creds.mgmt_source === "env"
           ? `<span style="color:var(--success)">● Token set by the S1_API_TOKEN environment variable (hidden)</span>`
@@ -3762,6 +3769,10 @@ document.getElementById("cred-save-btn").addEventListener("click", async () => {
   if (!r.ok || d.success === false) { errEl.textContent = d.error || `Not saved (HTTP ${r.status}).`; errEl.style.display = "block"; return; }
 
   await refreshStatus();
+  if (token) {   // the dropdown drops "(add your token)" for this console
+    const pr = await fetch("/api/profiles").then(x => x.json()).catch(() => null);
+    if (pr) populateProfiles(pr.profiles, document.getElementById("profile-select").value);
+  }
   closeCredModal();
 });
 

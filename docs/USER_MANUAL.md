@@ -36,11 +36,12 @@ s1am runs on your own computer: a small web server plus a browser page at http:/
 2. Start it: double-click Start s1am.command (Mac; from a ZIP the first time right-click > Open) or Start s1am.bat (Windows). In a terminal: ./scripts/start.sh (Mac) or scripts\start.bat (Windows).
 3. The first run sets everything up: if no Python 3.11+ is found it offers to install one (answer Y), then it creates the .venv folder and installs the packages. This takes a few minutes once; later starts take seconds.
 4. Your browser opens at http://127.0.0.1:5173. If it does not, open that address yourself. Use --port 8080 for another port and --no-browser to skip opening the browser.
-5. If no token is saved anywhere yet, the Credentials dialog opens by itself. Close it and click the + (Add console) button next to the Console picker in the top bar instead, so the console is saved for next time.
-6. Fill in Console Name (for example USEA1), Base URL (https://your-tenant.sentinelone.net) and MGMT API Token, leave Auth Prefix as APIToken, and click Add Console. The new console becomes the active one.
-7. Check the MGMT chip in the top bar: a lit dot means the active console has a token. Pages that need a token you do not have are greyed out on Home.
-8. Pick a page from the sidebar or the Home page and click Run (or use the page's own buttons).
-9. To stop the portal: Ctrl+C in its window, or ./scripts/stop.sh (Mac) / scripts\stop.bat (Windows) in the project folder. It refuses while a usage or churn sync is running unless you add --force.
+5. If no token is saved yet, the Credentials dialog opens by itself. The Console picker already lists the team's consoles (from src/s1am/shared_consoles.json in the repo); the ones you have no token for say (add your token).
+6. Pick your console in the Console picker. The Credentials dialog opens with its Base URL filled in: paste your own MGMT API token and click Save. Repeat for each console you use. Your token is saved on your computer only; other people using the repo add their own.
+7. A console that is not listed: click the + (Add console) button next to the Console picker, fill in Console Name (for example USEA1), Base URL (https://your-tenant.sentinelone.net) and your MGMT API Token, leave Auth Prefix as APIToken, and click Add Console.
+8. Check the MGMT chip in the top bar: a lit dot means the active console has a token. Pages that need a token you do not have are greyed out on Home.
+9. Pick a page from the sidebar or the Home page and click Run (or use the page's own buttons).
+10. To stop the portal: Ctrl+C in its window, or ./scripts/stop.sh (Mac) / scripts\stop.bat (Windows) in the project folder. It refuses while a usage or churn sync is running unless you add --force.
 
 **On the screen**
 
@@ -79,17 +80,18 @@ scripts\features.bat
 
 ## Consoles and credentials
 
-Every SentinelOne command runs against the console chosen in the Console picker in the top bar. A console is a saved profile: a name, a base URL and its tokens. Use the top bar to switch, add and rename consoles, and the Credentials dialog to set tokens for the active console.
+Every SentinelOne command runs against the console chosen in the Console picker in the top bar. A console is a name and a base URL, shared with everyone using the repo through src/s1am/shared_consoles.json, plus your own token, saved on your computer only. Use the top bar to switch, add and rename consoles, and the Credentials dialog to set tokens for the active console.
 
 **Before you start:** A MGMT API token for each SentinelOne console you want to use. That one token is all s1am needs: usage metering and data-lake (PowerQuery) queries use it too.
 
 **Steps**
 
-1. To add a console: click + next to the Console picker, enter Console Name, Base URL, MGMT API Token and Auth Prefix, and click Add Console.
-2. To switch: pick a console in the Console picker. Commands, the Accounts table and Edit Account then use that console. If the console has no token at all, the Credentials dialog opens.
-3. To give a console a friendlier name: click the pencil (Rename consoles), type a name next to each profile ID and click Save Names. Leave a name blank to show the profile ID.
-4. To open the console itself in SentinelOne: click the arrow button next to the picker.
-5. To set or replace the active console's token: click Credentials in the top bar, paste the token and click Save. It is saved on this computer and cannot be shown again.
+1. To use a listed console for the first time: pick it in the Console picker (it says (add your token)), paste your own token in the Credentials dialog that opens, and click Save.
+2. To add a console: click + next to the Console picker, enter Console Name, Base URL, MGMT API Token and Auth Prefix, and click Add Console. With Share ticked (the default) the name, Base URL and prefix, never the token, are added to src/s1am/shared_consoles.json; commit that file so the rest of the team sees the console.
+3. To switch: pick a console in the Console picker. Commands, the Accounts table and Edit Account then use that console. If the console has no token at all, the Credentials dialog opens.
+4. To give a console a friendlier name: click the pencil (Rename consoles), type a name next to each profile ID and click Save Names. Leave a name blank to show the profile ID.
+5. To open the console itself in SentinelOne: click the arrow button next to the picker.
+6. To set or replace the active console's token: click Credentials in the top bar, paste the token and click Save. It is saved on this computer and cannot be shown again.
 
 **On the screen**
 
@@ -98,7 +100,8 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 | Console picker | The active console. Hover to see its URL. Every single-console command runs against it. |
 | Open console (arrow button) | Opens the active console's own web address in a new browser tab. Shown only when the console has a URL. |
 | + (Add console) | Opens the Add Console dialog. |
-| Add Console dialog | Console Name (letters, digits, - _ . only, no spaces, up to 40 characters; names such as salesforce, eap, usage, churn, web, marketplace and default are reserved), Base URL (must be https; a non-sentinelone.net address gets a warning), MGMT API Token (optional, can be added later), Auth Prefix (default APIToken). Saves the console to ~/.config/s1am/config. |
+| Add Console dialog | Console Name (letters, digits, - _ . only, no spaces, up to 40 characters; names such as salesforce, eap, usage, churn, web, marketplace and default are reserved), Base URL (must be https; a non-sentinelone.net address gets a warning), MGMT API Token (optional, can be added later), Auth Prefix (default APIToken). Share the name and Base URL (on by default): also adds the name, URL and prefix, never the token, to the repo's src/s1am/shared_consoles.json. Saves the console and your token to ~/.config/s1am/config. |
+| (add your token) in the Console picker | A console from the shared list that you have no token for yet. Picking it opens the Credentials dialog to add yours. |
 | Pencil (Rename consoles) | Opens Rename Consoles: a display name per profile ID. Saved in ~/.config/s1am/web_labels.json. The profile ID itself does not change. |
 | MGMT chip | Dot lit when the active console has a MGMT API token; reads MGMT - no token otherwise. Accounts, Sites, Agents and Advanced commands use this token. |
 | Credentials (key button) | Opens the Credentials dialog for the active console. Also reachable from Preferences > API credentials. |
@@ -108,7 +111,7 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 | Save / Cancel | Save writes the Base URL, token and Auth Prefix to the active console's profile in ~/.config/s1am/config and clears the token field. Cancel closes without changes. |
 | Greyed page or disabled Run | Hover to see why: no console picked, no credentials saved for the console, or no MGMT token. |
 
-**Data:** Consoles added with Add Console are written to ~/.config/s1am/config (one section per console with s1_base_url, s1_api_token, s1_auth_prefix), owner-only. The Credentials dialog saves to the same profile. Tokens are write-only: once saved they are never sent to the browser, never kept in the browser cookie, never written to a log and never shown again, in any screen or download; the only place they are sent is the console itself, with each API call. On macOS and Linux the file is readable by your user account only (s1am resets it to that at every start); on Windows it sits in your user profile. Display names go to ~/.config/s1am/web_labels.json. Tokens are never sent back to the page. Where tokens are found, in order: environment variables (S1_BASE_URL, S1_API_TOKEN, S1_AUTH_PREFIX), then the console's section in the config file.
+**Data:** The team's console names, Base URLs and auth prefixes are in the repo, in src/s1am/shared_consoles.json; it never holds a token. Your own console settings and tokens are written to ~/.config/s1am/config (one section per console with s1_base_url, s1_api_token, s1_auth_prefix), owner-only. The Credentials dialog saves to the same profile. Tokens are write-only: once saved they are never sent to the browser, never kept in the browser cookie, never written to a log and never shown again, in any screen or download; the only place they are sent is the console itself, with each API call. On macOS and Linux the file is readable by your user account only (s1am resets it to that at every start); on Windows it sits in your user profile. Display names go to ~/.config/s1am/web_labels.json. Tokens are never sent back to the page. Where tokens are found, in order: environment variables (S1_BASE_URL, S1_API_TOKEN, S1_AUTH_PREFIX), then the console's section in the config file.
 
 **Command line:** `python -m s1am --profile USEA1 <command> uses the console saved as [USEA1] in ~/.config/s1am/config; without --profile the CLI uses the S1_* environment variables and asks for the token if none is set.`
 

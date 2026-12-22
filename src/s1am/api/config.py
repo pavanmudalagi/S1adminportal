@@ -5,6 +5,61 @@ from getpass import getpass
 from pathlib import Path
 
 _CONFIG_FILE = Path.home() / ".config" / "s1am" / "config"
+# Consoles everyone using this copy of the repo can pick: name, display label, base URL and auth prefix only.
+# Never tokens: each user saves their own token in their own ~/.config/s1am/config.
+_SHARED_CONSOLES = Path(__file__).resolve().parent.parent / "shared_consoles.json"
+
+
+def _shared_path():
+    return Path(os.environ.get("S1AM_SHARED_CONSOLES") or _SHARED_CONSOLES)
+
+
+def shared_consoles():
+    """{name: {"label", "base_url", "auth_prefix"}} from shared_consoles.json ({} if missing or unreadable)."""
+    import json
+    try:
+        data = json.loads(_shared_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    out = {}
+    for c in (data.get("consoles") if isinstance(data, dict) else None) or []:
+        if not isinstance(c, dict):
+            continue
+        name, url = str(c.get("name") or "").strip(), str(c.get("base_url") or "").strip().rstrip("/")
+        if name and url.startswith("https://"):
+            out[name] = {"label": str(c.get("label") or "").strip(), "base_url": url,
+                         "auth_prefix": str(c.get("auth_prefix") or "").strip()}
+    return out
+
+
+def add_shared_console(name, base_url, auth_prefix="", label=""):
+    """Add or update one console in shared_consoles.json (no token, ever). Returns False if the file can't be written."""
+    import json
+    path = _shared_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except Exception:
+        return False
+    if not isinstance(data, dict):
+        return False
+    rows = [c for c in (data.get("consoles") or []) if isinstance(c, dict)]
+    row = next((c for c in rows if str(c.get("name") or "").lower() == name.lower()), None)
+    if row is None:
+        row = {"name": name}
+        rows.append(row)
+    row["base_url"] = base_url.rstrip("/")
+    if auth_prefix:
+        row["auth_prefix"] = auth_prefix
+    if label:
+        row["label"] = label
+    data["consoles"] = rows
+    data.setdefault("_comment", "Console names and URLs shared by everyone using this repo. No tokens here: each user "
+                                "saves their own in ~/.config/s1am/config from the Credentials dialog.")
+    try:
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    except OSError:
+        return False
+    return True
 
 
 class Config:
@@ -25,16 +80,18 @@ class Config:
         self._prompt_missing_values()
 
     def _load_section(self, section, required):
+        shared = shared_consoles().get(section)
         cfg_path = Path(str(_CONFIG_FILE))
-        if not cfg_path.exists():
-            if required:
-                raise ValueError(f"Profile '{section}' not found in config file (file does not exist).")
-            return
         parser = configparser.ConfigParser()
-        parser.read(str(cfg_path))
+        if cfg_path.exists():
+            parser.read(str(cfg_path))
         if not parser.has_section(section):
+            if shared:
+                self._fill_shared(shared)
+                return
             if required:
-                raise ValueError(f"Profile '{section}' not found in config file.")
+                raise ValueError(f"Profile '{section}' not found in config file"
+                                 + ("." if cfg_path.exists() else " (file does not exist)."))
             return
         # File values fill in only what env vars left empty
         if not self.base_url         and parser.has_option(section, "s1_base_url"):
@@ -45,6 +102,15 @@ class Config:
             self.powerquery_token = parser.get(section, "s1_powerquery_token")
         if not self.auth_prefix      and parser.has_option(section, "s1_auth_prefix"):
             self.auth_prefix      = parser.get(section, "s1_auth_prefix").strip()
+        if shared:
+            self._fill_shared(shared)
+
+    def _fill_shared(self, shared):
+        """A console from shared_consoles.json: its URL and prefix fill what the user's own profile left empty."""
+        if not self.base_url:
+            self.base_url = shared["base_url"]
+        if not self.auth_prefix:
+            self.auth_prefix = shared["auth_prefix"]
 
     @classmethod
     def section(cls, name):
@@ -71,6 +137,21 @@ class Config:
         """Profiles that are SentinelOne consoles: sections with an s1_base_url. The other sections
         ([salesforce], [eap], [usage], [churn], [web] …) hold settings for other features."""
         return [p for p in (cls.list_profiles() or []) if str((cls.section(p) or {}).get("s1_base_url") or "").strip()]
+
+    @classmethod
+    def list_all_consoles(cls):
+        """For the console dropdown: the shared consoles in their file order (whether or not this user has a token
+        for them yet), then the user's own consoles that are not shared. A name the user's config uses for a
+        settings section ([salesforce] …) is never a console."""
+        own = cls.list_consoles()
+        own_l = {p.lower(): p for p in own}
+        sections = {p.lower() for p in (cls.list_profiles() or [])}
+        out = [own_l.get(n.lower(), n) for n in shared_consoles() if n.lower() in own_l or n.lower() not in sections]
+        return out + [p for p in own if p.lower() not in {n.lower() for n in out}]
+
+    @classmethod
+    def has_token(cls, name):
+        return bool(str((cls.section(name) or {}).get("s1_api_token") or "").strip())
 
     @classmethod
     def save_profile(cls, name, base_url="", api_token="", pq_token="", auth_prefix=""):

@@ -109,6 +109,7 @@ of Graph: copies into a synced OneDrive folder (no Entra app), verifies SHA-256,
 
 - The server answers only to loopback `Host` values and rejects POST/PUT/PATCH/DELETE without `X-S1AM: 1` (`_local_only` in `app.py`). The page's `fetch` wrapper adds the header; `tests/conftest.py` makes the Flask test client send it.
 - Real SentinelOne writes from the UI (`/api/account-save`, `/api/account-create`, `/api/account-policy`) default to a dry run; a real write (any console) needs Dry run unticked and a confirm in the page. The Staging-only rule (`_is_staging_console`: the URL host must say staging) applies to Agent release publishing only. Real writes are audited in the EAP audit table (`_s1_write_audit`, payload hashed).
+- Consoles are shared, tokens are not: `src/s1am/shared_consoles.json` (name, base_url, auth_prefix, label) fills the dropdown for everyone; `Config` uses it as the fallback for a console missing from the user's own config (`list_all_consoles`, `has_token`). `/api/console` adds to it unless `share` is false. Tests point `S1AM_SHARED_CONSOLES` at a temp file (conftest).
 - Tokens are write-only: `/api/credentials` POST saves to the active profile (`Config.save_profile`, 0600) and nothing returns them; never put a token in `session` (a `before_request` purges old ones) or a log. `harden_local_files()` re-applies 0600/0700 at start. `tests/test_secrets.py` checks this.
 - Links built from data go through `_safeUrl` (https only). Spreadsheet cells that may start with `=` get `data_type = "s"`; CSV text goes through `_csv_safe`.
 

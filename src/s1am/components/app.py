@@ -638,22 +638,26 @@ def _save_labels(labels: dict) -> None:
 @app.route("/api/profiles")
 def get_profiles():
     """List all profiles from ~/.config/s1am/config, enriched with display names."""
+    from s1am.api.config import Config, shared_consoles
     try:
-        from s1am.api.config import Config
-        profile_ids = Config.list_consoles()   # consoles only: [salesforce], [eap] … are not consoles
+        # The user's own consoles, then the shared ones from shared_consoles.json they have no token for yet.
+        # Consoles only: [salesforce], [eap] … are not consoles.
+        profile_ids = Config.list_all_consoles()
     except Exception:
         profile_ids = []
-    labels = _load_labels()
+    labels, shared = _load_labels(), shared_consoles()
 
     def url_of(p):
         try:
-            return (Config.section(p).get("s1_base_url") or "").rstrip("/")
+            return (Config.section(p).get("s1_base_url") or (shared.get(p) or {}).get("base_url") or "").rstrip("/")
         except Exception:
             return ""
-    # url = the console's base URL so the UI can turn every console name into a link (no tokens here)
+    # url = the console's base URL so the UI can turn every console name into a link; has_token says only
+    # whether this user has saved a token for it (never the token).
     return jsonify({
         "profiles": [
-            {"id": p, "name": labels.get(p) or p, "url": url_of(p)}
+            {"id": p, "name": labels.get(p) or (shared.get(p) or {}).get("label") or p, "url": url_of(p),
+             "has_token": Config.has_token(p), "shared": p in shared}
             for p in profile_ids
         ]
     })
@@ -721,10 +725,15 @@ def add_console():
     if err:
         return jsonify({"success": False, "error": err}), 400
 
+    if any(c in api_token + auth_prefix for c in "\r\n"):
+        return jsonify({"success": False, "error": "The token must be on one line."}), 400
     try:
-        from s1am.api.config import Config
+        from s1am.api.config import Config, add_shared_console
         Config.save_profile(name, base_url=base_url, api_token=api_token, auth_prefix=auth_prefix)
-        return jsonify({"success": True, "name": name})
+        # Name, URL and prefix (never the token) go into the repo's shared_consoles.json, so everyone using
+        # this copy of the repo sees the console and only has to add their own token.
+        shared = bool(data.get("share", True)) and add_shared_console(name, base_url, auth_prefix)
+        return jsonify({"success": True, "name": name, "shared": shared})
     except Exception as exc:
         return jsonify({"success": False, "error": str(exc)}), 500
 

@@ -19,8 +19,9 @@ def test_profiles_carry_console_url_but_never_tokens(api):
     r = api.get("/api/profiles")
     assert r.status_code == 200
     profiles = {p["id"]: p for p in r.json["profiles"]}
-    assert profiles["Staging"] == {"id": "Staging", "name": "Staging console", "url": "https://usea1-nabl-staging.sentinelone.net"}
-    assert profiles["EUCE1"]["url"] == "https://euce1-x.sentinelone.net" and "secret" not in r.data.decode()
+    assert profiles["Staging"] == {"id": "Staging", "name": "Staging console", "url": "https://usea1-nabl-staging.sentinelone.net",
+                                   "has_token": False, "shared": False}
+    assert profiles["EUCE1"]["url"] == "https://euce1-x.sentinelone.net" and profiles["EUCE1"]["has_token"] is True and "secret" not in r.data.decode()
     # [salesforce] and [eap] are settings sections, not consoles: never in the console pickers or "All Consoles"
     assert set(profiles) == {"Staging", "EUCE1"}
 

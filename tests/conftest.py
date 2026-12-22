@@ -22,3 +22,5 @@ import pytest as _pytest
 def _all_features(monkeypatch, tmp_path):
     monkeypatch.setenv("S1AM_FEATURES", "all")
     monkeypatch.setenv("S1AM_FEATURES_FILE", str(tmp_path / "features.json"))
+    # Tests never read or change the repo's shared console list.
+    monkeypatch.setenv("S1AM_SHARED_CONSOLES", str(tmp_path / "shared_consoles.json"))

@@ -1,0 +1,80 @@
+{
+  "_comment": "Console names and URLs shared by everyone using this repo. No tokens here: each user saves their own in ~/.config/s1am/config from the Credentials dialog.",
+  "consoles": [
+    {
+      "name": "CACE1",
+      "base_url": "https://cace1-nabl10.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "USEA1",
+      "base_url": "https://usea1-swprd1.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "USEA2",
+      "base_url": "https://usea1-swprd2.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "USEA3",
+      "base_url": "https://usea1-swprd5.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "USEA4",
+      "base_url": "https://usea1-nabl9.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "USEA5",
+      "base_url": "https://usea1-nabl11.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "EUCE1",
+      "base_url": "https://euce1-swprd2.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "EUCE2",
+      "base_url": "https://euce1-swprd6.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "EUCE3",
+      "base_url": "https://euce1-nabl8.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "APNE1",
+      "base_url": "https://apne1-swprd3.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "APNE2",
+      "base_url": "https://apne1-swprd7.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "APSE2",
+      "base_url": "https://apse2-nabl12.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "Staging",
+      "base_url": "https://usea1-nabl-staging.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "010",
+      "base_url": "https://euce1-010.sentinelone.net",
+      "auth_prefix": "APIToken"
+    },
+    {
+      "name": "solarse",
+      "base_url": "https://usea1-solarses.sentinelone.net",
+      "auth_prefix": "APIToken"
+    }
+  ]
+}
