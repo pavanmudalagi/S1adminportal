@@ -194,7 +194,12 @@ console switcher opens the active console. `/api/profiles` carries the base URL 
 - A Base URL typed into ⚙ Settings for another host never borrows the saved token; type that console's token too.
 - Raw API Call accepts a full URL only on the console's own host.
 - Spreadsheet exports keep text that looks like a formula (`=…`, `+…`, `@…`) as text; CSV exports prefix it with `'`.
-- `~/.config/s1am/config` is written owner-only (0600).
+- API tokens are saved on this computer only, in `~/.config/s1am/config` (owner-only, 0600; the folder 0700). Tokens are
+  write-only: the Credentials and Add Console dialogs save them to the console's profile, and after that no screen, API
+  response, download, browser cookie or log ever contains them. Each one leaves the computer only in the API calls to its
+  own console. At every start s1am resets the token files (`config`, `.env`, `web_secret.key`, `prompt_keys.json`,
+  `sf_tokens.json`) and the folder to owner-only if something loosened them. To change a token, paste a new one.
+  The file itself is plain text readable by your own user account (and administrators); keep the folder private.
 After pulling this change, refresh any open portal tab: a page loaded before it does not send the header.
 
 ## Accounts page

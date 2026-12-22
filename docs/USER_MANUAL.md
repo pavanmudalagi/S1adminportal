@@ -89,7 +89,7 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 2. To switch: pick a console in the Console picker. Commands, the Accounts table and Edit Account then use that console. If the console has no token at all, the Credentials dialog opens.
 3. To give a console a friendlier name: click the pencil (Rename consoles), type a name next to each profile ID and click Save Names. Leave a name blank to show the profile ID.
 4. To open the console itself in SentinelOne: click the arrow button next to the picker.
-5. To set or replace a token for this browser session: click Credentials in the top bar, paste the token and click Save.
+5. To set or replace the active console's token: click Credentials in the top bar, paste the token and click Save. It is saved on this computer and cannot be shown again.
 
 **On the screen**
 
@@ -103,12 +103,12 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 | MGMT chip | Dot lit when the active console has a MGMT API token; reads MGMT - no token otherwise. Accounts, Sites, Agents and Advanced commands use this token. |
 | Credentials (key button) | Opens the Credentials dialog for the active console. Also reachable from Preferences > API credentials. |
 | Credentials dialog: Base URL | Required. The console address the tokens below belong to. |
-| Credentials dialog: MGMT API Token | Paste to override. Under the field it says where the current token comes from (config file, env or session); leave it blank to keep that one. |
+| Credentials dialog: MGMT API Token | Write-only. Under the field it says whether a token is saved (Token saved on this computer, or set by the S1_API_TOKEN environment variable), never the token itself. Paste a new token to replace it; leave it blank to keep it. |
 | Credentials dialog: Auth Prefix | Text put in front of the token in the Authorization header; APIToken by default. |
-| Save / Cancel | Save keeps the values for this browser session only; it does not write the config file. Cancel closes without changes. |
+| Save / Cancel | Save writes the Base URL, token and Auth Prefix to the active console's profile in ~/.config/s1am/config and clears the token field. Cancel closes without changes. |
 | Greyed page or disabled Run | Hover to see why: no console picked, no credentials saved for the console, or no MGMT token. |
 
-**Data:** Consoles added with Add Console are written to ~/.config/s1am/config (one section per console with s1_base_url, s1_api_token, s1_auth_prefix), owner-only. Values typed in the Credentials dialog are kept only in the browser session cookie (signed with ~/.config/s1am/web_secret.key) and are dropped when you switch console or the browser session ends. Display names go to ~/.config/s1am/web_labels.json. Tokens are never sent back to the page. Where tokens are found, in order: Credentials dialog (session), then environment variables (S1_BASE_URL, S1_API_TOKEN, S1_POWERQUERY_TOKEN, S1_AUTH_PREFIX), then the console's section in the config file.
+**Data:** Consoles added with Add Console are written to ~/.config/s1am/config (one section per console with s1_base_url, s1_api_token, s1_auth_prefix), owner-only. The Credentials dialog saves to the same profile. Tokens are write-only: once saved they are never sent to the browser, never kept in the browser cookie, never written to a log and never shown again, in any screen or download; the only place they are sent is the console itself, with each API call. On macOS and Linux the file is readable by your user account only (s1am resets it to that at every start); on Windows it sits in your user profile. Display names go to ~/.config/s1am/web_labels.json. Tokens are never sent back to the page. Where tokens are found, in order: environment variables (S1_BASE_URL, S1_API_TOKEN, S1_AUTH_PREFIX), then the console's section in the config file.
 
 **Command line:** `python -m s1am --profile USEA1 <command> uses the console saved as [USEA1] in ~/.config/s1am/config; without --profile the CLI uses the S1_* environment variables and asks for the token if none is set.`
 
@@ -255,7 +255,7 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 
 **Steps**
 
-1. Keep the ~/.config/s1am folder private: it holds your console tokens and other keys.
+1. Keep the ~/.config/s1am folder private: it holds your console tokens and other keys. s1am makes the token files readable by your user account only at every start (macOS/Linux), and never shows a saved token again.
 2. Use the dry run first on pages that change things, and read the payload it shows.
 3. Account edits are a dry run until you untick Dry run and confirm; check which console you are on first.
 
@@ -274,11 +274,11 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 | ~/.config/s1am/sf_tokens.json, msgraph_token_cache.json | Salesforce and Microsoft sign-in tokens, so later syncs do not ask again. |
 | ~/.config/s1am/prompt_keys.json, prompt.db | Prompt Security API keys (owner-only) and the Prompt Tenants audit. |
 | ~/.config/s1am/releases.db, release_rules.json, release_work/ | Agent Release Publisher: releases and audit, per-OS rules, and downloaded packages. |
-| Session cookie | Holds the active console and anything typed in Credentials, signed with web_secret.key. Never readable by other sites. |
+| Session cookie | Holds only which console is active, signed with web_secret.key. No token is ever put in it; a cookie from an older version that held one is cleaned on the next request. |
 | Loopback only | The server answers only to 127.0.0.1, localhost or [::1]; any other host name gets 403. It will not start on another address unless S1AM_ALLOW_REMOTE=1 is set. |
 | X-S1AM header guard | Every change request (POST, PUT, PATCH, DELETE) must carry the header X-S1AM: 1. The page adds it; other web sites cannot, so they cannot drive the portal. |
 | Dry run by default | Edit Account saves, new accounts and account policy changes are a dry run by default: they check the change and show the payload but write nothing. Untick Dry run to write for real, on any console; the page asks you to confirm first, naming the console. Each real write is recorded in the audit table, with the payload hashed. (Agent releases are different: packages are taken from the Staging console only.) |
-| Writes outside the Staging rule | New Account is a dry run except on the Staging console, like Edit Account. Raw API Call sends exactly what you type; tick its Dry Run box to only preview. Other pages that write (Prompt Tenants, EAP provisioning, Agent releases) have their own dry run or Approve step. |
+| Other writes | Raw API Call sends exactly what you type; tick its Dry Run box to only preview. Other pages that write (Prompt Tenants, EAP provisioning, Agent releases) have their own dry run or Approve step. |
 
 **Data:** Nothing leaves this computer except calls to the services the page you use needs: your SentinelOne consoles (MGMT API and PowerQuery), and, on their pages only, Salesforce, Microsoft (Forms workbook, OneDrive), Prompt Security and Jira. Tokens are never sent back to the page or written to logs; the page only gets console URLs. Error messages show file paths relative to your home folder. Pages in the browser store only display choices in local storage.
 

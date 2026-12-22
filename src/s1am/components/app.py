@@ -499,29 +499,29 @@ def _active_profile():
     return session.get("profile") or None
 
 
+_SECRET_SESSION_KEYS = ("api_token", "pq_token", "base_url", "auth_prefix")
+
+
+@app.before_request
+def _no_secrets_in_the_cookie():
+    """Tokens are never kept in the browser. Older versions put Credentials-dialog values in the (signed, not
+    encrypted) session cookie; drop them so a cookie from before this change no longer carries a token."""
+    if any(k in session for k in _SECRET_SESSION_KEYS):
+        for k in _SECRET_SESSION_KEYS:
+            session.pop(k, None)
+
+
 def _resolved_creds():
     """
-    Return (base_url, api_token, pq_token, auth_prefix) with priority:
-      session overrides  >  environment variables  >  active profile's config file values
+    Return (base_url, api_token, pq_token, auth_prefix) for the active console:
+      environment variables  >  the active profile's section in ~/.config/s1am/config
+    Tokens live only on this computer (the config file, owner-only) and are never sent to the browser.
     """
     cfg = _load_config_silent(profile=_active_profile())
-    file_url    = cfg.base_url          if cfg else ""
-    file_token  = cfg.api_token         if cfg else ""
-    file_pq     = cfg.powerquery_token  if cfg else ""
-    file_prefix = cfg.auth_prefix       if cfg else ""
-
-    base_url    = session.get("base_url")    or os.environ.get("S1_BASE_URL", "")         or file_url
-    saved_url = os.environ.get("S1_BASE_URL", "") or file_url
-    from urllib.parse import urlparse as _up
-    if session.get("base_url") and _up(session["base_url"]).netloc.lower() != _up(saved_url).netloc.lower():
-        # A session URL on another host never borrows the saved token: it would be sent to that host.
-        api_token = session.get("api_token") or ""
-        pq_token  = session.get("pq_token") or ""
-    else:
-        api_token   = session.get("api_token")   or os.environ.get("S1_API_TOKEN", "")        or file_token
-        pq_token    = session.get("pq_token")    or os.environ.get("S1_POWERQUERY_TOKEN", "") or file_pq
-    auth_prefix = session.get("auth_prefix") or os.environ.get("S1_AUTH_PREFIX", "")      or file_prefix
-
+    base_url    = os.environ.get("S1_BASE_URL", "")         or (cfg.base_url          if cfg else "")
+    api_token   = os.environ.get("S1_API_TOKEN", "")        or (cfg.api_token         if cfg else "")
+    pq_token    = os.environ.get("S1_POWERQUERY_TOKEN", "") or (cfg.powerquery_token  if cfg else "")
+    auth_prefix = os.environ.get("S1_AUTH_PREFIX", "")      or (cfg.auth_prefix       if cfg else "")
     return base_url, api_token, pq_token, auth_prefix
 
 
@@ -609,7 +609,7 @@ def _status_payload():
         "base_url":          base_url,
         "active_profile":    profile,
         "console_state":     state,
-        "has_session_creds": bool(session.get("api_token") or session.get("pq_token")),
+        "has_session_creds": False,
         "has_saved_tokens":  mgmt_ok or pq_ok or _any_profile_has_token(),
     }
 
@@ -2056,47 +2056,43 @@ def eap_sf_login():
 
 @app.route("/api/credentials", methods=["GET"])
 def get_credentials():
-    """Return resolved credential info for the settings modal (tokens masked)."""
-    base_url, api_token, pq_token, auth_prefix = _resolved_creds()
-    def _src(sess_key, env_key, file_val):
-        if session.get(sess_key): return "session"
-        if os.environ.get(env_key): return "env"
-        if file_val: return "config file"
-        return "none"
-    cfg = _load_config_silent(profile=_active_profile())
+    """What the Credentials dialog shows: whether a token is saved and where. Never the token itself."""
+    base_url, api_token, _pq, auth_prefix = _resolved_creds()
+    profile = _active_profile()
+    cfg = _load_config_silent(profile=profile)
+    src = "env" if os.environ.get("S1_API_TOKEN") else "config file" if (cfg and cfg.api_token) else "none"
+    from s1am.api.config import _CONFIG_FILE
     return jsonify({
-        "base_url":      base_url,
-        "auth_prefix":   auth_prefix or "APIToken",
-        "active_profile": _active_profile(),
-        "mgmt_source":   _src("api_token", "S1_API_TOKEN",          cfg.api_token        if cfg else ""),
-        "pq_source":     _src("pq_token",  "S1_POWERQUERY_TOKEN",   cfg.powerquery_token if cfg else ""),
-        "mgmt_set":      bool(api_token),
-        "pq_set":        bool(pq_token),
+        "base_url":       base_url,
+        "auth_prefix":    auth_prefix or "APIToken",
+        "active_profile": profile,
+        "mgmt_source":    src,
+        "mgmt_set":       bool(api_token),
+        "saved_in":       str(_CONFIG_FILE),
     })
 
 
 @app.route("/api/credentials", methods=["POST"])
 def save_credentials():
+    """Save the active console's Base URL, MGMT token and auth prefix to its profile in ~/.config/s1am/config
+    (owner-only). A blank token keeps the saved one. The token is write-only: nothing ever sends it back."""
     data = request.get_json() or {}
-    if data.get("base_url"):
-        err = _console_input_error("x", str(data["base_url"]).strip().rstrip("/"))
+    profile = _active_profile()
+    if not profile:
+        return jsonify({"success": False, "error": "Pick a console in the top bar first, or add one with +."}), 400
+    base_url = str(data.get("base_url") or "").strip().rstrip("/")
+    token = str(data.get("api_token") or "").strip()
+    prefix = str(data.get("auth_prefix") or "").strip()
+    if base_url:
+        err = _console_input_error(profile, base_url)
         if err:
             return jsonify({"success": False, "error": err}), 400
-    for key in ("base_url", "api_token", "pq_token", "auth_prefix"):
-        val = data.get(key)
-        if val is not None:
-            if val:
-                session[key] = val
-            else:
-                session.pop(key, None)
-    return jsonify({"success": True})
-
-
-@app.route("/api/credentials", methods=["DELETE"])
-def clear_credentials():
-    for key in ("base_url", "api_token", "pq_token", "auth_prefix"):
-        session.pop(key, None)
-    return jsonify({"success": True})
+    if any(c in token + prefix for c in "\r\n"):
+        return jsonify({"success": False, "error": "The token must be on one line."}), 400
+    from s1am.api.config import Config
+    Config.save_profile(profile, base_url=base_url, api_token=token, auth_prefix=prefix)
+    _log.info("[credentials] console=%s saved%s", profile, " (new token)" if token else "")
+    return jsonify({"success": True, "token_saved": bool(token)})
 
 
 _TIME_RE = re.compile(r"^(\d+\s*[smhdw]|\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?|\d{10,13})$", re.I)
@@ -3354,8 +3350,34 @@ def is_server_process(reload):
     return not reload or os.environ.get("WERKZEUG_RUN_MAIN") == "true"
 
 
+# Files under ~/.config/s1am that hold tokens or keys. On macOS/Linux they are made owner-only (0600, folder 0700)
+# at every start, in case an older version, a copy or a restore left them readable by others. On Windows the
+# folder sits in your user profile, which only your account (and administrators) can open.
+_SECRET_FILES = ("config", ".env", "web_secret.key", "prompt_keys.json", "sf_tokens.json")
+
+
+def harden_local_files(base=None):
+    if os.name != "posix":
+        return []
+    base = Path(base or Path.home() / ".config" / "s1am")
+    fixed = []
+    try:
+        if base.is_dir() and (base.stat().st_mode & 0o077):
+            os.chmod(base, 0o700); fixed.append(str(base))
+        for name in _SECRET_FILES:
+            f = base / name
+            if f.is_file() and (f.stat().st_mode & 0o077):
+                os.chmod(f, 0o600); fixed.append(str(f))
+    except OSError:
+        _log.exception("could not tighten permissions under %s", base)
+    for f in fixed:
+        _log.info("[secrets] made %s readable by this user only", f)
+    return fixed
+
+
 def run(host="127.0.0.1", port=5173, debug=False, open_browser=True, reload=None):
     reload = reload_enabled(reload)
+    harden_local_files()
     first_start = os.environ.get("WERKZEUG_RUN_MAIN") is None   # the watcher, or the only process without reload
 
     if open_browser and first_start:
