@@ -37,7 +37,7 @@ s1am runs on your own computer: a small web server plus a browser page at http:/
 3. The first run sets everything up: if no Python 3.11+ is found it offers to install one (answer Y), then it creates the .venv folder and installs the packages. This takes a few minutes once; later starts take seconds.
 4. Your browser opens at http://127.0.0.1:5173. If it does not, open that address yourself. Use --port 8080 for another port and --no-browser to skip opening the browser.
 5. If no token is saved yet, the Credentials dialog opens by itself. The Console picker already lists the team's consoles (from src/s1am/shared_consoles.json in the repo); the ones you have no token for say (add your token).
-6. Pick your console in the Console picker. The Credentials dialog opens with its Base URL filled in: paste your own MGMT API token and click Save. Repeat for each console you use. Your token is saved on your computer only; other people using the repo add their own.
+6. Choose your console in the dialog's Console list (or the Console picker in the top bar). Its Base URL fills in: paste your own MGMT API token and click Save. Repeat for each console you use. Your token is saved on your computer only; other people using the repo add their own.
 7. A console that is not listed: click the + (Add console) button next to the Console picker, fill in Console Name (for example USEA1), Base URL (https://your-tenant.sentinelone.net) and your MGMT API Token, leave Auth Prefix as APIToken, and click Add Console.
 8. Check the MGMT chip in the top bar: a lit dot means the active console has a token. Pages that need a token you do not have are greyed out on Home.
 9. Pick a page from the sidebar or the Home page and click Run (or use the page's own buttons).
@@ -105,6 +105,7 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 | Pencil (Rename consoles) | Opens Rename Consoles: a display name per profile ID. Saved in ~/.config/s1am/web_labels.json. The profile ID itself does not change. |
 | MGMT chip | Dot lit when the active console has a MGMT API token; reads MGMT - no token otherwise. Accounts, Sites, Agents and Advanced commands use this token. |
 | Credentials (key button) | Opens the Credentials dialog for the active console. Also reachable from Preferences > API credentials. |
+| Credentials dialog: Console | Every listed console with its address and whether you have a token saved for it ((add your token) or ✓ token saved). Choosing one makes it the active console, in the top bar too, and fills in its Base URL. |
 | Credentials dialog: Base URL | Required. The console address the tokens below belong to. |
 | Credentials dialog: MGMT API Token | Write-only. Under the field it says whether a token is saved (Token saved on this computer, or set by the S1_API_TOKEN environment variable), never the token itself. Paste a new token to replace it; leave it blank to keep it. |
 | Credentials dialog: Auth Prefix | Text put in front of the token in the Authorization header; APIToken by default. |

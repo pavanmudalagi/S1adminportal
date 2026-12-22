@@ -975,9 +975,14 @@
 <div id="cred-modal" class="modal-backdrop hidden">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cred-title">
     <div class="modal-title" id="cred-title">🔑 Credentials</div>
-    <div class="modal-desc" id="cred-intro">Your own API token for the console selected in the top bar (<b id="cred-console">—</b>). Console names and Base URLs are shared with everyone using this repo; tokens are personal and never shared. Leave the token blank to keep the one already saved.</div>
+    <div class="modal-desc" id="cred-intro">Your own API token for the console chosen below (<b id="cred-console">—</b>). Console names and Base URLs are shared with everyone using this repo; tokens are personal and never shared. Leave the token blank to keep the one already saved.</div>
     <div class="secret-note" role="note"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div><b>Saved on this computer only.</b> Tokens go into <span class="mono">~/.config/s1am/config</span>, readable by your user account only. They are never sent to the browser or anywhere but the console itself, never logged and never shown again: once saved, a token cannot be viewed or copied from s1am. To change one, paste a new token; it replaces the old.</div></div>
     <div class="form-grid" style="grid-template-columns: 1fr;">
+      <div class="form-group" id="ci-console-row">
+        <label for="ci-console">Console <span class="req">*</span></label>
+        <select id="ci-console"></select>
+        <div id="ci-console-hint" style="font-size:11px;color:var(--text-muted);margin-top:3px;">Choose the console you want to use, then paste your own API token for it. Switches the console in the top bar too.</div>
+      </div>
       <div class="form-group">
         <label for="ci-url">Base URL <span class="req">*</span></label>
         <input type="text" id="ci-url" placeholder="https://your-tenant.sentinelone.net">
@@ -2100,8 +2105,9 @@ function populateProfiles(profiles, activeProfile) {
   document.getElementById("rename-btn").style.display = _allProfiles.length > 0 ? "" : "none";
 }
 
-document.getElementById("profile-select").addEventListener("change", async (e) => {
-  const profile = e.target.value;
+// Make `profile` the active console (top bar and the server session); the page follows it. Returns the new status.
+async function switchConsole(profile) {
+  document.getElementById("profile-select").value = profile;
   const result = await fetch("/api/profile", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -2115,12 +2121,13 @@ document.getElementById("profile-select").addEventListener("change", async (e) =
   acctState.console = "";
   if (activeCmd && activeCmd.type === "accounts-table") acctLoad();
   for (const t of _tabs) { const c = COMMANDS.find(x => x.id === t.cmdId); if (c && t.cat !== _activeTab && (c.type === "accounts-table" || c.type === "account-editor")) _tabStale.add(t.cat); }
-
-  if (!result.mgmt_configured && !result.pq_configured) {
-    openCredModal();
-  }
   // Edit Account page lists accounts of the active console → refresh on switch
   if (activeCmd && activeCmd.type === "account-editor") aebReload();
+  return result;
+}
+document.getElementById("profile-select").addEventListener("change", async (e) => {
+  const result = await switchConsole(e.target.value);
+  if (!result.mgmt_configured && !result.pq_configured) openCredModal();
 });
 
 // ── Rename Consoles Modal ───────────────────────────────────────────────────
@@ -3697,8 +3704,30 @@ function csvCell(v) {
 // ── Credentials Modal ───────────────────────────────────────────────────────
 let credModalJustOpened = false;
 
+// The Credentials dialog's own console list: the same consoles as the top bar, so a first-time user (or one with no
+// token yet) picks theirs right here and pastes the token.
+function _credFillConsoles() {
+  const sel = document.getElementById("ci-console"), active = document.getElementById("profile-select").value;
+  sel.innerHTML = "";
+  const first = new Option(_allProfiles.length ? "Choose your console…" : "No consoles listed yet", "");
+  first.disabled = true; sel.appendChild(first);
+  for (const p of _allProfiles) {
+    const host = (p.url || "").replace(/^https:\/\//, "");
+    sel.appendChild(new Option(`${p.name}${host ? "  ·  " + host : ""}${p.has_token === false ? "  (add your token)" : "  ✓ token saved"}`, p.id));
+  }
+  sel.value = _allProfiles.some(p => p.id === active) ? active : "";
+  document.getElementById("ci-console-row").style.display = _allProfiles.length ? "" : "none";
+}
+document.getElementById("ci-console").addEventListener("change", async e => {
+  if (!e.target.value) return;
+  await switchConsole(e.target.value);
+  openCredModal();   // refill URL, prefix and the token line for the chosen console
+});
+
 async function openCredModal() {
   document.getElementById("cred-error").style.display = "none";
+  document.getElementById("cred-error").style.color = "var(--error)";
+  _credFillConsoles();
   document.getElementById("ci-token").value = "";
   document.getElementById("ci-token-src").textContent = "Checking…";
   // Open first, then fill in: the dialog never waits on the server (it used to, and felt slow while the server was busy).
@@ -3720,7 +3749,8 @@ async function openCredModal() {
     document.getElementById("cred-save-btn").disabled = noConsole;
     if (noConsole) {
       const e = document.getElementById("cred-error");
-      e.textContent = "Pick your console from the dropdown in the top bar, then paste your own API token here. Not listed? Add it with the + button next to the dropdown."; e.style.display = "block";
+      e.textContent = _allProfiles.length ? "Choose your console above, then paste your own API token." : "No consoles are listed yet: add yours with the + button next to the console picker in the top bar.";
+      e.style.display = "block"; e.style.color = _allProfiles.length ? "var(--text-muted)" : "var(--error)";
     }
     // Only whether a token is saved, and where: the token itself never comes back from the server.
     document.getElementById("ci-token").placeholder = creds.mgmt_set ? "Paste a new token to replace the saved one" : "Paste your API token for this console";
