@@ -50,12 +50,12 @@ s1am runs on your own computer: a small web server plus a browser page at http:/
 | http://127.0.0.1:5173 | The page address. Only 127.0.0.1, localhost and [::1] work; any other host name is refused. |
 | Version badge (v...) | Next to the s1am name in the top bar; shows the version you are running. |
 | s1am name / logo | Click it to go back to the Home page. |
-| Features | Which pages appear is set from the command line only. Out of the box only the Accounts pages show. python -m s1am features list shows the choices; python -m s1am features enable agents churn (or all) switches more on; disable and reset switch them off. ./scripts/start.sh --features agents,churn shows them for one run only. |
+| Features | Which pages appear is set from the command line only. Out of the box only the Accounts pages show. ./scripts/features.sh shows the choices; ./scripts/features.sh enable agents churn (or all) switches more on; disable and reset switch them off. ./scripts/start.sh --features agents,churn shows them for one run only. |
 | Live reload | Changes to the code are picked up without a restart: refresh the browser for page changes; the server restarts itself for Python changes, waiting until nothing is running. |
 
-**Data:** Starting the portal reads ~/.config/s1am/config (your consoles) and creates ~/.config/s1am/web_secret.key on the first run. It changes nothing in SentinelOne by itself. The feature choice is kept in ~/.config/s1am/features.json, written only by python -m s1am features.
+**Data:** Starting the portal reads ~/.config/s1am/config (your consoles) and creates ~/.config/s1am/web_secret.key on the first run. It changes nothing in SentinelOne by itself. The feature choice is kept in ~/.config/s1am/features.json, written only by ./scripts/features.sh (python -m s1am features).
 
-**Command line:** `python run_web.py [--port 8080] [--no-browser] [--no-reload] [--features NAMES]; python -m s1am features list|enable|disable|reset [names]; python -m s1am --profile USEA1 list-accounts`
+**Command line:** `python run_web.py [--port 8080] [--no-browser] [--no-reload] [--features NAMES]; ./scripts/features.sh list|enable|disable|reset [names]; python -m s1am --profile USEA1 list-accounts`
 
 **Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
 
@@ -64,7 +64,7 @@ source .venv/bin/activate
 ./scripts/start.sh
 ./scripts/start.sh --port 8080 --no-browser
 ./scripts/stop.sh
-PYTHONPATH=src python -m s1am features
+./scripts/features.sh
 ```
 
 **Tips**
@@ -265,7 +265,7 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 | ~/.config/s1am/config | Your consoles (base URL, MGMT token, PowerQuery token, auth prefix per console) and settings sections such as [salesforce], [eap], [usage], [churn], [web], [release], [graph], [jira]. Owner-only. |
 | ~/.config/s1am/web_secret.key | Random key that signs the browser session cookie. Created on first start, owner-only. |
 | ~/.config/s1am/web_labels.json | Console display names from Rename Consoles. |
-| ~/.config/s1am/features.json | Which features (pages) are switched on; written by python -m s1am features. |
+| ~/.config/s1am/features.json | Which features (pages) are switched on; written by ./scripts/features.sh (python -m s1am features). |
 | ~/.config/s1am/.env | Jira and Microsoft secrets saved from the Agent releases Connect dialog. Owner-only, never shown again. |
 | ~/.config/s1am/usage.db, scheduler_state.json | Usage & Billing metering data, and the day the daily usage and churn syncs last ran. |
 | ~/.config/s1am/churn.db | Platform Churn activity history. |
@@ -300,12 +300,12 @@ PYTHONPATH=src python -m s1am --profile USEA1 raw GET accounts --param limit=1 -
 
 This copy of s1am shows only the Accounts pages unless more features are switched on. Features are switched on or off only from the command line, on the computer that runs s1am; the web UI can show the list but cannot change it.
 
-**Before you start:** A terminal in the s1am folder (the same place you run ./scripts/start.sh).
+**Before you start:** A terminal in the s1am folder (the same place you run ./scripts/start.sh), after s1am has been started once so its virtualenv exists.
 
 **Steps**
 
-1. Open a terminal in the s1am folder and activate the virtualenv: source .venv/bin/activate
-2. Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only.
+1. Open a terminal in the s1am folder.
+2. Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only. ./scripts/features.sh needs nothing activated first.
 3. Refresh the browser. No restart is needed.
 4. To try features for one run only, without saving the choice, start s1am with --features (last examples).
 
@@ -326,17 +326,17 @@ This copy of s1am shows only the Accounts pages unless more features are switche
 
 **Data:** The choice is saved in ~/.config/s1am/features.json (readable by you only). Switching a feature off only hides its pages in the web UI. Nothing it stored on this computer is deleted, moved or changed, its CLI commands keep working, and switching it back on shows everything as it was. Each person's data stays on their own computer: features do not share or upload anything.
 
-**Command line:** `python -m s1am features [list | enable NAME... | disable NAME... | reset]; python run_web.py --features NAMES (or ./scripts/start.sh --features NAMES); S1AM_FEATURES=NAMES`
+**Command line:** `./scripts/features.sh [list | enable NAME... | disable NAME... | reset]  (the same as PYTHONPATH=src python -m s1am features ...); python run_web.py --features NAMES (or ./scripts/start.sh --features NAMES); S1AM_FEATURES=NAMES`
 
 **Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
 
 ```bash
-source .venv/bin/activate
-PYTHONPATH=src python -m s1am features
-PYTHONPATH=src python -m s1am features enable agents churn
+./scripts/features.sh
+./scripts/features.sh enable agents churn
+./scripts/features.sh enable all
+./scripts/features.sh disable churn
+./scripts/features.sh reset
 PYTHONPATH=src python -m s1am features enable all
-PYTHONPATH=src python -m s1am features disable churn
-PYTHONPATH=src python -m s1am features reset
 ./scripts/start.sh --features agents,usage
 S1AM_FEATURES=all ./scripts/start.sh
 ```

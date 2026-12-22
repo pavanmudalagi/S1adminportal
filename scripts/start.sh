@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-click launcher for the s1am web UI.
 # Usage: ./scripts/start.sh [--port PORT] [--no-browser] [--features agents,churn|all]
-# Only the Accounts pages show unless features are on: python -m s1am features enable NAME (see README › Features).
+# Only the Accounts pages show unless features are on: ./scripts/features.sh enable NAME (see README › Features).
 set -e
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"

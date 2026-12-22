@@ -46,10 +46,10 @@ def features_section(active=None):
         "summary": "This copy of s1am shows only the Accounts pages unless more features are switched on. Features "
                    "are switched on or off only from the command line, on the computer that runs s1am; the web UI "
                    "can show the list but cannot change it.",
-        "needs": "A terminal in the s1am folder (the same place you run ./scripts/start.sh).",
+        "needs": "A terminal in the s1am folder (the same place you run ./scripts/start.sh), after s1am has been started once so its virtualenv exists.",
         "steps": [
-            "Open a terminal in the s1am folder and activate the virtualenv: source .venv/bin/activate",
-            "Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only.",
+            "Open a terminal in the s1am folder.",
+            "Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only. ./scripts/features.sh needs nothing activated first.",
             "Refresh the browser. No restart is needed.",
             "To try features for one run only, without saving the choice, start s1am with --features (last examples).",
         ],
@@ -58,15 +58,15 @@ def features_section(active=None):
                 "only hides its pages in the web UI. Nothing it stored on this computer is deleted, moved or changed, "
                 "its CLI commands keep working, and switching it back on shows everything as it was. Each person's "
                 "data stays on their own computer: features do not share or upload anything.",
-        "cli": "python -m s1am features [list | enable NAME... | disable NAME... | reset]; "
+        "cli": "./scripts/features.sh [list | enable NAME... | disable NAME... | reset]  (the same as PYTHONPATH=src python -m s1am features ...); "
                "python run_web.py --features NAMES (or ./scripts/start.sh --features NAMES); S1AM_FEATURES=NAMES",
         "examples": [
-            "source .venv/bin/activate",
-            "PYTHONPATH=src python -m s1am features",
-            "PYTHONPATH=src python -m s1am features enable agents churn",
+            "./scripts/features.sh",
+            "./scripts/features.sh enable agents churn",
+            "./scripts/features.sh enable all",
+            "./scripts/features.sh disable churn",
+            "./scripts/features.sh reset",
             "PYTHONPATH=src python -m s1am features enable all",
-            "PYTHONPATH=src python -m s1am features disable churn",
-            "PYTHONPATH=src python -m s1am features reset",
             "./scripts/start.sh --features agents,usage",
             "S1AM_FEATURES=all ./scripts/start.sh",
         ],

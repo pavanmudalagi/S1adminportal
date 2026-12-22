@@ -61,12 +61,16 @@ line on the computer that runs s1am. The web UI can show which features are on (
 change them.
 
 ```bash
-PYTHONPATH=src python -m s1am features                       # what is on, and where the choice comes from
-PYTHONPATH=src python -m s1am features enable agents churn   # switch features on (or: enable all)
-PYTHONPATH=src python -m s1am features disable churn         # switch a feature off
-PYTHONPATH=src python -m s1am features reset                 # back to Accounts only
-./scripts/start.sh --features agents,usage                   # for this run only; the saved choice is not changed
+./scripts/features.sh                        # what is on, and where the choice comes from
+./scripts/features.sh enable agents churn    # switch features on (or: enable all)
+./scripts/features.sh disable churn          # switch a feature off
+./scripts/features.sh reset                  # back to Accounts only
+./scripts/start.sh --features agents,usage   # for this run only; the saved choice is not changed
 ```
+
+`./scripts/features.sh` uses the project's `.venv` (created by the first `./scripts/start.sh`), so nothing needs
+activating first and it works from any folder. It is the same as `PYTHONPATH=src python -m s1am features …` with the
+virtualenv active; plain `python -m s1am …` fails with "No module named s1am" unless you ran `pip install -e .`.
 
 Refresh the browser after a change; no restart is needed.
 

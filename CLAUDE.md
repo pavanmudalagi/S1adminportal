@@ -21,6 +21,7 @@ python -m s1am --profile acme list-agents --all
 python run_web.py                       # run_web.py auto-adds src/ to sys.path
 ./scripts/start.sh [--port 8080] [--no-browser]   # sets PYTHONPATH=src automatically
 ./scripts/stop.sh [--port 8080] [--force]          # stops watcher, server and UI commands; --force during a sync
+./scripts/features.sh [enable|disable NAME… | reset]   # which pages the UI shows (Accounts only by default)
 # The web server reloads itself on code changes and re-reads index.html on every change; no restart needed.
 
 # Run tests
@@ -76,7 +77,7 @@ Every table in `index.html` gets a "Choose columns" button (`colPicker`, at the 
 ### Feature flags and help
 
 `src/s1am/features.py`: only `accounts` pages are shown unless more features are enabled from the CLI
-(`python -m s1am features enable …` → `~/.config/s1am/features.json`; `run_web.py --features` / `S1AM_FEATURES` for one
+(`./scripts/features.sh enable …` = `python -m s1am features enable …` → `~/.config/s1am/features.json`; `run_web.py --features` / `S1AM_FEATURES` for one
 run). `/api/commands` returns only pages of active features; `/api/features` and `/api/help` are GET-only. UI level only:
 hidden pages keep their routes and data. Every registry page must be listed under a feature (test_features).
 `tests/conftest.py` sets `S1AM_FEATURES=all` for every test. Help text lives in `components/help_content.py`, served by

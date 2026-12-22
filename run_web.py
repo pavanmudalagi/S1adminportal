@@ -62,7 +62,7 @@ def main():
     if os.environ.get("WERKZEUG_RUN_MAIN") is None:   # once, not again on every reload
         print(f"  s1am web UI  →  http://{args.host}:{args.port}")
         from s1am import features as _ft
-        print(f"  Features shown: {', '.join(_ft.active())}  (change with: python -m s1am features enable NAME)")
+        print(f"  Features shown: {', '.join(_ft.active())}  (change with: ./scripts/features.sh enable NAME)")
         print("  Code changes reload automatically; refresh the browser to see them. Ctrl+C to stop.\n")
 
     run(host=args.host, port=args.port, open_browser=not args.no_browser, reload=False if args.no_reload else None)
