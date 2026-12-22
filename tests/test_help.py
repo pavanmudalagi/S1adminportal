@@ -34,3 +34,24 @@ def test_manual_is_up_to_date():
     assert current == hp.manual_markdown(appmod.COMMANDS), "run: PYTHONPATH=src python -m s1am.components.help"
     for e in PAGES.values():
         assert e["title"] in current
+
+
+def test_examples_parse_with_the_real_cli():
+    """Every CLI example runs from the repo (PYTHONPATH=src) and its flags are accepted by the CLI's own parser."""
+    import re
+    import shlex
+    from s1am.cli import build_parser
+    entries = {**GENERAL, **PAGES, "features": hp.features_section()}
+    seen = 0
+    for key, e in entries.items():
+        for cmd in e.get("examples", []):
+            if "python -m s1am" not in cmd:
+                continue
+            assert cmd.startswith("PYTHONPATH=src python -m s1am "), (key, cmd)
+            argv = shlex.split(re.sub(r"<[^>]+>", "123", cmd.split("python -m s1am", 1)[1]))
+            try:
+                build_parser().parse_args(argv)
+            except SystemExit:
+                raise AssertionError(f"{key}: the CLI rejects {cmd}")
+            seen += 1
+    assert seen > 30

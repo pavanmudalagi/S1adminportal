@@ -993,3 +993,100 @@ _DATA_PAGES = {
 }
 
 PAGES = {**_ACCOUNTS, **_SITES_AGENTS, **_DATA_PAGES}
+
+
+# Commands to copy and run, one per line, in the s1am folder with the virtualenv active (source .venv/bin/activate).
+# USEA1 stands for one of your console profile names; replace <...> values before running.
+_P = "PYTHONPATH=src python -m s1am"
+EXAMPLES = {
+    "getting-started": [
+        "source .venv/bin/activate",
+        "./scripts/start.sh",
+        "./scripts/start.sh --port 8080 --no-browser",
+        "./scripts/stop.sh",
+        f"{_P} features",
+    ],
+    "consoles": [
+        f"{_P} --profile USEA1 list-accounts --limit 5",
+    ],
+    "tables": [
+        f"{_P} --profile USEA1 list-sites --all --columns id,name,state",
+    ],
+    "data-and-privacy": [
+        "ls -l ~/.config/s1am",
+        f"{_P} --profile USEA1 raw GET accounts --param limit=1 --dry-run",
+    ],
+    "accounts": [
+        f"{_P} --profile USEA1 list-accounts --all",
+        f"{_P} --profile USEA1 list-accounts --search acme --columns id,name,state",
+        f"{_P} --profile USEA1 get-account <account_id>",
+        f"{_P} --profile USEA1 account-policy <account_id> get",
+        f"{_P} --profile USEA1 create-account --payload '{{\"name\": \"Acme Test\", \"unlimitedExpiration\": true}}' --dry-run",
+    ],
+    "accounts-filter": [
+        f"{_P} accounts-filter --consoles all --remote-shell Enabled",
+        f"{_P} accounts-filter --consoles all --skus complete --without-addons purple_ai --states active",
+        f"{_P} accounts-filter --consoles USEA1 --dv-retention '30 Days,90 Days' --account-types Paid",
+    ],
+    "edit-account": [
+        f"{_P} --profile USEA1 lookup-account-id 'Acme'",
+        f"{_P} --profile USEA1 update-account <account_id> --add-modules purple_ai --dry-run",
+        f"{_P} --profile USEA1 update-account <account_id> --dv-retention '90 Days' --dry-run",
+    ],
+    "list-console-modules": [
+        f"{_P} list-console-modules --all",
+        f"{_P} list-console-modules --profiles USEA1",
+    ],
+    "lookup-accounts-bulk": [
+        f"{_P} lookup-accounts-bulk ~/Downloads/accounts.csv",
+    ],
+    "list-sites": [
+        f"{_P} --profile USEA1 list-sites --all",
+        f"{_P} --profile USEA1 list-sites --param accountIds=<account_id> --all",
+    ],
+    "sites-with-data-ingest": [
+        f"{_P} --profile USEA1 sites-with-data-ingest",
+    ],
+    "list-agents": [
+        f"{_P} --profile USEA1 list-agents --search LAPTOP --columns computerName,agentVersion,osName",
+    ],
+    "agent-count": [
+        f"{_P} agent-count --all-profiles",
+        f"{_P} agent-count --profiles USEA1",
+    ],
+    "agent-version-count": [
+        f"{_P} agent-version-count --profiles USEA1",
+    ],
+    "export-agent-passphrases": [
+        f"{_P} --profile USEA1 export-agent-passphrases --account-id <account_id> --all --limit 1000",
+    ],
+    "latest-agent-versions": [
+        f"{_P} latest-agent-versions --all-profiles",
+        f"{_P} latest-agent-versions --profiles USEA1 --status ea",
+    ],
+    "raw": [
+        f"{_P} --profile USEA1 raw GET sites --param limit=5",
+        f"{_P} --profile USEA1 raw PUT accounts/<account_id> --payload '{{\"data\": {{\"name\": \"New name\"}}}}' --dry-run",
+    ],
+    "eap-tracker": [
+        f"{_P} eap-sync",
+        f"{_P} eap-enrich",
+        f"{_P} eap-check",
+        f"{_P} eap-export",
+        f"{_P} eap-backup",
+    ],
+    "usage": [
+        f"{_P} usage-sync",
+        f"{_P} usage-sync --month 2026-11 --consoles USEA1",
+    ],
+    "prompt-security": [
+        f"{_P} usage-sync",
+    ],
+    "churn": [
+        f"{_P} churn-sync",
+        f"{_P} churn-report --months 12 --format xlsx --out ~/Downloads",
+        f"{_P} churn-report --from 2026-01 --to 2026-11 --granularity quarter --destination competitor",
+    ],
+}
+for _k, _cmds in EXAMPLES.items():
+    (GENERAL.get(_k) or PAGES[_k])["examples"] = _cmds

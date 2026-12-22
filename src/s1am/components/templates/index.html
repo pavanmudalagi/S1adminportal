@@ -637,6 +637,9 @@
     .help-body details { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 6px 10px; margin: 8px 0; }
     .help-body summary { cursor: pointer; font-weight: 600; }
     .help-body mark { background: var(--warn-a); color: inherit; }
+    .help-cmd { display: flex; align-items: flex-start; gap: 8px; background: var(--surface-2); border-radius: var(--radius); padding: 6px 6px 6px 10px; margin: 4px 0; }
+    .help-cmd code { flex: 1; font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; padding-top: 3px; user-select: all; }
+    .help-cmd .help-copy { flex: none; }
     .page-help { font-weight: 700; font-size: 13px; border-radius: 50% !important; }
     .eap-drawer-grip { position: absolute; left: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; background: transparent; }
     .eap-drawer-grip:hover, .eap-drawer-grip.active { background: var(--primary); opacity: .6; }
@@ -6329,12 +6332,14 @@ function _helpEntry(e, open) {
     e.elements && e.elements.length ? `<h4>On the screen</h4><table>${e.elements.map(([a, b]) => `<tr><td>${escHtml(a)}</td><td>${escHtml(b)}</td></tr>`).join("")}</table>` : "",
     e.data ? `<h4>Data</h4><p>${escHtml(e.data)}</p>` : "",
     e.cli ? `<h4>Command line</h4><span class="mono">${escHtml(e.cli)}</span>` : "",
+    e.examples && e.examples.length ? `<h4>Examples</h4><p class="eap-muted" style="font-size:12px">Run in the s1am folder with the virtualenv active (source .venv/bin/activate). Replace &lt;…&gt; and USEA1 with your own values.</p>`
+      + e.examples.map(x => `<div class="help-cmd"><code>${escHtml(x)}</code><button class="btn btn-sm help-copy" data-cmd="${escHtml(x)}" title="Copy this command">Copy</button></div>`).join("") : "",
     e.tips && e.tips.length ? `<h4>Tips</h4>${list(e.tips, "ul")}` : "",
   ].join("");
   return open === null ? `<h3>${escHtml(e.title)}</h3>${feat}${body}`
     : `<details${open ? " open" : ""}><summary>${escHtml(e.title)}</summary>${feat}${body}</details>`;
 }
-function _helpText(e) { return [e.title, e.summary, e.needs, e.data, e.cli, ...(e.steps || []), ...(e.tips || []), ...(e.elements || []).flat()].join(" ").toLowerCase(); }
+function _helpText(e) { return [e.title, e.summary, e.needs, e.data, e.cli, ...(e.steps || []), ...(e.examples || []), ...(e.tips || []), ...(e.elements || []).flat()].join(" ").toLowerCase(); }
 function _helpRender() {
   const body = document.getElementById("help-body");
   document.querySelectorAll("#help-panel .help-nav button").forEach(b => { b.classList.toggle("active", b.dataset.v === _helpView); b.setAttribute("aria-selected", b.dataset.v === _helpView); });
@@ -6383,6 +6388,13 @@ document.getElementById("help-btn").addEventListener("click", () => document.get
 document.getElementById("page-help").addEventListener("click", () => helpOpen("page"));
 document.getElementById("help-close").addEventListener("click", helpClose);
 document.getElementById("help-search").addEventListener("input", _helpRender);
+document.getElementById("help-body").addEventListener("click", async e => {
+  const b = e.target.closest(".help-copy"); if (!b) return;
+  const cmd = b.dataset.cmd;
+  try { await navigator.clipboard.writeText(cmd); }
+  catch (err) { const ta = document.createElement("textarea"); ta.value = cmd; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 1500);
+});
 document.querySelectorAll("#help-panel .help-nav button").forEach(b => b.addEventListener("click", () => { _helpView = b.dataset.v; document.getElementById("help-search").value = ""; _helpRender(); }));
 document.addEventListener("keydown", e => {
   const panel = document.getElementById("help-panel");

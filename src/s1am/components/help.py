@@ -17,14 +17,14 @@ from s1am import features as ft
 
 from .help_content import GENERAL, PAGES
 
-FIELDS = ("title", "summary", "needs", "steps", "elements", "data", "cli", "tips")
+FIELDS = ("title", "summary", "needs", "steps", "elements", "data", "cli", "examples", "tips")
 MANUAL = Path(__file__).resolve().parents[3] / "docs" / "USER_MANUAL.md"
 # Help entries that are not pages of their own, shown with the page they sit on.
 EXTRA = {"agent-releases": "ga-versions"}
 
 
 def _entry(key, e):
-    out = {k: e.get(k, [] if k in ("steps", "elements", "tips") else "") for k in FIELDS}
+    out = {k: e.get(k, [] if k in ("steps", "elements", "examples", "tips") else "") for k in FIELDS}
     out["id"] = key
     return out
 
@@ -48,12 +48,10 @@ def features_section(active=None):
                    "can show the list but cannot change it.",
         "needs": "A terminal in the s1am folder (the same place you run ./scripts/start.sh).",
         "steps": [
-            "See what is on: PYTHONPATH=src python -m s1am features",
-            "Switch features on: PYTHONPATH=src python -m s1am features enable agents churn   (or: enable all)",
-            "Switch features off: PYTHONPATH=src python -m s1am features disable churn",
-            "Back to Accounts only: PYTHONPATH=src python -m s1am features reset",
+            "Open a terminal in the s1am folder and activate the virtualenv: source .venv/bin/activate",
+            "Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only.",
             "Refresh the browser. No restart is needed.",
-            "For one run only, without saving: ./scripts/start.sh --features agents,churn",
+            "To try features for one run only, without saving the choice, start s1am with --features (last examples).",
         ],
         "elements": rows,
         "data": "The choice is saved in ~/.config/s1am/features.json (readable by you only). Switching a feature off "
@@ -62,6 +60,16 @@ def features_section(active=None):
                 "data stays on their own computer: features do not share or upload anything.",
         "cli": "python -m s1am features [list | enable NAME... | disable NAME... | reset]; "
                "python run_web.py --features NAMES (or ./scripts/start.sh --features NAMES); S1AM_FEATURES=NAMES",
+        "examples": [
+            "source .venv/bin/activate",
+            "PYTHONPATH=src python -m s1am features",
+            "PYTHONPATH=src python -m s1am features enable agents churn",
+            "PYTHONPATH=src python -m s1am features enable all",
+            "PYTHONPATH=src python -m s1am features disable churn",
+            "PYTHONPATH=src python -m s1am features reset",
+            "./scripts/start.sh --features agents,usage",
+            "S1AM_FEATURES=all ./scripts/start.sh",
+        ],
         "tips": ["accounts is always on.",
                  "agent-releases needs agents: switched on alone, it stays hidden until agents is on too.",
                  "--features and S1AM_FEATURES win over the saved choice for that run, and do not change it."],
@@ -101,6 +109,9 @@ def _md_section(e, level, feature=""):
         out += [f"**Data:** {e['data']}", ""]
     if e["cli"]:
         out += [f"**Command line:** `{e['cli']}`" if "`" not in e["cli"] else f"**Command line:** {e['cli']}", ""]
+    if e["examples"]:
+        out += ["**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):",
+                "", "```bash"] + e["examples"] + ["```", ""]
     if e["tips"]:
         out += ["**Tips**", ""] + [f"- {t}" for t in e["tips"]] + [""]
     return out

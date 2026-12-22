@@ -57,6 +57,16 @@ s1am runs on your own computer: a small web server plus a browser page at http:/
 
 **Command line:** `python run_web.py [--port 8080] [--no-browser] [--no-reload] [--features NAMES]; python -m s1am features list|enable|disable|reset [names]; python -m s1am --profile USEA1 list-accounts`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+source .venv/bin/activate
+./scripts/start.sh
+./scripts/start.sh --port 8080 --no-browser
+./scripts/stop.sh
+PYTHONPATH=src python -m s1am features
+```
+
 **Tips**
 
 - Hidden features keep their data: switching a feature off only hides its pages.
@@ -99,6 +109,12 @@ Every SentinelOne command runs against the console chosen in the Console picker 
 **Data:** Consoles added with Add Console are written to ~/.config/s1am/config (one section per console with s1_base_url, s1_api_token, s1_powerquery_token, s1_auth_prefix), owner-only. Values typed in the Credentials dialog are kept only in the browser session cookie (signed with ~/.config/s1am/web_secret.key) and are dropped when you switch console or the browser session ends. Display names go to ~/.config/s1am/web_labels.json. Tokens are never sent back to the page. Where tokens are found, in order: Credentials dialog (session), then environment variables (S1_BASE_URL, S1_API_TOKEN, S1_POWERQUERY_TOKEN, S1_AUTH_PREFIX), then the console's section in the config file.
 
 **Command line:** `python -m s1am --profile USEA1 <command> uses the console saved as [USEA1] in ~/.config/s1am/config; without --profile the CLI uses the S1_* environment variables and asks for the token if none is set.`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 list-accounts --limit 5
+```
 
 **Tips**
 
@@ -190,6 +206,12 @@ Every table can show or hide columns and resize them, and the choices are rememb
 
 **Command line:** `Every Run shows its CLI line; for example python -m s1am --profile USEA1 list-sites --all --columns id,name,state`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 list-sites --all --columns id,name,state
+```
+
 **Tips**
 
 - A run that finishes while you are on another tab lands in the tab it was started from.
@@ -261,6 +283,13 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 
 **Command line:** `The CLI uses the same ~/.config/s1am files; python -m s1am raw METHOD PATH --dry-run previews a write.`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+ls -l ~/.config/s1am
+PYTHONPATH=src python -m s1am --profile USEA1 raw GET accounts --param limit=1 --dry-run
+```
+
 **Tips**
 
 - A script that calls the local API directly must send the X-S1AM: 1 header on every change request.
@@ -275,12 +304,10 @@ This copy of s1am shows only the Accounts pages unless more features are switche
 
 **Steps**
 
-1. See what is on: PYTHONPATH=src python -m s1am features
-2. Switch features on: PYTHONPATH=src python -m s1am features enable agents churn   (or: enable all)
-3. Switch features off: PYTHONPATH=src python -m s1am features disable churn
-4. Back to Accounts only: PYTHONPATH=src python -m s1am features reset
-5. Refresh the browser. No restart is needed.
-6. For one run only, without saving: ./scripts/start.sh --features agents,churn
+1. Open a terminal in the s1am folder and activate the virtualenv: source .venv/bin/activate
+2. Copy and run one of the Examples below: see what is on, enable or disable features, or reset to Accounts only.
+3. Refresh the browser. No restart is needed.
+4. To try features for one run only, without saving the choice, start s1am with --features (last examples).
 
 **On the screen**
 
@@ -300,6 +327,19 @@ This copy of s1am shows only the Accounts pages unless more features are switche
 **Data:** The choice is saved in ~/.config/s1am/features.json (readable by you only). Switching a feature off only hides its pages in the web UI. Nothing it stored on this computer is deleted, moved or changed, its CLI commands keep working, and switching it back on shows everything as it was. Each person's data stays on their own computer: features do not share or upload anything.
 
 **Command line:** `python -m s1am features [list | enable NAME... | disable NAME... | reset]; python run_web.py --features NAMES (or ./scripts/start.sh --features NAMES); S1AM_FEATURES=NAMES`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+source .venv/bin/activate
+PYTHONPATH=src python -m s1am features
+PYTHONPATH=src python -m s1am features enable agents churn
+PYTHONPATH=src python -m s1am features enable all
+PYTHONPATH=src python -m s1am features disable churn
+PYTHONPATH=src python -m s1am features reset
+./scripts/start.sh --features agents,usage
+S1AM_FEATURES=all ./scripts/start.sh
+```
 
 **Tips**
 
@@ -358,6 +398,16 @@ Browse every account on the active console, laid out like the console's Settings
 
 **Command line:** `python -m s1am list-accounts --all ; python -m s1am get-account <account_id> ; python -m s1am account-policy <account_id> get ; python -m s1am account-policy <account_id> update --payload '<json>' ; python -m s1am create-account --payload '<json or @file>' [--dry-run]`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 list-accounts --all
+PYTHONPATH=src python -m s1am --profile USEA1 list-accounts --search acme --columns id,name,state
+PYTHONPATH=src python -m s1am --profile USEA1 get-account <account_id>
+PYTHONPATH=src python -m s1am --profile USEA1 account-policy <account_id> get
+PYTHONPATH=src python -m s1am --profile USEA1 create-account --payload '{"name": "Acme Test", "unlimitedExpiration": true}' --dry-run
+```
+
 **Tips**
 
 - New Account creates on the active console: check the console in the top bar, then untick Dry run and confirm.
@@ -408,6 +458,14 @@ Find every account on one, several or all consoles by account settings (Remote S
 **Data:** Reads only: account lists from each chosen console (GET accounts). It never changes anything on SentinelOne or anywhere else. Up to 4 consoles are read at the same time; a console that has not answered after 5 minutes is reported as Timed out. The server keeps each console's download in memory for 2 minutes, so changing only the setting filters or ANY/ALL/NOT does not download again. Stored on this computer: column choices and widths in the browser (localStorage keys s1amAfCols, s1amAfWidths). Exports go to your browser's downloads folder.
 
 **Command line:** `python -m s1am accounts-filter --consoles all|<console,console> [--remote-shell Enabled] [--marketplace-access Available] [--consolidation Account|Site] [--dv-retention '14 Days,30 Days'] [--malicious-retention '365 Days'] [--skus complete,control] [--skus-mode any|all] [--addons purple_ai] [--addons-mode any|all] [--without-addons <add-ons>] [--states active,expired] [--account-types Trial,Paid]`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am accounts-filter --consoles all --remote-shell Enabled
+PYTHONPATH=src python -m s1am accounts-filter --consoles all --skus complete --without-addons purple_ai --states active
+PYTHONPATH=src python -m s1am accounts-filter --consoles USEA1 --dv-retention '30 Days,90 Days' --account-types Paid
+```
 
 **Tips**
 
@@ -462,6 +520,14 @@ Find an account on the active console, or by Salesforce tenant on any console, a
 
 **Command line:** `python -m s1am lookup-account-id <name or 1000_CODE_<id>> [--exact] ; python -m s1am update-account <1000_CODE_<id>> [--name ...] [--add-skus sku=count] [--remove-skus ...] [--add-modules ...] [--remove-modules ...] [--dv-retention ...] [--dry-run] ; python -m s1am create-account --payload '<json or @file>' [--dry-run]`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 lookup-account-id 'Acme'
+PYTHONPATH=src python -m s1am --profile USEA1 update-account <account_id> --add-modules purple_ai --dry-run
+PYTHONPATH=src python -m s1am --profile USEA1 update-account <account_id> --dv-retention '90 Days' --dry-run
+```
+
 **Tips**
 
 - Real saves and creates work on every console, production included. Read the console name in the confirmation before you click OK.
@@ -506,6 +572,13 @@ List the licenses in use on each selected console, one line per license, like th
 
 **Command line:** `python -m s1am list-console-modules --profiles <console,console> ; python -m s1am list-console-modules --all`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am list-console-modules --all
+PYTHONPATH=src python -m s1am list-console-modules --profiles USEA1
+```
+
 **Tips**
 
 - Every account is read, not a sample, so large consoles take longer.
@@ -545,6 +618,12 @@ Upload a spreadsheet of console URLs and account names and get back the account 
 **Data:** Reads only: for each row it asks that row's console for accounts with that name (GET accounts). It never changes anything on SentinelOne. The uploaded file is read in memory and not saved. It reads your saved console list (~/.config/s1am/config) to match each URL to a console. Nothing is stored on this computer except files you download.
 
 **Command line:** `python -m s1am lookup-accounts-bulk <file.csv>  (use - to read the CSV from standard input)`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am lookup-accounts-bulk ~/Downloads/accounts.csv
+```
 
 **Tips**
 
@@ -593,6 +672,13 @@ Lists the sites on the console picked in the top bar, straight from the Sentinel
 
 **Command line:** `python -m s1am list-sites [--search TEXT] [--limit N] [--all] [--columns id,name,...]`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 list-sites --all
+PYTHONPATH=src python -m s1am --profile USEA1 list-sites --param accountIds=<account_id> --all
+```
+
 **Tips**
 
 - To list the sites of one account, use the CLI with --param accountIds=<id>; the page has no account field.
@@ -629,6 +715,12 @@ Finds the sites on the active console that have a Data Ingest add-on and also a 
 **Data:** Reads every site's license modules from the active console (GET /sites, all pages). A site counts when one module name contains data ingest, sdl, xdr, unified data lake, ai siem or data lake, and another contains retention, ltdr, long-term or long term. Writes nothing to SentinelOne and stores nothing locally.
 
 **Command line:** `python -m s1am sites-with-data-ingest [--account-id ID]`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 sites-with-data-ingest
+```
 
 **Tips**
 
@@ -672,6 +764,12 @@ Lists agents (endpoints) on the active console from the SentinelOne API (GET /ag
 
 **Command line:** `python -m s1am list-agents [--search TEXT] [--limit N] [--all] [--columns computerName,agentVersion,...]`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 list-agents --search LAPTOP --columns computerName,agentVersion,osName
+```
+
 **Tips**
 
 - Agent records have many fields; without Columns the table is very wide.
@@ -711,6 +809,13 @@ A health check across consoles: how many agents are installed on each console, s
 **Data:** Reads counts only (GET /agents/count with OS and machine-type filters, run in parallel); no agent records are paged through. Writes nothing to SentinelOne and stores nothing locally.
 
 **Command line:** `python -m s1am agent-count --all-profiles   (or --profiles A,B; --account-id ID counts one account)`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am agent-count --all-profiles
+PYTHONPATH=src python -m s1am agent-count --profiles USEA1
+```
 
 **Tips**
 
@@ -752,6 +857,12 @@ How many agents run each agent version, per OS, on each selected console, like t
 
 **Command line:** `python -m s1am agent-version-count --all-profiles   (or --profiles A,B; --account-id ID)`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am agent-version-count --profiles USEA1
+```
+
 **Tips**
 
 - Slow on big consoles: about one call per version found. The page waits up to 10 minutes per console.
@@ -786,6 +897,12 @@ Gets the passphrase of every agent in one account (GET /agents/passphrases). Use
 **Data:** Reads passphrases from the active console. Writes nothing to SentinelOne. The app keeps nothing on disk, but a downloaded or copied file holds secrets: anyone with a passphrase can run protected agent commands on that machine.
 
 **Command line:** `python -m s1am export-agent-passphrases --account-id ID --all --limit 1000`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 export-agent-passphrases --account-id <account_id> --all --limit 1000
+```
 
 **Tips**
 
@@ -825,6 +942,13 @@ Shows the newest GA 64-bit agent package version for Windows, Linux and macOS on
 **Data:** Reads agent packages (GET update/agent/packages with status ga and 64 bit). Writes nothing to SentinelOne. The last results are kept in this browser's local storage so the page shows them next time; nothing is written under ~/.config/s1am.
 
 **Command line:** `python -m s1am latest-agent-versions --all-profiles   (or --profiles A,B; --status ga|ea|beta)`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am latest-agent-versions --all-profiles
+PYTHONPATH=src python -m s1am latest-agent-versions --profiles USEA1 --status ea
+```
 
 **Tips**
 
@@ -978,6 +1102,16 @@ Tracks Prompt Security early-access (EAP) requests from start to finish. It impo
 
 **Command line:** `python -m s1am eap-sync [--path FILE] (import form responses); python -m s1am eap-enrich [--ids 1,2] (match in Salesforce); python -m s1am eap-check [--ids 1,2] (check consoles, read-only); python -m s1am eap-export [FILE] (Excel, default in ~/Downloads); python -m s1am eap-backup [FILE]; python -m s1am eap-restore FILE [--yes] (preview unless --yes); python -m s1am eap-block ID --reason TEXT, or --clear to unblock; python -m s1am eap-seed FILE (one-time import of notes from the old Customer List workbook); python -m s1am sf-check [--login | --logout] (Salesforce sign-in).`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am eap-sync
+PYTHONPATH=src python -m s1am eap-enrich
+PYTHONPATH=src python -m s1am eap-check
+PYTHONPATH=src python -m s1am eap-export
+PYTHONPATH=src python -m s1am eap-backup
+```
+
 **Tips**
 
 - There is no automatic import: click Import form responses (or run eap-sync) after each new Forms download.
@@ -1121,6 +1255,13 @@ Daily usage from the SentinelOne metering data, rolled up to one billable number
 
 **Command line:** `python -m s1am usage-sync [--month YYYY-MM] [--consoles USEA1,EUCE1] [--force] (default: the previous and the current month, all consoles; --force fetches archived days again).`
 
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am usage-sync
+PYTHONPATH=src python -m s1am usage-sync --month 2026-11 --consoles USEA1
+```
+
 **Tips**
 
 - While the web server runs, it syncs the previous and the current month once a day, at 14:00 local time by default (or at the first check after that if the server started later). SentinelOne publishes a day about 12:15 UTC the next day. Change the hour with daily_sync_hour or turn it off with daily_sync = false in the [usage] section of ~/.config/s1am/config.
@@ -1166,6 +1307,12 @@ The Prompt Security view of Usage & Billing. It lists the accounts with Prompt m
 **Data:** Read-only. Reads metering data and account details (GET of each account) from SentinelOne, and Prompt quantities from Salesforce with read-only queries. Nothing is changed in SentinelOne or Salesforce. Stored on this computer in ~/.config/s1am/usage.db (meters, tenant details and the Salesforce details); Salesforce sign-in tokens in ~/.config/s1am/sf_tokens.json.
 
 **Command line:** `python -m s1am usage-sync [--month YYYY-MM] [--consoles ...] [--force] syncs the meters. Tenant and Salesforce details have no CLI command; use Refresh tenant details.`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am usage-sync
+```
 
 **Tips**
 
@@ -1219,6 +1366,14 @@ Shows churn across all consoles from the SentinelOne activity log: agents uninst
 **Data:** Read-only against SentinelOne: it reads the activity log (uninstall and move activities). Optional Salesforce lookups are read-only. Competitor and console labels you edit are stored locally and never sent anywhere. Stored on this computer: every event, plus labels and sync state, in ~/.config/s1am/churn.db; the day of the last scheduled run in ~/.config/s1am/scheduler_state.json. Reports and exports are downloads built from churn.db without contacting SentinelOne.
 
 **Command line:** `python -m s1am churn-sync [--consoles USEA1,EUCE1] [--backfill-days 365]; python -m s1am churn-report [--months N | --from YYYY-MM --to YYYY-MM] [--granularity month|quarter|year] [--consoles all|USEA1,...] [--destination competitor,...] [--indicators uninstalled,move_completed] [--format pptx,xlsx] [--preset share|full] [--out FOLDER].`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am churn-sync
+PYTHONPATH=src python -m s1am churn-report --months 12 --format xlsx --out ~/Downloads
+PYTHONPATH=src python -m s1am churn-report --from 2026-01 --to 2026-11 --granularity quarter --destination competitor
+```
 
 **Tips**
 
@@ -1305,6 +1460,13 @@ Calls any SentinelOne MGMT API v2.1 endpoint on the active console, for anything
 **Data:** Reads or writes whatever the call does, on the active console. There is no confirmation and no audit here: POST, PUT, PATCH and DELETE change the real console the moment you Run without Dry Run. Nothing is stored locally.
 
 **Command line:** `python -m s1am raw METHOD PATH [--param key=value ...] [--payload '{...}'] [--dry-run]`
+
+**Examples** (run in the s1am folder, with the virtualenv active; replace `<...>` and `USEA1` with your own values):
+
+```bash
+PYTHONPATH=src python -m s1am --profile USEA1 raw GET sites --param limit=5
+PYTHONPATH=src python -m s1am --profile USEA1 raw PUT accounts/<account_id> --payload '{"data": {"name": "New name"}}' --dry-run
+```
 
 **Tips**
 
