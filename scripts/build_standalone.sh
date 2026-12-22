@@ -64,11 +64,16 @@ python -m pip install --upgrade pip --quiet
 python -m pip install -r requirements.txt pyinstaller --quiet
 
 # ── PyInstaller ─────────────────────────────────────────────────────────────
+# --add-data uses ';' between source and destination on Windows and ':' elsewhere.
+case "$PLATFORM" in windows-*) DATA_SEP=";" ;; *) DATA_SEP=":" ;; esac
+# The shared console list (names and Base URLs, never tokens) goes inside the binary next to the s1am package,
+# so --profile USEA1 works there too; each user still saves their own token in ~/.config/s1am/config.
 pyinstaller \
   --clean \
   --noconfirm \
   --onefile \
   --collect-data pptx \
+  --add-data "src/s1am/shared_consoles.json${DATA_SEP}s1am" \
   --paths src \
   --name s1am \
   run_s1am.py

@@ -711,6 +711,10 @@ This generates a share-ready folder at `release/` with:
 - `.env.example` (placeholders only)
 - `QUICKSTART.txt`
 
+The binary carries `src/s1am/shared_consoles.json` (console names and Base URLs, never tokens), so
+`s1am --profile USEA1 …` knows the console's URL; each user adds their own token (`S1_API_TOKEN` or their
+`~/.config/s1am/config`). Rebuild after the shared list changes.
+
 Security guidance for sharing:
 - Never include a real `.env` file when sharing.
 - Do not hardcode tokens in scripts.
