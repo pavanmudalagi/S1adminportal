@@ -7,6 +7,7 @@ Usage:
   python run_web.py --port 8080    # custom port
   python run_web.py --no-browser   # start without opening the browser
   python run_web.py --no-reload    # do not restart itself when the code changes
+  python run_web.py --features agents,churn   # show these features for this run only (see: python -m s1am features)
 
 Code edits take effect without a restart: the server reloads itself when a Python or JSON file under
 src/s1am changes (after any running sync or request finishes), and index.html is re-read on every
@@ -38,7 +39,16 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
     parser.add_argument("--no-reload", action="store_true",
                         help="Do not reload when code changes (default: reload; also [web] auto_reload or S1AM_WEB_RELOAD)")
+    parser.add_argument("--features", default=None, metavar="NAMES",
+                        help="Comma-separated features to show for this run only, e.g. agents,churn or all "
+                             "(default: the saved choice from 'python -m s1am features', else Accounts only)")
     args = parser.parse_args()
+    if args.features is not None:
+        from s1am import features as _ft
+        try:
+            os.environ[_ft.ENV] = ",".join(_ft.parse(args.features)) or "accounts"
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.host not in ("127.0.0.1", "localhost", "::1") and os.environ.get("S1AM_ALLOW_REMOTE") != "1":
         parser.error("--host other than 127.0.0.1 exposes every console token without a login; set S1AM_ALLOW_REMOTE=1 to force it")
 
@@ -51,6 +61,8 @@ def main():
 
     if os.environ.get("WERKZEUG_RUN_MAIN") is None:   # once, not again on every reload
         print(f"  s1am web UI  →  http://{args.host}:{args.port}")
+        from s1am import features as _ft
+        print(f"  Features shown: {', '.join(_ft.active())}  (change with: python -m s1am features enable NAME)")
         print("  Code changes reload automatically; refresh the browser to see them. Ctrl+C to stop.\n")
 
     run(host=args.host, port=args.port, open_browser=not args.no_browser, reload=False if args.no_reload else None)

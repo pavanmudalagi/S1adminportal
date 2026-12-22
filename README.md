@@ -53,12 +53,65 @@ python -m s1am raw GET sites --param limit=50
 python -m s1am raw POST sites --payload '{"name":"Demo Site","accountId":"<account_id>"}'
 ```
 
+## Features: what the web UI shows (sharing with the team)
+
+A fresh copy of s1am shows **only the Accounts pages** (Accounts, Settings Filter, Edit Account, Console SKUs &
+Modules, Bulk lookup). Every other area is a *feature* that must be switched on explicitly, and only from the command
+line on the computer that runs s1am. The web UI can show which features are on (**?** › Features) but has no way to
+change them.
+
+```bash
+PYTHONPATH=src python -m s1am features                       # what is on, and where the choice comes from
+PYTHONPATH=src python -m s1am features enable agents churn   # switch features on (or: enable all)
+PYTHONPATH=src python -m s1am features disable churn         # switch a feature off
+PYTHONPATH=src python -m s1am features reset                 # back to Accounts only
+./scripts/start.sh --features agents,usage                   # for this run only; the saved choice is not changed
+```
+
+Refresh the browser after a change; no restart is needed.
+
+| Feature | Pages it shows |
+|---|---|
+| `accounts` | Accounts (list, drawer, policy editor), Settings Filter, Edit Account, Console SKUs & Modules, Bulk lookup. Always on. |
+| `sites` | List Sites, Sites with Data Ingest & Retention |
+| `agents` | List Agents, Agent Count by Platform, Agent Count by Version, Export Agent Passphrases, Latest Agent Versions, Latest GA Versions |
+| `agent-releases` | The Agent releases card and Publish buttons on Latest GA Versions. Needs `agents`. |
+| `prompt-security` | EAP Request Tracker, Prompt Tenants Management |
+| `marketplace` | Marketplace Connectors |
+| `usage` | Usage & Billing, and its Prompt Security tab |
+| `churn` | Platform Churn |
+| `xdr` | Third-Party Data Ingest Check |
+| `advanced` | Raw API Call |
+
+How it behaves:
+- **UI level only.** Switching a feature off hides its pages, sidebar entries, Home links, ⌘K results and saved
+  workspace tabs. It does not delete, move or change anything the feature stored, its CLI commands keep working, and
+  switching it back on brings the pages back with all their data.
+- **Data stays on each computer.** Every feature keeps its data under `~/.config/s1am` on the computer that runs it.
+  Nothing is shared between teammates or uploaded because a feature is on; each person's copy has its own data,
+  consoles and tokens.
+- **Where the choice lives:** `~/.config/s1am/features.json` (owner-only), written by `s1am features`. For one run,
+  `--features NAMES` (or `S1AM_FEATURES=NAMES`) wins over the saved choice without changing it. An unknown or
+  unreadable file means Accounts only.
+- To add a page, give it a feature in `src/s1am/features.py`; `tests/test_features.py` fails otherwise.
+
+## Help and the user manual
+
+- **In the app:** click **?** in the top bar, or the **?** next to a page title, or press `?`. The panel has
+  *This page* (what every button, field and column does, steps, and what the page stores), *Using s1am* (consoles and
+  tokens, navigation, tables, preferences, data and privacy), *Features*, *All pages* and a search box. It covers only the
+  pages your copy shows.
+- **The full manual:** [docs/USER_MANUAL.md](docs/USER_MANUAL.md) covers every page of every feature. It is written from
+  the same text as the in-app help (`src/s1am/components/help_content.py`); after editing that file run
+  `PYTHONPATH=src python -m s1am.components.help` (`tests/test_help.py` fails while the manual is out of date).
+
 ## Web UI
 
 ```bash
 ./scripts/start.sh            # opens http://127.0.0.1:5173
 python run_web.py --port 8080 --no-browser
 python run_web.py --no-reload # turn live reload off
+./scripts/start.sh --features all   # show every feature for this run (see Features above)
 ```
 
 Stop it with `./scripts/stop.sh`. That stops the watcher, the server (and the usage and churn schedulers inside it) and
@@ -116,7 +169,7 @@ Surfaces or *Unlimited*, Modules, Singularity Platform Settings in a fixed order
 Agents, Created At, Expiration Date or *N/A*) and can be sorted, resized, hidden from the column chooser or the
 header's ⋮ menu; rows per page is 20/50/100 with centred pagination. Row checkboxes enable **Actions** (export
 selected, copy IDs, open in the editor); **Export** writes the filtered rows as CSV; clicking a name opens a detail
-drawer with **Edit in Account Editor**; **New Account** opens the creator. Filters, sort, page and page size live in
+drawer with **Edit in Account Editor**; **New Account** opens the creator. New accounts follow the same rule as account edits: a dry run by default (the form is checked, the name must be free, and the account that would be created is shown), a real create only on the Staging console (the server refuses others with 403), and every real create is audited in `eap.db`. Filters, sort, page and page size live in
 the URL (`#accounts?type=mssp&module=Vulnerability+Management&pp=50&page=2`); column, chip and width choices are
 remembered per browser.
 

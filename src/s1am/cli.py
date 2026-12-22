@@ -1108,6 +1108,26 @@ _AF_SETTING_OPTS = [
 ]
 
 
+def cmd_features(args):
+    """Feature flags for the web UI: list, enable, disable, reset. Writes only ~/.config/s1am/features.json."""
+    from . import features as ft
+    if args.action in ("enable", "disable") and not args.names:
+        raise ValueError(f"Name the features to {args.action}, e.g. 'features {args.action} agents churn' (or 'all').")
+    if args.action == "list" and args.names:
+        raise ValueError("'features list' takes no names.")
+    if args.action == "enable":
+        ft.enable(args.names)
+    elif args.action == "disable":
+        ft.disable(args.names)
+    elif args.action == "reset":
+        ft.reset()
+    print(ft.describe())
+    if args.action != "list":
+        print("Refresh the browser to see the change.")
+        if ft.source() == "environment":
+            print(f"Note: {ft.ENV} is set in this shell, so the web UI started from it uses that list instead.")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="s1am",
@@ -1399,6 +1419,18 @@ def build_parser():
     eap_seed = sub.add_parser("eap-seed", help="One-time import of notes/enabled columns from 'EAP - Customer List.xlsx'")
     eap_seed.add_argument("path", help="Path to the Customer List workbook (Sheet1, '#' = form Id)")
     eap_seed.set_defaults(func=cmd_eap_seed)
+
+    feats = sub.add_parser(
+        "features",
+        help="Show or change which pages the web UI shows (Accounts only by default)",
+        description="Feature flags for the web UI. Only the Accounts pages are shown unless more features are "
+                    "switched on here. Switching a feature off only hides its pages: data it has stored on this "
+                    "computer is kept, and the CLI commands keep working. Refresh the browser after a change.",
+    )
+    feats.add_argument("action", nargs="?", default="list", choices=["list", "enable", "disable", "reset"],
+                       help="list (default), enable NAME..., disable NAME..., reset (back to Accounts only)")
+    feats.add_argument("names", nargs="*", help="Feature names (see 'features list'), or 'all'")
+    feats.set_defaults(func=cmd_features)
 
     raw = sub.add_parser("raw", help="Call any SentinelOne API endpoint")
     raw.add_argument("method", help="HTTP method, e.g. GET, POST")

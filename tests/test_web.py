@@ -268,3 +268,39 @@ def test_every_table_gets_a_column_picker_in_the_page_script():
     html = (Path(__file__).resolve().parent.parent / "src" / "s1am" / "components" / "templates" / "index.html").read_text(encoding="utf-8")
     assert "const colPicker = (() => {" in html and 's1amColsHidden' in html and ".colsel-bar" in html
     assert 'SKIP = ".acct-table' in html and "colspan" in html.split("const colPicker")[1].split("</script>")[0]
+
+
+class _CreateRec(_Rec):
+    def request(self, m, path, params=None, payload=None):
+        self.calls.append((m, path))
+        return {"data": []} if m == "GET" else {"data": {"id": "999", "name": payload["data"]["name"]}}
+
+
+def _create_env(monkeypatch, staging):
+    import s1am.components.app as a
+    rec, audits = _CreateRec(None), []
+    monkeypatch.setattr(a, "_build_client_for_console", lambda c: rec)
+    monkeypatch.setattr(a, "_is_staging_console", lambda c: staging)
+    monkeypatch.setattr(a, "_s1_write_audit", lambda *args: audits.append(args))
+    return a.app.test_client(), rec, audits
+
+
+def test_account_create_is_a_dry_run_by_default(monkeypatch):
+    c, rec, audits = _create_env(monkeypatch, staging=True)
+    r = c.post("/api/account-create", json={"console": "STG", "name": "Acme", "unlimitedExpiration": True})
+    assert r.status_code == 200 and r.json["dry_run"] is True and r.json["payload"]["data"]["name"] == "Acme"
+    assert [m for m, _ in rec.calls] == ["GET"] and audits == []    # name checked, nothing written
+
+
+def test_real_account_create_is_refused_outside_staging(monkeypatch):
+    c, rec, audits = _create_env(monkeypatch, staging=False)
+    r = c.post("/api/account-create", json={"console": "USEA1", "name": "Acme", "unlimitedExpiration": True, "dry_run": False})
+    assert r.status_code == 403 and "Staging" in r.json["error"] and rec.calls == [] and audits == []
+
+
+def test_real_account_create_on_staging_writes_and_is_audited(monkeypatch):
+    c, rec, audits = _create_env(monkeypatch, staging=True)
+    r = c.post("/api/account-create", json={"console": "STG", "name": "Acme", "unlimitedExpiration": True, "dry_run": False})
+    assert r.status_code == 200 and r.json["account"]["id"] == "999"
+    assert [m for m, _ in rec.calls] == ["GET", "POST"]
+    assert len(audits) == 1 and audits[0][:3] == ("STG", "999", "account.create") and audits[0][4] == "ok"

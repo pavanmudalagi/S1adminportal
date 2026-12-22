@@ -554,7 +554,30 @@ def get_version():
 
 @app.route("/api/commands")
 def get_commands():
-    return jsonify(COMMANDS_JSON)
+    """The pages the UI shows: only those of the features switched on from the command line (s1am.features).
+    UI level only: hidden pages keep their data and their API routes; nothing here can change the flags."""
+    from s1am import features as _ft
+    pages = _ft.visible_pages()
+    return jsonify([c for c in COMMANDS_JSON if c["id"] in pages])
+
+
+@app.route("/api/help")
+def get_help():
+    """Help text for the (?) buttons: general sections plus the pages that are shown (see components/help.py)."""
+    from . import help as _help
+    return jsonify(_help.for_ui())
+
+
+@app.route("/api/features")
+def get_features():
+    """Read-only: which features are on, for the page (sub-features such as the Agent releases card) and the help."""
+    from s1am import features as _ft
+    act = _ft.active()
+    return jsonify({
+        "enabled": act,
+        "source": _ft.source(),
+        "features": [{"name": n, "title": t, "description": d, "on": n in act} for n, (t, _p, d) in _ft.FEATURES.items()],
+    })
 
 
 def _any_profile_has_token() -> bool:
@@ -1066,6 +1089,7 @@ def api_account_template():
         "console": console_code,
         "console_label": labels.get(console_code, console_code),
         "s1_region": licenses.s1_region(cfg.base_url or ""),
+        "staging": _is_staging_console(console_code),
         "catalog": _editor_catalog(),
     })
 
@@ -1073,11 +1097,17 @@ def api_account_template():
 @app.route("/api/account-create", methods=["POST"])
 def api_account_create():
     """Create an account. POST {console?, name, accountType?, usageType?, billingMode?, externalId?,
-    expiration?|unlimitedExpiration, bundles?, modules?, settings?, promptFields?, dry_run?}"""
+    expiration?|unlimitedExpiration, bundles?, modules?, settings?, promptFields?, dry_run? (default true)}
+
+    Same rule as Edit Account: a dry run validates, checks the name is free and returns the POST payload; a real
+    create is allowed only on the Staging console and is audited."""
     body = request.get_json() or {}
+    dry_run = body.get("dry_run", True) is not False
     console_code = (body.get("console") or "").strip() or _active_profile()
     if not console_code:
         return jsonify({"error": "Select a console first."}), 400
+    if not dry_run and not _is_staging_console(console_code):
+        return jsonify({"error": _STAGING_ONLY}), 403
     try:
         client = _build_client_for_console(console_code)
     except RuntimeError as e:
@@ -1094,15 +1124,20 @@ def api_account_create():
         rows = (existing.get("data") or []) if isinstance(existing, dict) else []
         if any((a.get("name") or "").strip().lower() == pd["name"].lower() for a in rows):
             return jsonify({"error": f"An account named '{pd['name']}' already exists on this console."}), 409
-        if body.get("dry_run"):
+        if dry_run:
             return jsonify({"success": True, "dry_run": True, "payload": {"data": pd}})
-        result = client.request("POST", "accounts", payload={"data": pd})
-        account = result.get("data") if isinstance(result, dict) else result
-        _log.info("[account-create] console=%s id=%s name=%s", console_code,
-                  (account or {}).get("id") if isinstance(account, dict) else "?", pd["name"])
-        return jsonify({"success": True, "account": account})
     except Exception as exc:
         return _account_api_error(exc)
+    try:
+        result = client.request("POST", "accounts", payload={"data": pd})
+    except Exception as exc:
+        _s1_write_audit(console_code, "", "account.create", {"data": pd}, f"failed: {exc}"[:300])
+        return _account_api_error(exc)
+    account = result.get("data") if isinstance(result, dict) else result
+    new_id = (account or {}).get("id") if isinstance(account, dict) else ""
+    _s1_write_audit(console_code, new_id or "", "account.create", {"data": pd}, "ok")
+    _log.info("[account-create] console=%s id=%s name=%s", console_code, new_id or "?", pd["name"])
+    return jsonify({"success": True, "account": account})
 
 
 _STAGING_ONLY = ("Real saves are allowed on the Staging console only. On other consoles this portal runs a dry run: "

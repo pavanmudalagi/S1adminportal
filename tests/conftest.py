@@ -12,3 +12,13 @@ class _S1amClient(_FC):
 
 
 _appmod.app.test_client_class = _S1amClient
+
+
+# Feature flags: tests see every page and never read or write the real ~/.config/s1am/features.json.
+import pytest as _pytest
+
+
+@_pytest.fixture(autouse=True)
+def _all_features(monkeypatch, tmp_path):
+    monkeypatch.setenv("S1AM_FEATURES", "all")
+    monkeypatch.setenv("S1AM_FEATURES_FILE", str(tmp_path / "features.json"))

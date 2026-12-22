@@ -615,6 +615,29 @@
     .eap-conf-high { color: var(--success); font-weight: 600; } .eap-conf-medium { color: var(--warn); font-weight: 600; } .eap-conf-low { color: var(--error); font-weight: 600; }
     .eap-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(680px, 95vw); background: var(--surface); border-left: 1px solid var(--border); z-index: 95; display: flex; flex-direction: column; }
     .eap-drawer.hidden { display: none; }
+    /* Help (?) panel: in-app manual from /api/help */
+    .help-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 95vw); background: var(--surface); border-left: 1px solid var(--border); z-index: 120; display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(0,0,0,.35); }
+    .help-panel.hidden { display: none; }
+    .help-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; }
+    .help-head .help-title { font-size: 16px; font-weight: 600; flex: 1; }
+    .help-nav { display: flex; gap: 4px; padding: 0 16px 8px; flex-wrap: wrap; }
+    .help-nav button { background: transparent; border: 1px solid var(--border); color: var(--text-dim); border-radius: var(--radius); padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12.5px; }
+    .help-nav button.active { background: var(--primary-a); color: var(--text); border-color: var(--primary); }
+    .help-panel input[type=search] { margin: 0 16px 8px; height: var(--ctl-h); min-height: var(--ctl-h); box-sizing: border-box; width: auto; flex: none; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 10px; font: inherit; }
+    .help-body { overflow: auto; padding: 4px 16px 24px; line-height: 1.5; font-size: 13.5px; }
+    .help-body h3 { font-size: 15px; margin: 14px 0 4px; }
+    .help-body h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 12px 0 4px; }
+    .help-body p { margin: 4px 0; }
+    .help-body ol, .help-body ul { margin: 4px 0; padding-left: 20px; }
+    .help-body .help-feat { font-size: 12px; color: var(--text-muted); }
+    .help-body .mono { font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; background: var(--surface-2); padding: 6px 8px; border-radius: var(--radius); display: block; }
+    .help-body table { width: 100%; border-collapse: collapse; margin: 4px 0; }
+    .help-body td { border-top: 1px solid var(--border-soft); padding: 5px 6px; vertical-align: top; }
+    .help-body td:first-child { font-weight: 600; width: 34%; color: var(--text); }
+    .help-body details { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 6px 10px; margin: 8px 0; }
+    .help-body summary { cursor: pointer; font-weight: 600; }
+    .help-body mark { background: var(--warn-a); color: inherit; }
+    .page-help { font-weight: 700; font-size: 13px; border-radius: 50% !important; }
     .eap-drawer-grip { position: absolute; left: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; background: transparent; }
     .eap-drawer-grip:hover, .eap-drawer-grip.active { background: var(--primary); opacity: .6; }
     .eap-cands { white-space: normal; }
@@ -974,6 +997,14 @@
   </div>
 </div>
 
+<!-- Help (?) panel: the user manual for this page and the UI, from /api/help (components/help_content.py) -->
+<div id="help-panel" class="help-panel hidden" role="dialog" aria-labelledby="help-title">
+  <div class="help-head"><div class="help-title" id="help-title">Help</div><button class="btn icon-btn btn-sm" id="help-close" title="Close help (Esc)" aria-label="Close help"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="help-nav" role="tablist"><button data-v="page" role="tab">This page</button><button data-v="guide" role="tab">Using s1am</button><button data-v="features" role="tab">Features</button><button data-v="all" role="tab">All pages</button></div>
+  <input type="search" id="help-search" placeholder="Search the help…" aria-label="Search the help">
+  <div class="help-body" id="help-body"></div>
+</div>
+
 <!-- Agent releases: connect the Staging console, Jira and OneDrive -->
 <div id="rl-conn" class="modal-backdrop hidden">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rl-conn-title" style="width:780px;max-height:92vh;overflow:auto">
@@ -1164,6 +1195,7 @@
     <span class="status-chip" title="PowerQuery token for metering reports"><span class="status-dot" id="pq-dot"></span><span class="status-label" id="pq-label">Metering</span></span>
   </div>
   <button class="btn btn-ghost" id="settings-btn" title="API credentials for the active console"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></svg><span class="btn-txt">Credentials</span></button>
+  <button class="btn icon-btn page-help" id="help-btn" title="Help: how this page and the app work (?)" aria-label="Help">?</button>
   <button class="btn icon-btn" id="prefs-btn" title="My preferences"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </header>
 
@@ -1178,7 +1210,7 @@
   <!-- ── Main ── -->
   <main id="main">
     <div class="page-header" id="page-header" style="display:none">
-      <div class="page-title-row"><a class="page-back" id="page-back" title="Back to the command hub">←</a><h1 id="page-title"></h1></div>
+      <div class="page-title-row"><a class="page-back" id="page-back" title="Back to the command hub">←</a><h1 id="page-title"></h1><button class="btn icon-btn btn-sm page-help" id="page-help" title="What is on this page and how to use it" aria-label="Help for this page">?</button></div>
       <div class="ptabs-wrap" id="page-tabs-wrap"><button class="hs-btn hs-prev" title="Scroll left" aria-label="Scroll tabs left">‹</button><div class="tabs" id="page-tabs"></div><button class="hs-btn hs-next" title="Scroll right" aria-label="Scroll tabs right">›</button></div>
     </div>
     <div id="welcome" class="hub">
@@ -1931,6 +1963,8 @@ const _safeUrl = u => /^https:\/\//i.test(String(u || "")) ? String(u) : "";
 
 // ── State ──────────────────────────────────────────────────────────────────
 let COMMANDS = [];
+let FEATURES = {enabled: ["accounts"]};   // read-only /api/features: set from the command line (python -m s1am features)
+const _feat = name => (FEATURES.enabled || []).includes(name);
 let activeCmd = null;
 let _status = {};      // last /api/status payload; drives greyed hub links
 let _deepQs = "";      // query part of a deep link (#marketplace?console=…), consumed by the page
@@ -1940,14 +1974,16 @@ let currentTab = "json";
 // ── Boot ───────────────────────────────────────────────────────────────────
 (async function boot() {
   try {
-    const [cmdRes, verRes, statusRes, profilesRes] = await Promise.all([
+    const [cmdRes, verRes, statusRes, profilesRes, featRes] = await Promise.all([
       fetch("/api/commands").then(r => r.json()),
       fetch("/api/version").then(r => r.json()),
       fetch("/api/status").then(r => r.json()),
       fetch("/api/profiles").then(r => r.json()),
+      fetch("/api/features").then(r => r.json()).catch(() => null),
     ]);
 
     COMMANDS = cmdRes;
+    if (featRes && Array.isArray(featRes.enabled)) FEATURES = featRes;
     document.getElementById("version-label").textContent = "v" + verRes.version;
     updateStatus(statusRes);
     populateProfiles(profilesRes.profiles, statusRes.active_profile);
@@ -4333,19 +4369,23 @@ function _aeCheckRules() {
   _aeRefreshSave();
 }
 
-// Edits are a dry run by default. Real saves are possible on Staging only (the server enforces this too);
-// creating an account keeps its own flow and has no dry-run toggle here.
+// Edits and new accounts are a dry run by default. Real writes are possible on Staging only (the server enforces
+// this too, and audits every real write).
 const AE_STAGING_ONLY = "Real saves are allowed on the Staging console only. Here Save runs a dry run: it validates the change and shows the payload, and writes nothing.";
 function _aeDrySync(reset) {
   const wrap = document.getElementById("ae-dry-wrap"), cb = document.getElementById("ae-dry");
-  const edit = aeState && aeState.mode === "edit";
-  wrap.style.display = edit ? "" : "none";
+  const on = !!aeState, create = on && aeState.mode === "create";
+  wrap.style.display = on ? "" : "none";
   if (reset) cb.checked = true;
-  if (edit && !aeState.staging) cb.checked = true;
-  cb.disabled = edit && !aeState.staging;
+  if (on && !aeState.staging) cb.checked = true;
+  cb.disabled = on && !aeState.staging;
   wrap.classList.toggle("locked", cb.disabled);
-  wrap.title = !edit ? "" : aeState.staging ? "Untick to write this change to Staging. Ticked: validate and show the payload only." : AE_STAGING_ONLY;
-  if (edit) document.getElementById("ae-save-btn").textContent = cb.checked ? "Preview changes (dry run)" : "Save to Staging";
+  wrap.title = !on ? "" : aeState.staging
+    ? (create ? "Untick to create this account on Staging. Ticked: validate and show the payload only." : "Untick to write this change to Staging. Ticked: validate and show the payload only.")
+    : (create ? "New accounts can be created on the Staging console only. Here Create runs a dry run: it validates the account, checks the name is free and shows the payload, and writes nothing." : AE_STAGING_ONLY);
+  if (on) document.getElementById("ae-save-btn").textContent = create
+    ? (cb.checked ? "Preview account (dry run)" : "Create on Staging")
+    : (cb.checked ? "Preview changes (dry run)" : "Save to Staging");
   if (reset) _aePreviewHide();
 }
 function _aePreviewHide() { const p = document.getElementById("ae-preview"); p.style.display = "none"; p.innerHTML = ""; }
@@ -4466,6 +4506,7 @@ async function openAccountCreator() {
     if (data.error) { _aeShowLoading(data.error); return; }
     aeState = {
       mode: "create",
+      staging:     !!data.staging,
       console:     data.console,
       accountId:   null,
       promptFields: null,
@@ -5040,7 +5081,8 @@ async function aeSaveAccount() {
       payload = {console: aeState.console, name: f.name.trim(), accountType: f.accountType,
                  usageType: f.usageType, billingMode: f.billingMode, externalId: f.identifier.trim(),
                  unlimitedExpiration: f.unlimited, expiration: f.unlimited ? null : f.expiration + "T23:59:59Z",
-                 ..._aeLicenseArrays()};
+                 ..._aeLicenseArrays(),
+                 dry_run: document.getElementById("ae-dry").checked || !aeState.staging};
       if (_aePromptFormActive()) {
         const pf = aeState.promptForm;
         payload.promptFields = {promptTenantName: pf.tenantName.trim(),
@@ -5064,7 +5106,7 @@ async function aeSaveAccount() {
     });
     const data = await resp.json();
     if (!resp.ok || data.error) { errEl.innerHTML = resultBadge(false, performance.now() - t0) + " " + escHtml(data.error || `HTTP ${resp.status}`); return; }
-    if (data.dry_run && aeState.mode === "edit") { _aeRenderPreview(data.before, data.payload, performance.now() - t0); return; }
+    if (data.dry_run) { _aeRenderPreview(aeState.mode === "edit" ? data.before : {data: {}}, data.payload, performance.now() - t0); return; }
 
     const created = aeState.mode === "create" ? payload.name : null;
     const eapId = aeState.eapRequestId;
@@ -6193,7 +6235,8 @@ function gvInit() {
   if (gvInited) return;
   gvInited = true;
   document.getElementById("gv-refresh").onclick = () => gvLoad(true);
-  rlInit();
+  // Agent releases is its own feature flag: off, the card and the Publish buttons are not shown (rlCfg stays null).
+  if (_feat("agent-releases")) rlInit(); else document.getElementById("rl-card").style.display = "none";
 }
 function _gvAgo(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -6269,6 +6312,85 @@ function gvRender() {
   document.getElementById("gv-status").textContent = `${d.consoles.length} consoles · ${behind} behind on at least one OS`
     + (bad ? ` · ${bad} unreachable (hover the row for the error)` : "") + " · highlighted cells are lower than the newest GA for that OS";
 }
+
+// ── Help (?) panel ── text from /api/help (components/help_content.py); the same text is docs/USER_MANUAL.md.
+let HELP = null, _helpView = "page";
+function _helpPageId() {
+  if (!_activeTab) return null;
+  const t = _tabOf(_activeTab);
+  return (activeCmd && activeCmd.category === _activeTab ? activeCmd.id : null) || (t && t.cmdId) || null;
+}
+function _helpEntry(e, open) {
+  const list = (xs, tag) => xs && xs.length ? `<${tag}>${xs.map(x => `<li>${escHtml(x)}</li>`).join("")}</${tag}>` : "";
+  const feat = e.feature ? `<div class="help-feat">Feature: ${escHtml(e.feature)}</div>` : "";
+  const body = [
+    e.summary ? `<p>${escHtml(e.summary)}</p>` : "",
+    e.needs ? `<h4>Before you start</h4><p>${escHtml(e.needs)}</p>` : "",
+    e.steps && e.steps.length ? `<h4>Steps</h4>${list(e.steps, "ol")}` : "",
+    e.elements && e.elements.length ? `<h4>On the screen</h4><table>${e.elements.map(([a, b]) => `<tr><td>${escHtml(a)}</td><td>${escHtml(b)}</td></tr>`).join("")}</table>` : "",
+    e.data ? `<h4>Data</h4><p>${escHtml(e.data)}</p>` : "",
+    e.cli ? `<h4>Command line</h4><span class="mono">${escHtml(e.cli)}</span>` : "",
+    e.tips && e.tips.length ? `<h4>Tips</h4>${list(e.tips, "ul")}` : "",
+  ].join("");
+  return open === null ? `<h3>${escHtml(e.title)}</h3>${feat}${body}`
+    : `<details${open ? " open" : ""}><summary>${escHtml(e.title)}</summary>${feat}${body}</details>`;
+}
+function _helpText(e) { return [e.title, e.summary, e.needs, e.data, e.cli, ...(e.steps || []), ...(e.tips || []), ...(e.elements || []).flat()].join(" ").toLowerCase(); }
+function _helpRender() {
+  const body = document.getElementById("help-body");
+  document.querySelectorAll("#help-panel .help-nav button").forEach(b => { b.classList.toggle("active", b.dataset.v === _helpView); b.setAttribute("aria-selected", b.dataset.v === _helpView); });
+  if (!HELP) { body.innerHTML = '<p class="eap-muted">Loading…</p>'; return; }
+  const q = document.getElementById("help-search").value.trim().toLowerCase();
+  const pages = Object.values(HELP.pages);
+  if (q) {
+    const all = [...HELP.general, ...pages].filter(e => _helpText(e).includes(q));
+    body.innerHTML = all.length ? all.map(e => _helpEntry(e, all.length <= 3)).join("") : '<p class="eap-muted">Nothing in the help matches.</p>';
+    return;
+  }
+  const pid = _helpPageId();
+  if (_helpView === "page") {
+    const e = pid && HELP.pages[pid];
+    const extras = pages.filter(x => x.on_page === pid && x.id !== pid);
+    body.innerHTML = e ? _helpEntry(e, null) + extras.map(x => _helpEntry(x, true)).join("")
+      : `<h3>Home</h3><p>The Home page lists every page this copy of s1am shows, grouped like the sidebar. Click a page to open it, or type in <b>Search for pages…</b> to narrow the list. Open a page and click <b>?</b> next to its title for help on that page; <b>Using s1am</b> above explains the parts of the app that are on every page.</p>`
+        + HELP.general.filter(g => g.id === "getting-started" || g.id === "navigation").map(g => _helpEntry(g, false)).join("");
+  } else if (_helpView === "guide") {
+    body.innerHTML = HELP.general.filter(g => g.id !== "features").map(g => _helpEntry(g, false)).join("");
+  } else if (_helpView === "features") {
+    const f = HELP.general.find(g => g.id === "features");
+    body.innerHTML = f ? _helpEntry(f, null) : "";
+  } else {
+    const order = COMMANDS.map(c => c.id);
+    const sorted = pages.slice().sort((a, b) => order.indexOf(a.on_page) - order.indexOf(b.on_page) || (a.id === a.on_page ? -1 : 1));
+    body.innerHTML = `<p class="eap-muted">Every page this copy shows. More pages can be switched on from the command line: see Features.</p>` + sorted.map(e => _helpEntry(e, false)).join("");
+  }
+}
+async function helpOpen(view) {
+  _helpView = view || (_helpPageId() ? "page" : "guide");
+  document.getElementById("help-search").value = "";
+  const panel = document.getElementById("help-panel");
+  panel.classList.remove("hidden");
+  document.getElementById("help-title").textContent = _helpPageId() && _helpView === "page" ? "Help: " + ((COMMANDS.find(c => c.id === _helpPageId()) || {}).label || "this page") : "Help";
+  _helpRender();
+  document.getElementById("help-close").focus();
+  if (!HELP) {
+    try { const r = await fetch("/api/help"); HELP = await r.json(); if (!r.ok) throw new Error(HELP.error || r.status); }
+    catch (e) { HELP = null; document.getElementById("help-body").innerHTML = `<p class="ae-err">Could not load the help: ${escHtml(String(e.message || e))}</p>`; return; }
+    _helpRender();
+  }
+}
+function helpClose() { document.getElementById("help-panel").classList.add("hidden"); }
+document.getElementById("help-btn").addEventListener("click", () => document.getElementById("help-panel").classList.contains("hidden") ? helpOpen() : helpClose());
+document.getElementById("page-help").addEventListener("click", () => helpOpen("page"));
+document.getElementById("help-close").addEventListener("click", helpClose);
+document.getElementById("help-search").addEventListener("input", _helpRender);
+document.querySelectorAll("#help-panel .help-nav button").forEach(b => b.addEventListener("click", () => { _helpView = b.dataset.v; document.getElementById("help-search").value = ""; _helpRender(); }));
+document.addEventListener("keydown", e => {
+  const panel = document.getElementById("help-panel");
+  if (e.key === "Escape" && !panel.classList.contains("hidden")) { helpClose(); e.stopPropagation(); return; }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") || (e.target && e.target.isContentEditable);
+  if (e.key === "?" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector(".modal-backdrop:not(.hidden)")) { e.preventDefault(); helpOpen(); }
+}, true);
 
 // ── Agent releases: Staging (Global) package → verified → OneDrive → EDR / LWT / ITSM tickets (after Approve) ──
 let rlCfg = null, rlRows = [], rlOpen = null, rlTimer = null, rlInited = false;

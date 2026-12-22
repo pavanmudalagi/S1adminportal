@@ -73,6 +73,16 @@ Accounts, Settings Filter, Edit Account, Console SKUs & Modules, Bulk lookup (Ex
 
 Every table in `index.html` gets a "Choose columns" button (`colPicker`, at the end of the page script, next to `colResize`). It finds tables as they are rendered, so new tables need no wiring. Choices are kept in localStorage (`s1amColsHidden`) per table and column label. The Accounts and Settings Filter tables keep their own pickers; mark a table `data-nocols` to opt out. Tables need a `<thead>` with at least 3 named columns.
 
+### Feature flags and help
+
+`src/s1am/features.py`: only `accounts` pages are shown unless more features are enabled from the CLI
+(`python -m s1am features enable …` → `~/.config/s1am/features.json`; `run_web.py --features` / `S1AM_FEATURES` for one
+run). `/api/commands` returns only pages of active features; `/api/features` and `/api/help` are GET-only. UI level only:
+hidden pages keep their routes and data. Every registry page must be listed under a feature (test_features).
+`tests/conftest.py` sets `S1AM_FEATURES=all` for every test. Help text lives in `components/help_content.py`, served by
+`/api/help` for the (?) panel, and `docs/USER_MANUAL.md` is generated from it (`python -m s1am.components.help`;
+test_help checks it is current).
+
 ### Agent Release Publisher
 
 `src/s1am/agent_release/` (not `release/`, which `.gitignore` treats as build output): `s1_packages.py` (Staging, Global
@@ -80,7 +90,7 @@ scope, download + hash check), `graph.py` (OneDrive upload sessions), `jira.py` 
 (`releases.db`, UNIQUE os+version), `workflow.py` (resumable steps; Jira only after Approve). Routes `/api/releases*` in
 `app.py` run the work in a background thread (`_release_jobs`, counted by `busy_jobs`). Secrets only from env / `.env`.
 The Connect dialog (`/api/releases/connections*`, `agent_release/connections.py`) tests Jira read-only, tests OneDrive
-read-only (optional write check makes and deletes one folder) and saves secrets to `~/.config/s1am/.env` via
+read-only (optional write check: Graph makes and deletes one folder; synced-folder mode leaves `s1am write check.txt`) and saves secrets to `~/.config/s1am/.env` via
 `config.save_secrets`; they are never returned to the page. `[graph] mode = local` uses `local_drive.LocalDrive` instead
 of Graph: copies into a synced OneDrive folder (no Entra app), verifies SHA-256, tickets carry the base folder's link.
 
@@ -89,11 +99,12 @@ of Graph: copies into a synced OneDrive folder (no Entra app), verifies SHA-256,
 1. Add the CLI subparser and handler in `src/s1am/cli.py`
 2. Add a corresponding entry in the command registry in `src/s1am/components/app.py` (category, fields, `build_args` lambda)
 3. Add unit tests for any new helper functions in `tests/test_cli.py`
+4. Put the page under a feature in `src/s1am/features.py` and add its help entry in `components/help_content.py`, then regenerate `docs/USER_MANUAL.md`
 
 ### Web security rules
 
 - The server answers only to loopback `Host` values and rejects POST/PUT/PATCH/DELETE without `X-S1AM: 1` (`_local_only` in `app.py`). The page's `fetch` wrapper adds the header; `tests/conftest.py` makes the Flask test client send it.
-- Real SentinelOne writes from the UI (`/api/account-save`, `/api/account-policy`) default to a dry run and are refused with 403 unless the console is Staging (`_is_staging_console`: the URL host must say staging). Real writes are audited in the EAP audit table (`_s1_write_audit`, payload hashed).
+- Real SentinelOne writes from the UI (`/api/account-save`, `/api/account-create`, `/api/account-policy`) default to a dry run and are refused with 403 unless the console is Staging (`_is_staging_console`: the URL host must say staging). Real writes are audited in the EAP audit table (`_s1_write_audit`, payload hashed).
 - Links built from data go through `_safeUrl` (https only). Spreadsheet cells that may start with `=` get `data_type = "s"`; CSV text goes through `_csv_safe`.
 
 ### API Reference
