@@ -104,7 +104,7 @@ of Graph: copies into a synced OneDrive folder (no Entra app), verifies SHA-256,
 ### Web security rules
 
 - The server answers only to loopback `Host` values and rejects POST/PUT/PATCH/DELETE without `X-S1AM: 1` (`_local_only` in `app.py`). The page's `fetch` wrapper adds the header; `tests/conftest.py` makes the Flask test client send it.
-- Real SentinelOne writes from the UI (`/api/account-save`, `/api/account-create`, `/api/account-policy`) default to a dry run and are refused with 403 unless the console is Staging (`_is_staging_console`: the URL host must say staging). Real writes are audited in the EAP audit table (`_s1_write_audit`, payload hashed).
+- Real SentinelOne writes from the UI (`/api/account-save`, `/api/account-create`, `/api/account-policy`) default to a dry run; a real write (any console) needs Dry run unticked and a confirm in the page. The Staging-only rule (`_is_staging_console`: the URL host must say staging) applies to Agent release publishing only. Real writes are audited in the EAP audit table (`_s1_write_audit`, payload hashed).
 - Links built from data go through `_safeUrl` (https only). Spreadsheet cells that may start with `=` get `data_type = "s"`; CSV text goes through `_csv_safe`.
 
 ### API Reference

@@ -226,7 +226,7 @@ The My preferences dialog holds the display settings for this browser. Changes a
 
 ## Data, privacy and safety
 
-s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks only to the services the page you use needs, and it guards SentinelOne account changes with a dry run and a Staging-only rule.
+s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks only to the services the page you use needs, and it guards SentinelOne account changes with a dry run by default and a confirmation before any real write.
 
 **Before you start:** Nothing.
 
@@ -234,7 +234,7 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 
 1. Keep the ~/.config/s1am folder private: it holds your console tokens and other keys.
 2. Use the dry run first on pages that change things, and read the payload it shows.
-3. Use the Staging console when you want a real account edit or policy change to go through.
+3. Account edits are a dry run until you untick Dry run and confirm; check which console you are on first.
 
 **On the screen**
 
@@ -254,7 +254,7 @@ s1am runs on your computer only and keeps its data in ~/.config/s1am. It talks o
 | Session cookie | Holds the active console and anything typed in Credentials, signed with web_secret.key. Never readable by other sites. |
 | Loopback only | The server answers only to 127.0.0.1, localhost or [::1]; any other host name gets 403. It will not start on another address unless S1AM_ALLOW_REMOTE=1 is set. |
 | X-S1AM header guard | Every change request (POST, PUT, PATCH, DELETE) must carry the header X-S1AM: 1. The page adds it; other web sites cannot, so they cannot drive the portal. |
-| Dry run and Staging-only | Edit Account saves and account policy changes are a dry run by default: they check the change and show the payload but write nothing. A real save is refused unless the console URL contains staging. Each real save is recorded in the audit table, with the payload hashed. |
+| Dry run by default | Edit Account saves, new accounts and account policy changes are a dry run by default: they check the change and show the payload but write nothing. Untick Dry run to write for real, on any console; the page asks you to confirm first, naming the console. Each real write is recorded in the audit table, with the payload hashed. (Agent releases are different: packages are taken from the Staging console only.) |
 | Writes outside the Staging rule | New Account is a dry run except on the Staging console, like Edit Account. Raw API Call sends exactly what you type; tick its Dry Run box to only preview. Other pages that write (Prompt Tenants, EAP provisioning, Agent releases) have their own dry run or Approve step. |
 
 **Data:** Nothing leaves this computer except calls to the services the page you use needs: your SentinelOne consoles (MGMT API and PowerQuery), and, on their pages only, Salesforce, Microsoft (Forms workbook, OneDrive), Prompt Security and Jira. Tokens are never sent back to the page or written to logs; the page only gets console URLs. Error messages show file paths relative to your home folder. Pages in the browser store only display choices in local storage.
@@ -351,16 +351,16 @@ Browse every account on the active console, laid out like the console's Settings
 | ✎ Edit in Account Editor | Opens this account in the Edit Account form (the same dialog as the Edit Account page). |
 | Full account record (JSON) | Click to expand. Reads the account from the console when opened and shows the full record as the API returns it. Any key that looks like a credential (token, secret, password, passphrase, API key) shows as [hidden]. Copy JSON puts the text on the clipboard. Read-only. |
 | Advanced · Account policy | Click to expand. Reads the account's policy and shows it as editable JSON. A badge under the box says Valid JSON or what is wrong; the JSON must be a non-empty object. |
-| Policy: Dry run checkbox and button | Ticked (the default), the button reads Preview (dry run): it checks your edit and shows a Key / Before / After table of what would change, plus the Payload JSON. Nothing is written. Only on the Staging console can you untick Dry run; the button then reads Save policy to Staging and asks you to confirm before it writes. On every other console the checkbox is locked on. |
-| Create Account dialog | Opened by New Account. Same form as Edit Account, empty, with defaults Customer, Paid and Subscription: General (Account Type, Account Name, Custom Account Identifier (Optional), Expiration Date with Does not expire, License Type, Billing Mode), SKU's, Add-ons, Singularity Platform Settings, and Prompt Security fields when a Prompt SKU is ticked. It has the same Dry run box as Edit Account: ticked, the button reads Preview account (dry run) and shows what would be created; only on Staging can you untick it, and the button then reads Create on Staging. |
+| Policy: Dry run checkbox and button | Ticked (the default), the button reads Preview (dry run): it checks your edit and shows a Key / Before / After table of what would change, plus the Payload JSON. Nothing is written. Untick Dry run to write for real: the button then reads Save policy and asks you to confirm, naming the console, before it writes. |
+| Create Account dialog | Opened by New Account. Same form as Edit Account, empty, with defaults Customer, Paid and Subscription: General (Account Type, Account Name, Custom Account Identifier (Optional), Expiration Date with Does not expire, License Type, Billing Mode), SKU's, Add-ons, Singularity Platform Settings, and Prompt Security fields when a Prompt SKU is ticked. It has the same Dry run box as Edit Account: ticked, the button reads Preview account (dry run) and shows what would be created; untick it and the button reads Create account, which asks you to confirm and creates the account on the active console. |
 
-**Data:** Reads: all accounts of the active console (GET accounts, read-only), and when you open the drawer sections, the single account record and its policy. The account list is kept in the server's memory for 2 minutes per console; Refresh re-reads it. Writes to SentinelOne only in two places: (1) the Advanced · Account policy editor, which is a dry run by default and can write for real only on the Staging console (the console URL must contain "staging"; the server refuses any other console with an error); each real policy write is recorded in the audit table in ~/.config/s1am/eap.db (time, who, console, account ID, action, a short hash of the payload, result; the payload itself is not stored). (2) Create Account follows the same rule as Edit Account: it is a dry run by default (it checks the form, checks the name is free on that console and shows the account that would be created) and can create the account for real only on the Staging console, by unticking Dry run; the server refuses a real create on any other console. Each real create is recorded in the audit table in ~/.config/s1am/eap.db (action account.create, payload hashed). Stored on this computer: your column choices, visible filters and column widths in the browser (localStorage keys acctCols, acctChips, acctWidths). The page address keeps the console, search, filters, sort and page, so you can bookmark or share a filtered view.
+**Data:** Reads: all accounts of the active console (GET accounts, read-only), and when you open the drawer sections, the single account record and its policy. The account list is kept in the server's memory for 2 minutes per console; Refresh re-reads it. Writes to SentinelOne only in two places: (1) the Advanced · Account policy editor, which is a dry run by default and writes for real, on any console, only when you untick Dry run and confirm; each real policy write is recorded in the audit table in ~/.config/s1am/eap.db (time, who, console, account ID, action, a short hash of the payload, result; the payload itself is not stored). (2) Create Account follows the same rule as Edit Account: it is a dry run by default (it checks the form, checks the name is free on that console and shows the account that would be created); untick Dry run and confirm to create it for real, on any console. Each real create is recorded in the audit table in ~/.config/s1am/eap.db (action account.create, payload hashed). Stored on this computer: your column choices, visible filters and column widths in the browser (localStorage keys acctCols, acctChips, acctWidths). The page address keeps the console, search, filters, sort and page, so you can bookmark or share a filtered view.
 
 **Command line:** `python -m s1am list-accounts --all ; python -m s1am get-account <account_id> ; python -m s1am account-policy <account_id> get ; python -m s1am account-policy <account_id> update --payload '<json>' ; python -m s1am create-account --payload '<json or @file>' [--dry-run]`
 
 **Tips**
 
-- To create a real account, make Staging the active console first; on any other console Create Account only previews.
+- New Account creates on the active console: check the console in the top bar, then untick Dry run and confirm.
 - The Prompt Security fields on Create Account (tenant name, first users) cannot be changed after the account is created. No welcome email is sent.
 - The old List Accounts, Get Account and Account Policy pages now open this page. Lookup Account ID and Update Account open Edit Account.
 - Filtering, sorting and paging happen in your browser, so they are instant once the list has loaded.
@@ -420,7 +420,7 @@ Find every account on one, several or all consoles by account settings (Remote S
 
 *Feature flag: `accounts` (always on)*
 
-Find an account on the active console, or by Salesforce tenant on any console, and edit its name, type, expiration, SKUs with their surface counts, add-ons, Deep Visibility Data Retention and first-time Prompt Security details. Changes are previewed as a dry run; real saves are allowed on the Staging console only. You can also create a new account here.
+Find an account on the active console, or by Salesforce tenant on any console, and edit its name, type, expiration, SKUs with their surface counts, add-ons, Deep Visibility Data Retention and first-time Prompt Security details. Changes are previewed as a dry run first; untick Dry run and confirm to save for real, on any console. You can also create a new account here.
 
 **Before you start:** A console picked in the console picker with its MGMT API token saved. A Salesforce tenant (1000_CODE_<id>) search works without an active console, as long as the console it names is saved.
 
@@ -431,7 +431,7 @@ Find an account on the active console, or by Salesforce tenant on any console, a
 3. Click the account row or ✎ Edit. The Edit Account dialog opens and reads the account.
 4. Change what you need: General fields, SKU's (counts or Unlimited), add or remove SKUs, Add-ons, Deep Visibility Data Retention.
 5. Leave Dry run ticked and click Preview changes (dry run). Check the Field / Before / After table. Nothing is written.
-6. On the Staging console only: untick Dry run and click Save to Staging to write the change. On other consoles the Dry run box is locked on.
+6. To write the change: untick Dry run, click Save changes and confirm. The confirmation names the console.
 7. To create a new account, click + New Account (see the Create Account note below).
 
 **On the screen**
@@ -453,18 +453,18 @@ Find an account on the active console, or by Salesforce tenant on any console, a
 | Prompt Security (existing) | When the account already has a tenant: Tenant Name, First User(s) and Region, read-only ("Set when the account was created and cannot be edited"). |
 | Add-ons | Checkbox grid of add-ons. Hover an add-on to see what it requires. Dependency rules are checked when you click Save; a broken rule shows "Cannot save: …". |
 | Singularity Platform Settings | Deep Visibility Data Retention is the only editable setting and needs Endpoint Security - Complete (defaulted to 14 Days when Complete is present). Other settings are shown read-only and sent back unchanged. |
-| Dry run | Ticked by default. On the Staging console you can untick it; on any other console it is locked on (hover for the reason). Create Account has the same box and rule. |
-| Preview changes (dry run) / Save to Staging | The save button. Disabled until something changed and the form is valid (hover to see why). With Dry run ticked it shows the preview; unticked (Staging only) it writes, closes the dialog and reloads the list. |
+| Dry run | Ticked by default, on every console. Untick it to write for real; the page asks you to confirm first. Create Account has the same box. |
+| Preview changes (dry run) / Save changes | The save button. Disabled until something changed and the form is valid (hover to see why). With Dry run ticked it shows the preview; unticked it asks you to confirm, writes, closes the dialog and reloads the list. |
 | Dry run preview | "Dry run — nothing was written. N changes." A Field / Before / After table, a folded Removed (n) list, and Payload JSON (before / after). Any edit hides the preview because it is out of date. |
-| Create Account dialog | Same form, empty, defaults Customer, Paid, Subscription. Same Dry run box and Staging-only rule: Preview account (dry run) shows what would be created; Create on Staging creates it (Staging only). |
+| Create Account dialog | Same form, empty, defaults Customer, Paid, Subscription. Same Dry run box: Preview account (dry run) shows what would be created; with Dry run unticked, Create account asks you to confirm and creates it on the active console. |
 
-**Data:** Reads: account lists and single accounts from SentinelOne (read-only). The dry-run preview also reads the account to show the Before values; nothing is written. Writes: (1) Save to Staging sends the change to SentinelOne (PUT accounts/<id>). This is allowed only when the console's URL contains "staging"; the page locks Dry run on for other consoles, and the server also refuses a real save on any other console with an error, so a production account cannot be changed from this page. Every real save, and every failed real save, adds one row to the audit table in ~/.config/s1am/eap.db: time, who (the [eap] actioned_by setting, else your Salesforce sign-in, else your computer user name), console, account ID, action account.update, a short SHA-256 hash of the payload (the payload itself is not stored) and the result. Dry runs are not audited. (2) Create Account follows the same rule as Edit Account: it is a dry run by default (it checks the form, checks the name is free on that console and shows the account that would be created) and can create the account for real only on the Staging console, by unticking Dry run; the server refuses a real create on any other console. Each real create is recorded in the audit table in ~/.config/s1am/eap.db (action account.create, payload hashed). A real create sends POST accounts and refuses a name that already exists on that console. Nothing else is stored on this computer by this page.
+**Data:** Reads: account lists and single accounts from SentinelOne (read-only). The dry-run preview also reads the account to show the Before values; nothing is written. Writes: (1) Save changes (Dry run unticked, then confirmed) sends the change to SentinelOne (PUT accounts/<id>) on whichever console the account is on, production included. Every real save, and every failed real save, adds one row to the audit table in ~/.config/s1am/eap.db: time, who (the [eap] actioned_by setting, else your Salesforce sign-in, else your computer user name), console, account ID, action account.update, a short SHA-256 hash of the payload (the payload itself is not stored) and the result. Dry runs are not audited. (2) Create Account follows the same rule as Edit Account: it is a dry run by default (it checks the form, checks the name is free on that console and shows the account that would be created); untick Dry run and confirm to create it for real, on any console. Each real create is recorded in the audit table in ~/.config/s1am/eap.db (action account.create, payload hashed). A real create sends POST accounts and refuses a name that already exists on that console. Nothing else is stored on this computer by this page.
 
 **Command line:** `python -m s1am lookup-account-id <name or 1000_CODE_<id>> [--exact] ; python -m s1am update-account <1000_CODE_<id>> [--name ...] [--add-skus sku=count] [--remove-skus ...] [--add-modules ...] [--remove-modules ...] [--dv-retention ...] [--dry-run] ; python -m s1am create-account --payload '<json or @file>' [--dry-run]`
 
 **Tips**
 
-- Create Account is protected by the same Staging rule as saves: real accounts can be created on Staging only.
+- Real saves and creates work on every console, production included. Read the console name in the confirmation before you click OK.
 - Prompt Security tenant name and first users cannot be changed later, and removing the Prompt SKU does not free the tenant name. No welcome email is sent; tell the first users yourself.
 - SKUs, add-ons and settings that the form does not know are kept unchanged when you save.
 - The CLI update-account and create-account commands write for real on any console unless you add --dry-run.
@@ -974,7 +974,7 @@ Tracks Prompt Security early-access (EAP) requests from start to finish. It impo
 | Customer email dialog | Opened with Draft email. To, CC (the contact's Salesforce account team and fixed addresses, plus 'More addresses'), Subject and Body, all editable. Open draft in Outlook, Open draft in mail app or Copy body. Nothing is sent from s1am: you paste the body and press Send in your mail client. 'Email template (HTML)' lets you change and Save template, or Use built-in. |
 | Possible duplicates dialog | Shown when a form response looks like a request added by hand. For each pair: Keep form details, Keep hand-entered details or Not a duplicate. Notes, tenant, console target and history of the hand-entered row move onto the form response. |
 
-**Data:** Reads the Forms export workbook from Downloads (or [eap] form_path), Salesforce (read-only queries, after your browser sign-in) and SentinelOne consoles (read-only GET of the account). The page itself changes nothing in SentinelOne or Salesforce. The only path to a SentinelOne change is Edit account, which opens the Account Editor: its saves are a dry run by default and real writes are refused unless the console is Staging. Draft email only opens a draft in your mail client; nothing is sent. Stored on this computer: the tracker in ~/.config/s1am/eap.db; backups and safety copies in ~/.config/s1am/backups/; a custom email template in ~/.config/s1am/eap_email_template.html; Salesforce sign-in tokens in ~/.config/s1am/sf_tokens.json. Excel exports are downloads.
+**Data:** Reads the Forms export workbook from Downloads (or [eap] form_path), Salesforce (read-only queries, after your browser sign-in) and SentinelOne consoles (read-only GET of the account). The page itself changes nothing in SentinelOne or Salesforce. The only path to a SentinelOne change is Edit account, which opens the Account Editor: its saves are a dry run by default, and a real write needs Dry run unticked and a confirmation. Draft email only opens a draft in your mail client; nothing is sent. Stored on this computer: the tracker in ~/.config/s1am/eap.db; backups and safety copies in ~/.config/s1am/backups/; a custom email template in ~/.config/s1am/eap_email_template.html; Salesforce sign-in tokens in ~/.config/s1am/sf_tokens.json. Excel exports are downloads.
 
 **Command line:** `python -m s1am eap-sync [--path FILE] (import form responses); python -m s1am eap-enrich [--ids 1,2] (match in Salesforce); python -m s1am eap-check [--ids 1,2] (check consoles, read-only); python -m s1am eap-export [FILE] (Excel, default in ~/Downloads); python -m s1am eap-backup [FILE]; python -m s1am eap-restore FILE [--yes] (preview unless --yes); python -m s1am eap-block ID --reason TEXT, or --clear to unblock; python -m s1am eap-seed FILE (one-time import of notes from the old Customer List workbook); python -m s1am sf-check [--login | --logout] (Salesforce sign-in).`
 
@@ -1025,7 +1025,7 @@ Manages the Prompt Security customer tenants under your MSSP API key: their lice
 | Settings: API keys | Label, Key (last 4 only), Console URL, a test result, and Use (make it active), Test connection, Replace and Delete. Delete removes the key from this computer only; it stays valid in Prompt Security until you revoke it there. |
 | Settings: Recent changes (audit) | The last 50 changes made from this page: When (UTC), Who, Key, Tenant, Action, Target, Result. |
 
-**Data:** Reads and changes data in Prompt Security through its REST API, using the active key. Add user, Edit, Remove, bulk Run, Create, Edit and Delete policy are real changes in Prompt Security as soon as you confirm them; there is no dry run except the bulk Preview, and no Staging-only guard. Nothing is sent to SentinelOne. The API key stays on this computer and never reaches the browser after you save it. Stored on this computer: keys in ~/.config/s1am/prompt_keys.json (readable by you only); every change in the audit table in ~/.config/s1am/prompt.db (who, which key, which tenant, what, result; request bodies are hashed, not stored).
+**Data:** Reads and changes data in Prompt Security through its REST API, using the active key. Add user, Edit, Remove, bulk Run, Create, Edit and Delete policy are real changes in Prompt Security as soon as you confirm them; there is no dry run except the bulk Preview. Nothing is sent to SentinelOne. The API key stays on this computer and never reaches the browser after you save it. Stored on this computer: keys in ~/.config/s1am/prompt_keys.json (readable by you only); every change in the audit table in ~/.config/s1am/prompt.db (who, which key, which tenant, what, result; request bodies are hashed, not stored).
 
 **Tips**
 
@@ -1302,7 +1302,7 @@ Calls any SentinelOne MGMT API v2.1 endpoint on the active console, for anything
 | Table / Json / Raw tabs | A table when the answer has a data list, the answer as JSON, and the raw output. |
 | Copy / Download | Copy the open tab, or save it as s1am-raw.csv / .json / .txt. |
 
-**Data:** Reads or writes whatever the call does, on the active console. There is no Staging-only guard and no audit here: POST, PUT, PATCH and DELETE change the real console the moment you Run without Dry Run. Nothing is stored locally.
+**Data:** Reads or writes whatever the call does, on the active console. There is no confirmation and no audit here: POST, PUT, PATCH and DELETE change the real console the moment you Run without Dry Run. Nothing is stored locally.
 
 **Command line:** `python -m s1am raw METHOD PATH [--param key=value ...] [--payload '{...}'] [--dry-run]`
 

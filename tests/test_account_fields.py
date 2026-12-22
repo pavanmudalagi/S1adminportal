@@ -243,7 +243,6 @@ def test_account_save_sends_prompt_fields_only_when_given():
 
     a._build_client_for_console = lambda c: C()
     a._editor_target = lambda b: ("x", "1")
-    a._is_staging_console = lambda c: True       # real saves are Staging-only; this test is about the payload
     a._s1_write_audit = lambda *x: None
     client = a.app.test_client()
     bundles = [{"name": "prompt_employees", "surfaces": [{"name": "Total Employees", "count": 5}]}]

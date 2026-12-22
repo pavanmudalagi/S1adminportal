@@ -169,7 +169,7 @@ Surfaces or *Unlimited*, Modules, Singularity Platform Settings in a fixed order
 Agents, Created At, Expiration Date or *N/A*) and can be sorted, resized, hidden from the column chooser or the
 header's ⋮ menu; rows per page is 20/50/100 with centred pagination. Row checkboxes enable **Actions** (export
 selected, copy IDs, open in the editor); **Export** writes the filtered rows as CSV; clicking a name opens a detail
-drawer with **Edit in Account Editor**; **New Account** opens the creator. New accounts follow the same rule as account edits: a dry run by default (the form is checked, the name must be free, and the account that would be created is shown), a real create only on the Staging console (the server refuses others with 403), and every real create is audited in `eap.db`. Filters, sort, page and page size live in
+drawer with **Edit in Account Editor**; **New Account** opens the creator. New accounts follow the same rule as account edits: a dry run by default (the form is checked, the name must be free, and the account that would be created is shown), a real create (Dry run unticked, then confirmed) on any console, and every real create is audited in `eap.db`. Filters, sort, page and page size live in
 the URL (`#accounts?type=mssp&module=Vulnerability+Management&pp=50&page=2`); column, chip and width choices are
 remembered per browser.
 

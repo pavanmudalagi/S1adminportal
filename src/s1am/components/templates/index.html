@@ -4369,23 +4369,20 @@ function _aeCheckRules() {
   _aeRefreshSave();
 }
 
-// Edits and new accounts are a dry run by default. Real writes are possible on Staging only (the server enforces
-// this too, and audits every real write).
-const AE_STAGING_ONLY = "Real saves are allowed on the Staging console only. Here Save runs a dry run: it validates the change and shows the payload, and writes nothing.";
+// Edits and new accounts are a dry run by default, on every console. Untick Dry run to write for real: the page asks
+// first, naming the console, and the server audits every real write.
 function _aeDrySync(reset) {
   const wrap = document.getElementById("ae-dry-wrap"), cb = document.getElementById("ae-dry");
   const on = !!aeState, create = on && aeState.mode === "create";
   wrap.style.display = on ? "" : "none";
   if (reset) cb.checked = true;
-  if (on && !aeState.staging) cb.checked = true;
-  cb.disabled = on && !aeState.staging;
-  wrap.classList.toggle("locked", cb.disabled);
-  wrap.title = !on ? "" : aeState.staging
-    ? (create ? "Untick to create this account on Staging. Ticked: validate and show the payload only." : "Untick to write this change to Staging. Ticked: validate and show the payload only.")
-    : (create ? "New accounts can be created on the Staging console only. Here Create runs a dry run: it validates the account, checks the name is free and shows the payload, and writes nothing." : AE_STAGING_ONLY);
+  cb.disabled = false;
+  wrap.classList.remove("locked");
+  wrap.title = !on ? "" : create ? "Untick to create this account for real on " + aeState.console + ". Ticked: validate and show the payload only."
+    : "Untick to write this change for real to " + aeState.console + ". Ticked: validate and show the payload only.";
   if (on) document.getElementById("ae-save-btn").textContent = create
-    ? (cb.checked ? "Preview account (dry run)" : "Create on Staging")
-    : (cb.checked ? "Preview changes (dry run)" : "Save to Staging");
+    ? (cb.checked ? "Preview account (dry run)" : "Create account")
+    : (cb.checked ? "Preview changes (dry run)" : "Save changes");
   if (reset) _aePreviewHide();
 }
 function _aePreviewHide() { const p = document.getElementById("ae-preview"); p.style.display = "none"; p.innerHTML = ""; }
@@ -4424,7 +4421,7 @@ function _aeRenderPreview(before, after, ms) {
     ${rows.length ? table(rows) : '<div class="eap-muted">No additions or changes.</div>'}
     ${removed.length ? `<details><summary>Removed (${removed.length})</summary>${table(removed)}</details>` : ""}
     <details><summary>Payload JSON (before / after)</summary><pre>${escHtml(JSON.stringify(before, null, 2))}</pre><pre>${escHtml(JSON.stringify(after, null, 2))}</pre></details>
-    ${aeState && !aeState.staging ? `<div class="eap-muted" style="margin-top:6px">${escHtml(AE_STAGING_ONLY)}</div>` : ""}`;
+    <div class="eap-muted" style="margin-top:6px">Untick Dry run and click again to write it for real.</div>`;
   p.style.display = "";
 }
 
@@ -4506,7 +4503,6 @@ async function openAccountCreator() {
     if (data.error) { _aeShowLoading(data.error); return; }
     aeState = {
       mode: "create",
-      staging:     !!data.staging,
       console:     data.console,
       accountId:   null,
       promptFields: null,
@@ -5082,7 +5078,7 @@ async function aeSaveAccount() {
                  usageType: f.usageType, billingMode: f.billingMode, externalId: f.identifier.trim(),
                  unlimitedExpiration: f.unlimited, expiration: f.unlimited ? null : f.expiration + "T23:59:59Z",
                  ..._aeLicenseArrays(),
-                 dry_run: document.getElementById("ae-dry").checked || !aeState.staging};
+                 dry_run: document.getElementById("ae-dry").checked};
       if (_aePromptFormActive()) {
         const pf = aeState.promptForm;
         payload.promptFields = {promptTenantName: pf.tenantName.trim(),
@@ -5092,7 +5088,7 @@ async function aeSaveAccount() {
       url = "/api/account-save";
       payload = {console: aeState.console, accountId: aeState.accountId,
                  name: aeState.form.name.trim(), ..._aeDiff(),
-                 dry_run: document.getElementById("ae-dry").checked || !aeState.staging};
+                 dry_run: document.getElementById("ae-dry").checked};
       if (_aePromptFormActive()) {
         const pf = aeState.promptForm;
         payload.promptFields = {promptTenantName: pf.tenantName.trim(),
@@ -5100,6 +5096,9 @@ async function aeSaveAccount() {
       }
     }
 
+    if (!payload.dry_run && !confirm(aeState.mode === "create"
+        ? `Create the account "${payload.name}" on ${aeState.console} now? This is a real change in SentinelOne.`
+        : `Save these changes to the account on ${aeState.console} now? This is a real change in SentinelOne.`)) return;
     const t0 = performance.now();
     const resp = await fetch(url, {
       method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload),
@@ -8152,7 +8151,7 @@ async function acctRawLoad(consoleCode, id) {
 }
 
 // Drawer › Advanced · Account policy: read with GET; edit as JSON, checked as you type and again on the server.
-// Save is a dry run (before/after of the keys sent) unless the console is Staging and Dry run is unticked.
+// Save is a dry run (before/after of the keys sent) unless Dry run is unticked; a real write asks first and is audited.
 async function acctPolLoad(consoleCode, id) {
   const el = document.getElementById("acct-d-pol-body");
   el.innerHTML = '<span class="badge-fetch"><span class="spinner"></span> Reading the policy…</span>';
@@ -8166,11 +8165,10 @@ async function acctPolLoad(consoleCode, id) {
     el.innerHTML = `<div class="acct-adv-bar">${resultBadge(false, performance.now() - t0)} <span style="color:var(--error)">${escHtml(e.message)}</span></div>`;
     return;
   }
-  const staging = !!d.staging;
   el.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, performance.now() - t0, "Policy read")}</div>
     <textarea id="acct-pol-json" spellcheck="false" class="acct-pol-ta"></textarea>
     <div class="acct-adv-bar"><span id="acct-pol-valid"></span><span style="flex:1"></span>
-      <label class="ae-dry${staging ? "" : " locked"}" id="acct-pol-dry-wrap" title="${escHtml(staging ? "Untick to write the policy to Staging. Ticked: validate and show the change only." : AE_STAGING_ONLY)}"><input type="checkbox" id="acct-pol-dry" checked ${staging ? "" : "disabled"}> Dry run</label>
+      <label class="ae-dry" id="acct-pol-dry-wrap" title="Untick to write the policy for real. Ticked: validate and show the change only."><input type="checkbox" id="acct-pol-dry" checked> Dry run</label>
       <button class="btn btn-sm btn-primary" id="acct-pol-save">Preview (dry run)</button></div>
     <div id="acct-pol-out"></div>`;
   const ta = document.getElementById("acct-pol-json"), btn = document.getElementById("acct-pol-save"), dry = document.getElementById("acct-pol-dry");
@@ -8184,7 +8182,7 @@ async function acctPolLoad(consoleCode, id) {
     const same = !err && ta.value === original;
     btn.disabled = !!err || same;
     btn.title = err ? "Fix the JSON first" : same ? "Nothing changed yet — edit the policy first" : "";
-    btn.textContent = dry.checked ? "Preview (dry run)" : "Save policy to Staging";
+    btn.textContent = dry.checked ? "Preview (dry run)" : "Save policy";
     return !err;
   };
   ta.oninput = () => { check(); document.getElementById("acct-pol-out").innerHTML = ""; };
@@ -8192,8 +8190,8 @@ async function acctPolLoad(consoleCode, id) {
   check();
   btn.onclick = async () => {
     if (!check()) return;
-    const real = staging && !dry.checked;
-    if (real && !confirm("Write this policy to the Staging account now?")) return;
+    const real = !dry.checked;
+    if (real && !confirm(`Write this policy to the account on ${consoleCode} now? This is a real change in SentinelOne.`)) return;
     const out = document.getElementById("acct-pol-out"), t1 = performance.now();
     btn.disabled = true; out.innerHTML = '<span class="badge-fetch"><span class="spinner"></span> Working…</span>';
     try {
@@ -8208,9 +8206,9 @@ async function acctPolLoad(consoleCode, id) {
         out.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, ms, "Dry run")} <span class="eap-muted">Nothing was written. ${changed.length} key${changed.length === 1 ? "" : "s"} would change.</span></div>
           ${changed.length ? `<table class="rtable" style="font-size:12px"><thead><tr><th>Key</th><th>Before</th><th>After</th></tr></thead><tbody>${changed.map(k => `<tr><td>${escHtml(k)}</td><td style="color:var(--text-muted)">${escHtml(t(b[k]) ?? "—")}</td><td>${escHtml(t(a[k]))}</td></tr>`).join("")}</tbody></table>` : ""}
           <details><summary class="eap-muted">Payload JSON</summary><pre class="acct-pre">${escHtml(JSON.stringify(r.payload, null, 2))}</pre></details>
-          ${staging ? "" : `<div class="eap-muted" style="margin-top:6px">${escHtml(AE_STAGING_ONLY)}</div>`}`;
+`;
       } else {
-        out.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, ms, "Saved to Staging")}</div>`;
+        out.innerHTML = `<div class="acct-adv-bar">${resultBadge(true, ms, "Policy saved")}</div>`;
       }
     } catch (e) {
       out.innerHTML = `<div class="acct-adv-bar">${resultBadge(false, performance.now() - t1)} <span style="color:var(--error)">${escHtml(e.message)}</span></div>`;

@@ -1089,7 +1089,6 @@ def api_account_template():
         "console": console_code,
         "console_label": labels.get(console_code, console_code),
         "s1_region": licenses.s1_region(cfg.base_url or ""),
-        "staging": _is_staging_console(console_code),
         "catalog": _editor_catalog(),
     })
 
@@ -1099,15 +1098,13 @@ def api_account_create():
     """Create an account. POST {console?, name, accountType?, usageType?, billingMode?, externalId?,
     expiration?|unlimitedExpiration, bundles?, modules?, settings?, promptFields?, dry_run? (default true)}
 
-    Same rule as Edit Account: a dry run validates, checks the name is free and returns the POST payload; a real
-    create is allowed only on the Staging console and is audited."""
+    Same rule as Edit Account: a dry run (the default) validates, checks the name is free and returns the POST
+    payload; a real create works on any console and is audited."""
     body = request.get_json() or {}
     dry_run = body.get("dry_run", True) is not False
     console_code = (body.get("console") or "").strip() or _active_profile()
     if not console_code:
         return jsonify({"error": "Select a console first."}), 400
-    if not dry_run and not _is_staging_console(console_code):
-        return jsonify({"error": _STAGING_ONLY}), 403
     try:
         client = _build_client_for_console(console_code)
     except RuntimeError as e:
@@ -1138,10 +1135,6 @@ def api_account_create():
     _s1_write_audit(console_code, new_id or "", "account.create", {"data": pd}, "ok")
     _log.info("[account-create] console=%s id=%s name=%s", console_code, new_id or "?", pd["name"])
     return jsonify({"success": True, "account": account})
-
-
-_STAGING_ONLY = ("Real saves are allowed on the Staging console only. On other consoles this portal runs a dry run: "
-                 "it validates the change and shows the payload, and writes nothing.")
 
 
 def _is_staging_console(console_code):
@@ -1230,8 +1223,6 @@ def api_account_policy():
             policy = policy["data"]
         if not isinstance(policy, dict) or not policy:
             return jsonify({"error": "The policy must be a non-empty JSON object, e.g. {\"mitigationMode\": \"protect\"}."}), 400
-        if not dry_run and not _is_staging_console(console_code):
-            return jsonify({"error": _STAGING_ONLY}), 403
     try:
         client = _build_client_for_console(console_code)
     except RuntimeError as e:
@@ -1260,15 +1251,13 @@ def api_account_save():
     dry_run? (default true).
 
     A dry run validates, reads the account (GET) and returns the PUT payload with the current values of the same
-    keys ("before"); nothing is written. A real save is allowed only on the Staging console and is audited."""
+    keys ("before"); nothing is written. A real save works on any console and is audited."""
     body = request.get_json() or {}
     dry_run = body.get("dry_run", True) is not False
     try:
         console_code, account_id = _editor_target(body)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
-    if not dry_run and not _is_staging_console(console_code):
-        return jsonify({"error": _STAGING_ONLY}), 403
     try:
         client = _build_client_for_console(console_code)
     except RuntimeError as e:

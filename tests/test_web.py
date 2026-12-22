@@ -206,17 +206,19 @@ def test_account_save_is_a_dry_run_by_default_with_before_and_after(monkeypatch)
     assert [m for m, _ in rec.calls] == ["GET"]                 # nothing was written
 
 
-def test_real_save_and_policy_write_are_refused_outside_staging(monkeypatch):
+def test_real_save_and_policy_write_work_on_any_console_and_are_audited(monkeypatch):
+    """The Staging-only rule is for agent publishing only; account writes go to any console, audited."""
     import s1am.components.app as a
-    rec = _Rec({})
+    rec, audits = _Rec({"name": "Old"}), []
     monkeypatch.setattr(a, "_build_client_for_console", lambda c: rec)
-    monkeypatch.setattr(a, "_editor_target", lambda b: ("CACE1", "1"))
+    monkeypatch.setattr(a, "_editor_target", lambda b: ("USEA1", "1"))
     monkeypatch.setattr(a, "_is_staging_console", lambda c: False)
+    monkeypatch.setattr(a, "_s1_write_audit", lambda *args: audits.append(args))
     c = a.app.test_client()
     r = c.post("/api/account-save", json={"name": "N", "dry_run": False})
-    assert r.status_code == 403 and "Staging" in r.json["error"]
-    r = c.post("/api/account-policy", json={"accountId": "1", "console": "CACE1", "policy": {"a": 1}, "dry_run": False})
-    assert r.status_code == 403 and rec.calls == []
+    assert r.status_code == 200 and "PUT" in [m for m, _ in rec.calls]
+    r = c.post("/api/account-policy", json={"accountId": "1", "console": "USEA1", "policy": {"a": 1}, "dry_run": False})
+    assert r.status_code == 200 and [x[2] for x in audits] == ["account.update", "account.policy.update"]
 
 
 def test_policy_json_is_validated_and_dry_run_shows_the_change(monkeypatch):
@@ -292,15 +294,9 @@ def test_account_create_is_a_dry_run_by_default(monkeypatch):
     assert [m for m, _ in rec.calls] == ["GET"] and audits == []    # name checked, nothing written
 
 
-def test_real_account_create_is_refused_outside_staging(monkeypatch):
+def test_real_account_create_works_on_any_console_and_is_audited(monkeypatch):
     c, rec, audits = _create_env(monkeypatch, staging=False)
     r = c.post("/api/account-create", json={"console": "USEA1", "name": "Acme", "unlimitedExpiration": True, "dry_run": False})
-    assert r.status_code == 403 and "Staging" in r.json["error"] and rec.calls == [] and audits == []
-
-
-def test_real_account_create_on_staging_writes_and_is_audited(monkeypatch):
-    c, rec, audits = _create_env(monkeypatch, staging=True)
-    r = c.post("/api/account-create", json={"console": "STG", "name": "Acme", "unlimitedExpiration": True, "dry_run": False})
     assert r.status_code == 200 and r.json["account"]["id"] == "999"
     assert [m for m, _ in rec.calls] == ["GET", "POST"]
-    assert len(audits) == 1 and audits[0][:3] == ("STG", "999", "account.create") and audits[0][4] == "ok"
+    assert len(audits) == 1 and audits[0][:3] == ("USEA1", "999", "account.create") and audits[0][4] == "ok"
